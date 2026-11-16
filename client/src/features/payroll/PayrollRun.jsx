@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useApp } from "@/store";
-import { loadPayroll, payKey, createSalarySlips, retrySalarySlips, startSalaryProcess } from "@/api/payroll";
+import { addLateSlips, loadPayroll, payKey, createSalarySlips, retrySalarySlips, startSalaryProcess } from "@/api/payroll";
 import { addLoanDeductions, loadCompanyInfo, loadLoansDue } from "@/api/salarysheet";
 import { loadRunReads, makeComponents, submitExtras } from "@/api/payrollrun";
-import { entryFor, periodOf, runState, structureFor } from "@/lib/payroll";
+import { entryFor, periodOf, runState, slipless, structureFor } from "@/lib/payroll";
 import { exportWhy, homeSteps } from "@/lib/payrollhome";
 import {
 	componentsToMake, extraState, lastMonth, monthChoices, sortExtras, startWhy,
@@ -110,6 +110,8 @@ export default function PayrollRun() {
 	const ok = pay && pay.state === "ok";
 	const entry = ok ? entryFor(pay.entries) : null;
 	const run = ok ? runState(entry, pay.slips) : "none";
+	/* A run is one company's, so the late slips are too. */
+	const late = company && (run === "slips" || run === "final") ? slipless(people, pay.assignments, pay.slips, end) : [];
 
 	const view = useMemo(
 		() => homeSteps({ setup: { components: reads.components }, extras: reads.extras, pay, people, end }),
@@ -206,6 +208,19 @@ export default function PayrollRun() {
 		try {
 			await createSalarySlips(entry.name);
 			say("ok", `${entry.name} submitted — hrms is making the draft salary slips. Nothing is paid until they are submitted.`, "run");
+		} catch (e) {
+			say("warn", e.message || String(e), "run");
+		}
+		setConfirm("");
+		await readPay(true);
+		setBusy("");
+	}
+
+	async function onLate() {
+		setBusy("late"); setMsg(null);
+		try {
+			const r = await addLateSlips(company, start, end, end, late.map((p) => p.name));
+			say("ok", `${r.name}: ${r.count} salary slip${r.count === 1 ? "" : "s"} made, in draft.`, "run");
 		} catch (e) {
 			say("warn", e.message || String(e), "run");
 		}
@@ -553,6 +568,26 @@ export default function PayrollRun() {
 					)}
 					<button type="button" className="embtn" onClick={() => void reload()}>Refresh</button>
 				</div>
+				{late.length > 0 && (
+					<div className="ctl prcallout">
+						<span>
+							<b>{late.length}</b> {late.length === 1 ? "person has" : "people have"} a salary for {label} and no salary slip:{" "}
+							{late.map((p) => p.employee_name || p.name).join(", ")}.
+						</span>
+						{confirm === "late" ? (
+							<>
+								<button type="button" className="embtn pri" disabled={busy === "late"} onClick={() => void onLate()}>
+									{busy === "late" ? "Creating…" : `Yes, create ${late.length} salary slip${late.length === 1 ? "" : "s"}`}
+								</button>
+								<button type="button" className="embtn" onClick={() => setConfirm("")}>Cancel</button>
+							</>
+						) : (
+							<button type="button" className="embtn pri" onClick={() => setConfirm("late")}>
+								Create their salary slip{late.length === 1 ? "" : "s"}
+							</button>
+						)}
+					</div>
+				)}
 				{msg && msg.at === "run" && <Note className={msg.kind === "warn" ? "warn" : undefined}>{msg.text}</Note>}
 				{!entry && why && <small className="muted block">{why}</small>}
 				{run === "slips" && (
@@ -636,7 +671,11 @@ export default function PayrollRun() {
 
 			<ol className="prsteps">
 				{view.steps.map((st, i) => {
-					const open = folded[st.id] === undefined ? i === view.current : !folded[st.id];
+					/* The run step is done once there are slips, and shut — but the
+					   late slips' button is on it, and a shut panel hides them — and
+					   hides what the button answered, the moment there are none left. */
+					const kept = st.id === "run" && (late.length > 0 || (msg && msg.at === "run"));
+					const open = folded[st.id] === undefined ? i === view.current || kept : !folded[st.id];
 					const now = i === view.current;
 					return (
 						<li key={st.id} className={"prstep " + (st.state || "unknown") + (now ? " now" : "")}>

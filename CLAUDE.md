@@ -393,7 +393,13 @@ existing `Attendance Log` history should be migrated is still open.
   the *salary* (HR, 13 October 2026): ₹29,000 = ₹21,000 bank + ₹8,000 cash
   pays ₹8,000 cash on a full month, cut for days not worked, and PF, ESI and
   every other deduction come out of the bank part (`writePaymentSplit` in
-  `lib/registerxlsx.js`). **EPF is one of
+  `lib/registerxlsx.js`). **Cash ₹ is cash on top of the salary** (HR, 16
+  November 2026 — the same column, not a new one): it goes into the salary
+  record's `custom_cash_amount`, the one in force or the new one, and is no
+  longer part of the split, which is Bank ₹ (or Bank %) alone with the rest
+  of the salary in cash. Empty leaves it, 0 clears it, and the list to fill in
+  carries it. A sheet filled the old way — Bank + Cash adding up to the
+  salary — is said on the row, not refused (`planUpload`). **EPF is one of
   two calculations, chosen once per company** (HR, 10 October 2026):
   Calculation 1, Basic + DA = 100% of the salary; Calculation 2, Basic + DA =
   50% (the other half a Special Allowance) — EPF 12% of that, on ₹25,000 when

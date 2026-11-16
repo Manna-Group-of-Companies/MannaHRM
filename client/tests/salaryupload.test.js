@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	cellValue, companyMethod, componentsFor, employeePatch, findUploadColumns, planUpload, rateOf, ratesOf, splitOf, structureName,
-	insuranceDoc, isInsurance, toSave, uploadComponentDoc, uploadRow, uploadStructureDoc, verifyUpload,
+	insuranceDoc, isInsurance, lineAction, toSave, uploadComponentDoc, uploadRow, uploadStructureDoc, verifyUpload,
 } from "@/lib/salaryupload";
 
 /* ---------------------------------------------------------------------------
@@ -66,32 +66,54 @@ describe("reading the sheet", () => {
 });
 
 describe("bank and cash", () => {
-	it("takes bank and cash amounts that add up to the salary", () => {
-		expect(splitOf({ salary: 20000, bank: 15000, cash: 5000 })).toEqual({ mode: "Bank", percent: 0, amount: 15000 });
-	});
-
-	it("refuses bank and cash amounts that do not add up to the salary", () => {
-		expect(splitOf({ salary: 20000, bank: 15000, cash: 4000 }).error).toContain("add up to ₹19000, not the salary ₹20000");
-	});
-
-	it("works the bank part out from the cash alone", () => {
-		expect(splitOf({ salary: 20000, cash: 8000 })).toEqual({ mode: "Bank", percent: 0, amount: 12000 });
+	it("takes the bank part of the salary, the rest of it paid in cash", () => {
+		expect(splitOf({ salary: 20000, bank: 15000 })).toEqual({ mode: "Bank", percent: 0, amount: 15000 });
 	});
 
 	it("records all-bank as 100% and all-cash as a Cash salary mode", () => {
 		expect(splitOf({ salary: 20000, bank: 20000 })).toEqual({ mode: "Bank", percent: 100, amount: 0 });
-		expect(splitOf({ salary: 20000, cash: 20000 })).toEqual({ mode: "Cash", percent: 0, amount: 0 });
+		expect(splitOf({ salary: 20000, bank: 0 })).toEqual({ mode: "Cash", percent: 0, amount: 0 });
 		expect(splitOf({ salary: 20000, bankPct: "0%" })).toEqual({ mode: "Cash", percent: 0, amount: 0 });
 	});
 
-	it("keeps a percentage share as a percentage, and checks a cash figure against it", () => {
+	it("keeps a percentage share as a percentage", () => {
 		expect(splitOf({ salary: 20000, bankPct: "60%" })).toEqual({ mode: "Bank", percent: 60, amount: 0 });
-		expect(splitOf({ salary: 20000, bankPct: 60, cash: 8000 })).toEqual({ mode: "Bank", percent: 60, amount: 0 });
-		expect(splitOf({ salary: 20000, bankPct: 60, cash: 5000 }).error).toContain("leaves ₹8000 in cash");
+		expect(splitOf({ salary: 20000, cashPct: 40 })).toEqual({ mode: "Bank", percent: 60, amount: 0 });
 	});
 
 	it("refuses a bank amount bigger than the salary", () => {
-		expect(splitOf({ salary: 20000, bank: 25000 }).error).toContain("do not fit inside the salary");
+		expect(splitOf({ salary: 20000, bank: 25000 }).error).toContain("is more than the salary");
+	});
+
+	it("reads Cash ₹ as cash on top of the salary, never as the part of it not paid by bank", () => {
+		const p = plan([["MR001", "", 20000, "", 8000, 12, 0.75]]);
+		const l = p.lines[0];
+		expect(l.split).toBe(null);
+		expect(l.cashSet).toBe(8000);
+		expect(lineAction(l)).toBe("new salary + cash");
+	});
+
+	it("puts the cash on top on the salary already in force, and changes nothing else about it", () => {
+		const assignments = [{ name: "SSA-1", employee: "HR-EMP-1", salary_structure: "Salary PF 12 ESI 0.75 - Manna Rubber", base: 20000, from_date: "2026-10-01", docstatus: 1, custom_cash_amount: 0 }];
+		const l = plan([["MR001", "", 20000, "", 8000, 12, 0.75]], { assignments }).lines[0];
+		expect(l.assign).toBe(false);
+		expect(l.current.name).toBe("SSA-1");
+		expect(l.cashSet).toBe(8000);
+		expect(l.notes).toEqual([]);
+		expect(lineAction(l)).toBe("cash");
+	});
+
+	it("leaves the cash on top as it is when the cell is empty, and clears it with 0", () => {
+		const assignments = [{ name: "SSA-1", employee: "HR-EMP-1", salary_structure: "Salary PF 12 ESI 0.75 - Manna Rubber", base: 20000, from_date: "2026-10-01", docstatus: 1, custom_cash_amount: 8000 }];
+		expect(plan([["MR001", "", 20000, "", "", 12, 0.75]], { assignments }).lines[0].cashSet).toBe(null);
+		expect(plan([["MR001", "", 20000, "", 8000, 12, 0.75]], { assignments }).lines[0].cashSet).toBe(null);
+		expect(plan([["MR001", "", 20000, "", 0, 12, 0.75]], { assignments }).lines[0].cashSet).toBe(0);
+	});
+
+	it("says so when Bank and Cash add up to the salary, as a sheet filled the old way does", () => {
+		const l = plan([["MR001", "", 20000, 12000, 8000, 12, 0.75]]).lines[0];
+		expect(l.cashSet).toBe(8000);
+		expect(l.notes.join(" ")).toContain("Cash ₹8,000 is paid on top of the salary");
 	});
 
 	it("leaves the record alone when no bank or cash cell is filled", () => {
@@ -247,7 +269,15 @@ describe("the list to fill in", () => {
 		const assignments = [{ employee: "HR-EMP-1", salary_structure: "Salary PF 12 ESI 0.75 - Manna Rubber", base: 20000, from_date: "2026-04-01", docstatus: 1 }];
 		const p = person("HR-EMP-1", "MR001", { department: "Stores", salary_mode: "Bank", custom_bank_amount: 15000 });
 		const row = uploadRow(p, assignments);
-		expect(row).toEqual(["MR001", "Person MR001", "Stores", 20000, 15000, 5000, 12, 0.75, null]);
+		expect(row).toEqual(["MR001", "Person MR001", "Stores", 20000, 15000, null, 12, 0.75, null]);
+		expect(toSave(plan([row], { assignments, people: [p] }))).toEqual([]);
+	});
+
+	it("fills Cash ₹ with the cash on top of the salary, off the salary record", () => {
+		const assignments = [{ employee: "HR-EMP-1", salary_structure: "Salary PF 12 ESI 0.75 - Manna Rubber", base: 20000, from_date: "2026-04-01", docstatus: 1, custom_cash_amount: 8000 }];
+		const p = person("HR-EMP-1", "MR001", { salary_mode: "Bank", custom_bank_percent: 100 });
+		const row = uploadRow(p, assignments);
+		expect(row.slice(3, 6)).toEqual([20000, 20000, 8000]);
 		expect(toSave(plan([row], { assignments, people: [p] }))).toEqual([]);
 	});
 

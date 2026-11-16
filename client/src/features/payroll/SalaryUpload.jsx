@@ -140,7 +140,7 @@ export default function SalaryUpload({ company, data, open, onToggle, onSaved })
 						<Scroll>
 							<table className="fptable" aria-label="Salaries in the sheet">
 								<thead>
-									<tr><th>Person</th><th>Actual salary</th><th>Bank and cash</th><th>PF</th><th>ESI</th><th>Health insurance</th><th>Salary structure</th><th>What happens</th></tr>
+									<tr><th>Person</th><th>Actual salary</th><th>Bank</th><th>Cash on top</th><th>PF</th><th>ESI</th><th>Health insurance</th><th>Salary structure</th><th>What happens</th></tr>
 								</thead>
 								<tbody>
 									{plan.lines.map((l) => (
@@ -148,6 +148,7 @@ export default function SalaryUpload({ company, data, open, onToggle, onSaved })
 											<td>{l.name}<small className="block muted">{l.code}</small></td>
 											<td className="num">{rs(l.salary)}</td>
 											<td>{splitSaid(l.split, l.salary)}</td>
+											<td className="num">{l.cashSet !== null ? rs(l.cashSet) : l.current && l.current.cash > 0 ? rs(l.current.cash) : "—"}</td>
 											<td className="num">{pc(l.pf)}</td>
 											<td className="num">{pc(l.esi)}</td>
 											<td className="num">{l.insurance > 0 ? rs(l.insurance) : l.insuranceNow ? rs(l.insuranceNow) : "—"}</td>

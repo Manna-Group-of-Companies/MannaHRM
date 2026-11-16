@@ -18,7 +18,7 @@
       paid. It books the pay; until 22 October it was done only on the desk.
    --------------------------------------------------------------------------- */
 
-import { api, apiCreate, apiDocMethod, apiSubmitDraft, apiWrite, getDoc, listAll } from "@/api/client";
+import { api, apiCreate, apiDelete, apiDocMethod, apiSubmitDraft, apiWrite, getDoc, listAll } from "@/api/client";
 import { employeeRows, payrollEntryDoc } from "@/lib/payroll";
 import { getState, set } from "@/store";
 
@@ -122,6 +122,36 @@ export async function startSalaryProcess(company, start, end, posting) {
 
 /** Step 2: submit the entry, which makes the draft slips. */
 export const createSalarySlips = (name) => apiSubmitDraft("Payroll Entry", name);
+
+/** Slips for people left out of a month whose run has made its slips: a second
+    Payroll Entry for the same month with only them on it, submitted, so hrms
+    makes their slips the way it made everybody else's. A submitted entry takes
+    nobody new, and a slip is never written here (lib/write.js). hrms also skips
+    anybody who already has a slip for the month, so a name twice costs nothing.
+    @param employees Employee names, from lib/payroll.js slipless
+    @returns {Promise<{name: string, count: number}>} */
+export async function addLateSlips(company, start, end, posting, employees) {
+	const co = await getDoc("Company", company);
+	const { doc, missing } = payrollEntryDoc({ company, start, end, posting, co });
+	if (missing.length) {
+		throw new Error(`${company} has no ${missing.join(", ")} on its Company record. Set it on the site `
+			+ "(Company → Accounts and HR defaults) — a Payroll Entry cannot be made without it.");
+	}
+	const made = await apiCreate("Payroll Entry", doc);
+	const want = new Set(employees);
+	const r = await apiDocMethod("Payroll Entry", made.name, "fill_employee_details");
+	const rows = employeeRows(r.docs?.[0]?.employees).filter((e) => want.has(e.employee));
+	if (!rows.length) {
+		/* An empty draft run would sit on the month as its newest entry. */
+		await apiDelete("Payroll Entry", made.name).catch(() => {});
+		throw new Error(`hrms would not put any of them on a run for this month — check each one's `
+			+ "status, joining date and salary structure assignment on the site.");
+	}
+	const w = await apiWrite("Payroll Entry", made.name, { employees: rows });
+	if (!w.ok) throw new Error(`${made.name} was made, but its employees could not be saved: ${w.error}`);
+	await createSalarySlips(made.name);
+	return { name: made.name, count: rows.length };
+}
 
 /** Step 2 again, for a run hrms marked Failed: the entry is submitted, so it is
     hrms's own Create Salary Slips on it — the desk's button for a failed run. */

@@ -59,7 +59,8 @@ export async function downloadUploadList(people, assignments, company, insurance
 		c.font = { bold: true, color: { argb: "FFFFFFFF" } };
 		c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
 	});
-	ws.getCell("E1").note = "Fill Bank ₹ or Cash ₹ (or both, adding up to the salary). A Bank % column works too.";
+	ws.getCell("E1").note = "The part of the salary paid by bank; the rest of the salary is paid in cash. Empty leaves it as it is. A Bank % column works too.";
+	ws.getCell("F1").note = "Rupees a month paid in cash on top of the salary. Not on the slip, no PF or ESI on it. Empty leaves it as it is; 0 clears it.";
 	ws.getCell("G1").note = "12 for 12%. 0 or empty for somebody who is not in PF.";
 	ws.getCell("H1").note = "0.75 for 0.75%. 0 or empty for somebody who is not in ESI.";
 	ws.getCell("I1").note = "Rupees a month, taken from the pay. Empty for nobody.";
@@ -111,7 +112,13 @@ export async function saveUpload(plan, from, company, comps, onStep = () => {}) 
 		try {
 			if (l.assign) {
 				if (broken.has(l.structure)) throw new Error(`${l.structure} could not be made — ${broken.get(l.structure)}`);
-				await apiCreateSubmitted("Salary Structure Assignment", assignmentDoc({ employee: l.employee, base: l.salary }, l.structure, from, company));
+				const doc = assignmentDoc({ employee: l.employee, base: l.salary }, l.structure, from, company);
+				if (l.cashSet !== null && l.cashSet !== undefined) doc.custom_cash_amount = l.cashSet;
+				await apiCreateSubmitted("Salary Structure Assignment", doc);
+			} else if (l.cashSet !== null && l.cashSet !== undefined) {
+				/* On the salary in force: the field may change after submit. */
+				const r = await apiWrite("Salary Structure Assignment", l.current.name, { custom_cash_amount: l.cashSet });
+				if (!r.ok) throw new Error(`the cash beside the salary was refused — ${r.error || "no reason given"}`);
 			}
 			if (Object.keys(l.patch).length) {
 				const r = await apiWrite("Employee", l.employee, l.patch);

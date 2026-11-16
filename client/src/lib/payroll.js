@@ -128,6 +128,24 @@ export function structureFor(assignments, employee, end) {
 export const withoutStructure = (run, assignments, end) =>
 	(run || []).filter((e) => !structureFor(assignments, e.name, end));
 
+/** Who has a salary for the month and no slip in it — given their salary after
+    the run had made its slips (HR, 16 November 2026: ₹28,000 from 1 October,
+    saved after October's run had slipped two people). A submitted Payroll
+    Entry takes nobody new, so without a slip they are missing from the bank
+    sheet, the payslips and the 5-tab Excel, and nothing says so. */
+export function slipless(people, assignments, slips, end) {
+	const slipped = new Set((slips || []).filter((s) => Number(s.docstatus) < 2).map((s) => s.employee));
+	return (people || []).filter((p) => !slipped.has(p.name) && structureFor(assignments, p.name, end));
+}
+
+/** The submitted runs of a month that still hold draft slips. A month can have
+    more than one — the slips for people added late come on a run of their own
+    — and finalizing only the newest would leave the rest unpaid. */
+export function entriesWithDrafts(entries, slips) {
+	const draft = new Set((slips || []).filter((s) => Number(s.docstatus) === 0).map((s) => s.payroll_entry));
+	return (entries || []).filter((e) => Number(e.docstatus) === 1 && draft.has(e.name));
+}
+
 /** One slip's lines, from the Salary Detail rows read beside it. */
 export function slipLines(details, slip) {
 	const mine = (details || []).filter((d) => d.parent === slip);
