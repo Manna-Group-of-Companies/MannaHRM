@@ -82,7 +82,7 @@ export default function AppAccess({ emp }) {
 							{phone.stand_in
 								? <>A new login is made with the Employee role. The record has no email, so the site names it <b>{phone.login}</b>, an address that never receives mail.</>
 								: <>A new login <b>{phone.login}</b> is made with the Employee role.</>}
-							{" "}They sign in to the Manna HR app with <b>{phone.sign_in_as}</b> and their date of birth (DDMMYYYY).
+							{" "}They sign in to the Manna HR app with <b>{phone.login}</b> and their date of birth (DDMMYYYY).
 						</li>
 					) : phone.make_app_login ? (
 						<>
@@ -180,8 +180,11 @@ function PhonePunch({ phone, locked, busy, onAsk }) {
 					<small style={{ display: "block", color: "rgb(var(--ink-3))", marginTop: 4 }}>
 						{on && second
 							? <>Signs in to the Manna HR app with their own login, <b>{phone.own_sign_in_as}</b>.</>
-							: on
-								? <>Signs in to the Manna HR app as <b>{as}</b>.</>
+							: on && phone.stand_in
+								/* App 2.1.5 signs in with an email only, and refuses these. */
+								? <>Their app login <b>{phone.login}</b> has no email, so the Manna HR app cannot sign in with it.</>
+								: on
+									? <>Signs in to the Manna HR app with <b>{phone.login || as}</b>.</>
 								: <>Punches on <b>{method || "nothing set"}</b>.</>}
 					</small>
 				</div>

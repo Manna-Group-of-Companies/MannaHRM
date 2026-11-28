@@ -129,6 +129,8 @@ def allow_phone_punch(employee, username=None, email=None, password=None):
 			if frappe.db.exists("User", chosen["email"]):
 				frappe.throw(_("{0} is already somebody's login.").format(chosen["email"]))
 			plan["login"] = chosen["email"]
+			plan["stand_in"] = False
+			plan["problems"] = [p for p in plan["problems"] if p != aa.NO_APP_EMAIL]
 		plan["chosen_password"] = chosen["password"]
 		if chosen["password"]:
 			plan["problems"] = [p for p in plan["problems"] if "date of birth" not in p.lower()]

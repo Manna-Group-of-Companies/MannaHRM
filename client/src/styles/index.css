@@ -4179,7 +4179,6 @@
   .wizbody > .fhtitle { @apply font-display text-norm tracking-normal normal-case pb-[.4rem]; }
   /* Under Reporting Manager when the company has no tagged Manager yet. */
   .wizmgr { @apply m-0 mt-[.5rem] text-fine text-ink-3; }
-  .wizlogin > .wizlognote { grid-column: 1 / -1; margin-top: 0; }
   .rcrescore { @apply mt-[.6rem] items-center; }
   .rcrescore .rseat { @apply m-0; }
 

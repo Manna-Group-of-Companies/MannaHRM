@@ -4,7 +4,9 @@ import { patch, set, useApp } from "@/store";
 import { go } from "@/routes/router";
 import { load } from "@/api/load";
 import { scoped, uniq } from "@/lib/scope";
-import { NEW_EMP_BLANK, approverChoices, dobPassword, isBlank, managerChoices, missing, problemsOf } from "@/lib/newemp";
+import {
+	NEW_EMP_BLANK, appEmailProblem, approverChoices, dobPassword, isBlank, managerChoices, missing, problemsOf, recordEmail,
+} from "@/lib/newemp";
 import { Desk } from "@/components/ui";
 import OnMachine from "@/components/OnMachine";
 import MachineNumber from "@/components/MachineNumber";
@@ -323,19 +325,20 @@ function FormSync({ f, extra }) {
 export default function CreateEmployee() {
 	const s = useApp();
 	const { step, f, busy, done, err, from, fromName, extra, marked, leave: gave, app } = s.newemp;
-	/* Every phone-app user signs in with their Emp Code and date of birth (HR,
-	   27 November 2026). Nothing about the login is typed here: the site makes
-	   it once the Employee exists (appaccess_site.allow_phone_punch), with the
-	   Emp Code as its user name and the date of birth as its password, and with
-	   no email needed. The date of birth is what it cannot do without. */
+	/* The phone login is made by the site once the Employee exists
+	   (appaccess_site.allow_phone_punch). From app 2.1.5 it signs in with an
+	   email and password only (28 November 2026): App email, else the record's
+	   email, and App password, else the date of birth. With no email at all
+	   the site refuses, so it is said here before Create. */
 	const appPassword = dobPassword(f.date_of_birth);
 	const typedPassword = String(f.app_password || "");
 	const loginProblem = !punchesOnApp(f.custom_punch_method) ? ""
-		: !appPassword && !typedPassword
-			? "Type an app password, or fill Date Of Birth: it is their app password otherwise."
-			: typedPassword && typedPassword.length < 6 ? "The app password needs at least 6 characters."
-				: /[@\s]/.test(String(f.app_username || "")) ? "The app user name cannot have an @ or a space in it."
-					: "";
+		: appEmailProblem(f)
+			|| (!appPassword && !typedPassword
+				? "Type an app password, or fill Date Of Birth: it is their app password otherwise."
+				: typedPassword && typedPassword.length < 6 ? "The app password needs at least 6 characters."
+					: /[@\s]/.test(String(f.app_username || "")) ? "The app user name cannot have an @ or a space in it."
+						: "");
 	const all = scoped(s);
 	const opts = optionsFor(s, all, f);
 	const { gaps, bad } = problemsOf(f, s.employees, s.leaveTypes);
@@ -388,7 +391,7 @@ export default function CreateEmployee() {
 					email: String(f.app_email || "").trim(),
 					password: String(f.app_password || ""),
 				})
-					.then((d) => ({ ok: true, as: d?.phone?.sign_in_as || f.app_username || doc.employee_number, login: d?.login || "", own: Boolean(f.app_password) }))
+					.then((d) => ({ ok: true, login: d?.login || String(f.app_email || "").trim().toLowerCase() || recordEmail(f), own: Boolean(f.app_password) }))
 					.catch((e) => ({ ok: false, error: String(e?.message || e).replace(/<br>/g, " ") }));
 			}
 			patch("newemp", {
@@ -457,7 +460,7 @@ export default function CreateEmployee() {
 								? <> Enrol finger number <b>{done.attendance_device_id}</b> on the machine.</> : null}
 							{done.custom_punch_method !== "Fingerprint Machine" ? (
 								app?.ok
-									? <> App login made — they sign in to the Manna HR app with <b>{app.as || done.employee_number || "—"}</b> and {app.own ? "the password typed above" : "their date of birth (DDMMYYYY)"}.</>
+									? <> App login made — they sign in to the Manna HR app with <b>{app.login || "—"}</b> and {app.own ? "the password typed above" : "their date of birth (DDMMYYYY)"}.</>
 									: app
 										? <> The app login was not made: {app.error} Use Allow phone punch too on their Apps &amp; access.</>
 										: null
@@ -581,8 +584,8 @@ export default function CreateEmployee() {
 								<div className="wizform wizlogin">
 									{/* The Emp Code is the user name the app signs in with
 									    (appUserDoc), so it is shown here and changed there. */}
-									{/* HR may name the login (28 Nov 2026). Left empty: user name
-									    the Emp Code, password the date of birth, no email. */}
+									{/* HR may name the login (28 Nov 2026). Left empty: the
+									    record's email, password the date of birth. */}
 									<div className="lvf wizf" style={{ "--w": 8 }}>
 										<label className="lab" htmlFor="ne-app-login">App user name</label>
 										<span className="ctl">
@@ -596,7 +599,7 @@ export default function CreateEmployee() {
 										<span className="ctl">
 											<input id="ne-app-email" type="email" value={f.app_email || ""}
 												onChange={(e) => setF("app_email", e.target.value)}
-												placeholder="Optional" />
+												placeholder={recordEmail(f) || "Required"} />
 										</span>
 									</div>
 									<div className="lvf wizf" style={{ "--w": 8 }}>
@@ -607,10 +610,6 @@ export default function CreateEmployee() {
 												placeholder={appPassword || "Date of birth, DDMMYYYY"} />
 										</span>
 									</div>
-									<p className="wizmgr muted wizlognote">
-										Made when Create is pressed. Left empty, they sign in with their Emp Code and
-										date of birth, and no email is needed.
-									</p>
 								</div>
 							) : null}
 							{/* Under Reporting Manager: when the company has nobody ticked

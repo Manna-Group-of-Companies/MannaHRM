@@ -121,12 +121,17 @@ def test_what_is_missing_is_said_in_words_hr_can_act_on():
 	assert any("Emp Code" in s for s in p["problems"])
 
 
-def test_no_email_is_not_a_refusal_the_login_is_named_after_the_emp_code():
-	# 26 Nov 2026: punching on the phone needs the Emp Code and the date of birth, not an email.
+def test_with_no_email_no_login_is_made_because_the_app_signs_in_with_an_email_only():
+	# 28 Nov 2026: app 2.1.5 refuses the Emp Code and any .invalid address, so a
+	# stand-in login could never open it.
 	p = aa.phone_punch({**MACHINE, "company_email": ""})
-	assert p["problems"] == []
-	assert (p["login"], p["sign_in_as"], p["stand_in"]) == ("mrp-293@phone.manna.invalid", "MRP-293", True)
-	assert any("Forgot password" in w for w in p["warnings"])
+	assert p["problems"] == [aa.NO_APP_EMAIL]
+	assert (p["login"], p["stand_in"]) == ("mrp-293@phone.manna.invalid", True)
+
+
+def test_a_personal_email_is_enough_for_the_app_login():
+	p = aa.phone_punch({**MACHINE, "company_email": "", "personal_email": "Anand.K@Gmail.com"})
+	assert (p["problems"], p["login"], p["stand_in"]) == ([], "anand.k@gmail.com", False)
 
 
 def test_the_stand_in_address_is_made_from_the_emp_code_and_never_delivers():
@@ -305,6 +310,11 @@ def test_hr_may_name_a_new_phone_login_or_leave_it_to_the_rule():
 def test_a_user_name_with_an_at_a_bad_email_or_a_short_password_is_refused():
 	c = aa.chosen_login("ebin@x", "not-an-email", "123")
 	assert len(c["problems"]) == 3
+
+
+def test_an_app_email_that_never_receives_mail_is_refused_because_the_app_will_not_take_it():
+	assert aa.chosen_login(email="mrp-293@phone.manna.invalid")["problems"]
+	assert aa.chosen_login(email="anand@manna.invalid")["problems"]
 
 # --- the login an employee already has (28 November 2026: HPT-114 was made beside a linked driver login)
 

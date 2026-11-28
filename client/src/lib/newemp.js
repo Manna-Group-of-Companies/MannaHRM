@@ -191,6 +191,27 @@ export function dobPassword(iso) {
 /** The login to offer: the email the matching tool would have joined on. */
 export const appLoginDefault = (f) => String(f.company_email || f.personal_email || "").trim();
 
+/** The email the site names a new phone login by when App email is left empty:
+    manna_hr/appaccess.py `email_of`, same fields, same order. */
+export const recordEmail = (f) =>
+	["company_email", "personal_email", "prefered_email"]
+		.map((k) => String(f[k] || "").trim().toLowerCase())
+		.find((v) => v.includes("@")) || "";
+
+/** Why the phone login would have no email the app can sign in with, or "".
+
+    The phone app from 2.1.5 signs in with an email and password and nothing
+    else, and refuses any `.invalid` address — which is what the site would
+    otherwise name a login by for somebody with no email. The site refuses
+    the same (appaccess.NO_APP_EMAIL); this is the early, kind copy. */
+export function appEmailProblem(f) {
+	const email = String(f.app_email || "").trim().toLowerCase() || recordEmail(f);
+	if (!email) return "Type an App email: the Manna HR app signs in with an email and password.";
+	if (!EMAIL.test(email)) return `${email} is not an email address.`;
+	if (/\.invalid$/.test(email)) return `${email} never receives mail, and the Manna HR app does not sign in with it.`;
+	return "";
+}
+
 /** Whether this form makes a login: the phone is how they punch, and a
     password was typed. */
 export const makesAppLogin = (f, login) => punchesOnApp(f.custom_punch_method) && typed(login?.password);

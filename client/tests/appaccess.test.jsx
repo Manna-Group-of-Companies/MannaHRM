@@ -93,7 +93,7 @@ describe("phone punch (25 November 2026)", () => {
 		await act(async () => { view.getByRole("button", { name: /allow phone punch too/i }).click(); });
 		expect(calls.some(([m]) => m.endsWith("allow_phone_punch"))).toBe(false);
 		expect(document.body.textContent).toContain("The machine keeps working");
-		expect(document.body.textContent).toContain("MRP-293");
+		expect(document.body.textContent).toContain("Manna HR app with anand@manna.in");
 	});
 
 	it("asks the site, and draws what it answers", async () => {
@@ -105,7 +105,7 @@ describe("phone punch (25 November 2026)", () => {
 		await act(async () => { view.getByRole("button", { name: /^allow phone punch$/i }).click(); });
 		expect(calls.at(-1)).toEqual(["manna_hr.appaccess_site.allow_phone_punch", { employee: "HR-EMP-1" }]);
 		expect(view.container.textContent).toContain("On · Both");
-		expect(view.container.textContent).toContain("Signs in to the Manna HR app as MRP-293");
+		expect(view.container.textContent).toContain("Signs in to the Manna HR app with anand@manna.in");
 	});
 
 	it("says what is missing, and offers nothing until it is filled in", async () => {
@@ -116,15 +116,21 @@ describe("phone punch (25 November 2026)", () => {
 		expect(view.getByRole("button", { name: /allow phone punch too/i })).toBeDisabled();
 	});
 
-	it("no email on the record: the login is named after the Emp Code, and the box says so", async () => {
+	it("no email on the record: nothing is offered, because the app signs in with an email only", async () => {
 		answer = () => Promise.resolve({ login: "", why: "", apps: [],
 			phone: { ...PHONE, login: "mrp-293@phone.manna.invalid", stand_in: true,
-				warnings: ["No email on the record, so the login is named mrp-293@phone.manna.invalid."] } });
+				problems: ["No email on the record. The Manna HR app signs in with an email and password."] } });
 		const view = await draw();
-		expect(view.getByRole("button", { name: /allow phone punch too/i })).not.toBeDisabled();
-		await act(async () => { view.getByRole("button", { name: /allow phone punch too/i }).click(); });
-		expect(document.body.textContent).toContain("never receives mail");
-		expect(document.body.textContent).toContain("sign in to the Manna HR app with MRP-293");
+		expect(view.container.textContent).toContain("No email on the record");
+		expect(view.getByRole("button", { name: /allow phone punch too/i })).toBeDisabled();
+	});
+
+	it("an app login with no email reads On, and says the app cannot sign in with it", async () => {
+		answer = () => Promise.resolve({ login: "mrp-293@phone.manna.invalid", why: "", apps: APPS,
+			phone: { ...PHONE, on: true, method: "Both", make_login: false, login: "mrp-293@phone.manna.invalid", stand_in: true } });
+		const view = await draw();
+		expect(view.container.textContent).toContain("mrp-293@phone.manna.invalid has no email");
+		expect(view.container.textContent).not.toContain("Signs in to the Manna HR app with");
 	});
 
 	it("somebody with their own login gets a separate app login, and their own is not changed", async () => {
@@ -160,7 +166,7 @@ describe("an existing password is never changed (28 November 2026)", () => {
 		expect(document.body.textContent).not.toContain("Punch Method");
 		await act(async () => { view.getAllByRole("button", { name: /^make app login$/i }).at(-1).click(); });
 		expect(calls.at(-1)).toEqual(["manna_hr.appaccess_site.allow_phone_punch", { employee: "HR-EMP-1" }]);
-		expect(view.container.textContent).toContain("Signs in to the Manna HR app as MRP-103");
+		expect(view.container.textContent).toContain("mrp-103@phone.manna.invalid has no email");
 	});
 
 	it("already punching with their own login reads On, and Make app login is offered beside it", async () => {

@@ -255,6 +255,10 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 		return rows;
 	}
 
+	/** manna_hr/appaccess.py NO_APP_EMAIL. */
+	const NO_APP_EMAIL = "No email on the record. The Manna HR app signs in with an email and password: "
+		+ "put a Company Email or Personal Email on the record, or type an App email on Create Employee.";
+
 	/** manna_hr/appaccess.py phone_punch, as far as the practice site needs. */
 	function practicePhone(emp) {
 		const method = norm(emp.custom_punch_method);
@@ -283,7 +287,7 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 			Object.assign(out, { login: standIn, own_login: login, own_sign_in_as: held?.username || login, on: phoneMethod,
 				stand_in: true, make_app_login: true, link_field: "custom_app_login", link: true, sign_in_as: code, password: "date of birth, DDMMYYYY" });
 		} else {
-			if (!own && standIn) out.warnings.push(`No email on the record, so the login is named ${standIn}. They sign in with their Emp Code; Forgot password cannot email them.`);
+			if (!own && standIn) out.problems.push(NO_APP_EMAIL);
 			if (!code) out.problems.push("No Emp Code on the record. It is the user name they sign in with.");
 			if (!dob) out.problems.push("No date of birth on the record. It is their first password.");
 			Object.assign(out, { login: email, make_login: true, link_field: "user_id", link: true, sign_in_as: code, password: "date of birth, DDMMYYYY" });
@@ -366,6 +370,12 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 			const emp = table("Employee").get(norm(q.employee));
 			if (!emp) return fail(404, "DoesNotExistError", `Employee ${q.employee} not found`);
 			const phone = practicePhone(emp);
+			/* As appaccess_site.allow_phone_punch: an App email typed on Create
+			   Employee names the new login, and lifts the no-email refusal. */
+			const typed = norm(q.email).trim().toLowerCase();
+			if (typed && (phone.make_login || phone.make_app_login)) {
+				Object.assign(phone, { login: typed, stand_in: false, problems: phone.problems.filter((p) => p !== NO_APP_EMAIL) });
+			}
 			if (phone.problems.length) return fail(417, "ValidationError", phone.problems.join("<br>"));
 			if (phone.make_login || phone.make_app_login) {
 				table("User").set(phone.login, { name: phone.login, email: phone.login, username: phone.sign_in_as, enabled: 1, roles: ["Employee"] });

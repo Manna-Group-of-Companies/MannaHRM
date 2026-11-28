@@ -193,6 +193,10 @@ def chosen_login(username=None, email=None, password=None):
 		problems.append("The app user name cannot have an @ or a space in it.")
 	if e and (e.count("@") != 1 or "." not in e.split("@")[1] or " " in e):
 		problems.append("{0} is not an email address.".format(e))
+	elif e.endswith(".invalid"):
+		# The app refuses any .invalid address (login_screen.dart emailProblem),
+		# so a login named by one could never sign in.
+		problems.append("{0} never receives mail, and the Manna HR app does not sign in with it.".format(e))
 	if p and len(p) < 6:
 		problems.append("The app password needs at least 6 characters.")
 	return {"username": u, "email": e, "password": p, "problems": problems}
@@ -259,6 +263,15 @@ def stand_in_email(code):
 
 def is_stand_in(email):
 	return str(email or "").lower().endswith("@" + STAND_IN_DOMAIN)
+
+
+#: Why no new login is named by a stand-in (28 November 2026). The phone app
+#: from 2.1.5 signs in with an email and password and nothing else, and refuses
+#: a stand-in address, so such a login could never open it — a login made for
+#: nothing, and a person whose days read Absent while HR thinks they punch.
+#: `appaccess_site.allow_phone_punch` lifts it when HR types an App email.
+NO_APP_EMAIL = ("No email on the record. The Manna HR app signs in with an email and password: "
+	"put a Company Email or Personal Email on the record, or type an App email on Create Employee.")
 
 
 def existing_login(user_id="", driver_logins=(), email_login=""):
@@ -441,9 +454,7 @@ def phone_punch(emp, login_user=None, username_holder="", by_user_name=None, app
 		email = email_of(emp) or stand_in_email(code)
 		out["stand_in"] = is_stand_in(email)
 		if out["stand_in"]:
-			out["warnings"].append(
-				"No email on the record, so the login is named {0}. They sign in with their Emp Code; "
-				"Forgot password cannot email them.".format(email))
+			out["problems"].append(NO_APP_EMAIL)
 		out.update(login=email, make_login=True, sign_in_as=code, password="date of birth, DDMMYYYY")
 		link_to("user_id", email)
 		needs_code_and_birth("their first password")
