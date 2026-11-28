@@ -63,12 +63,15 @@ class _DayScreenState extends State<DayScreen> with SingleTickerProviderStateMix
       final v = await _load(date, ymd(_today()), fresh: fresh);
       // A slow read for a day somebody has already walked away from is dropped.
       if (!mounted || ymd(_date) != date) return;
-      setState(() => _view = v);
+      setState(() {
+        _view = v;
+        _error = '';
+      });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ymd(_date) != date) return;
       setState(() => _error = humanError(e));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && ymd(_date) == date) setState(() => _loading = false);
     }
   }
 
@@ -167,7 +170,8 @@ class _DayScreenState extends State<DayScreen> with SingleTickerProviderStateMix
               punched: punched.length,
               absent: absent.length,
               onLeave: onLeave.length,
-              off: off.length,
+              // Who came in on a Sunday is counted in Punched, not twice.
+              off: off.where((d) => d.punches.isEmpty).length,
               onTap: (i) => _tabs.animateTo(i),
             ),
           if (_loading) const LinearProgressIndicator(minHeight: 2),
@@ -395,14 +399,26 @@ class _AbsentList extends StatelessWidget {
                 overflow: TextOverflow.ellipsis),
             trailing: StateChip(d.state, today: isToday),
           ),
-        if (off.isNotEmpty) ...[
-          _Header('Holiday or weekly off (${off.length})'),
-          for (final d in off)
+        // Week off and holiday apart (26 Nov 2026): a Sunday is never a holiday.
+        for (final (title, group) in [
+          ('Week off', off.where((d) => d.state == DayState.weekOff).toList()),
+          ('Holiday', off.where((d) => d.state == DayState.holiday).toList()),
+        ])
+          if (group.isNotEmpty) ...[
+          _Header('$title (${group.length})'),
+          for (final d in group)
             ListTile(
               dense: true,
               leading: Avatar(name: d.person.name, color: stateColor(context, d.state), radius: 20),
               title: Text(d.person.name, overflow: TextOverflow.ellipsis),
-              subtitle: Text([subline(d.person), d.holiday?.description ?? ''].where((s) => s.isNotEmpty).join(' · '),
+              subtitle: Text(
+                  [
+                    subline(d.person),
+                    d.holiday?.description ?? '',
+                    // Somebody who worked their Sunday: their times, on the week-off row.
+                    if (d.firstIn.isNotEmpty) 'In ${d.firstIn.length >= 16 ? d.firstIn.substring(11, 16) : d.firstIn}',
+                    if (d.lastOut.isNotEmpty) 'Out ${d.lastOut.length >= 16 ? d.lastOut.substring(11, 16) : d.lastOut}',
+                  ].where((s) => s.isNotEmpty).join(' · '),
                   overflow: TextOverflow.ellipsis),
               trailing: StateChip(d.state),
             ),
