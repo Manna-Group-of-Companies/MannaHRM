@@ -24,14 +24,20 @@ def get_access(employee):
 	frappe.only_for(aa.MANAGERS)
 	login = _login_of(employee)
 	phone = _phone(employee)
+	app = _app_login(employee)
+	app_part = {
+		"app_login": app,
+		"app_why": aa.why_not(frappe.session.user, frappe.get_roles(), app, frappe.get_roles(app) if app else []),
+	}
 	if not login:
-		return {"login": "", "why": _("This employee has no login."), "apps": [], "phone": phone}
+		return {"login": "", "why": _("This employee has no login."), "apps": [], "phone": phone, **app_part}
 	info = _info(login)
 	return {
 		"login": login,
 		"why": aa.why_not(frappe.session.user, frappe.get_roles(), login, info["roles"]),
 		"apps": aa.states(info),
 		"phone": phone,
+		**app_part,
 	}
 
 
@@ -314,6 +320,73 @@ def set_access(employee, key, value=None):
 
 	frappe.get_doc("Employee", employee).add_comment(
 		"Info", _("Apps & access, {0}: {1}").format(login, "; ".join(said) or _("no change"))
+	)
+	return get_access(employee)
+
+
+def _app_login(employee):
+	"""`aa.app_login_of` for one employee, read off the site; "" when the login
+	it names is not there."""
+	login = aa.app_login_of(_login_of(employee), applogin_site.app_login_of(employee))
+	return login if login and frappe.db.exists("User", login) else ""
+
+
+def _may_change_app_login(employee):
+	"""The app login HR may write, or a refusal. Judged as the signed-in login,
+	by the same `why_not` as every switch on this tab."""
+	frappe.only_for(aa.MANAGERS)
+	login = _app_login(employee)
+	why = aa.why_not(frappe.session.user, frappe.get_roles(), login, frappe.get_roles(login) if login else [])
+	if why:
+		frappe.throw(why, frappe.PermissionError)
+	return login
+
+
+@frappe.whitelist(methods=["POST"])
+def set_app_password(employee, password=None):
+	"""HR gives one employee's app login a new password (28 November 2026, asked
+	for by HR: the app's Forgot password says "Ask HR to reset it").
+
+	Only the app login (`aa.app_login_of`). It signs out every session that
+	login has, so a phone holding the old password asks for the new one. The
+	password is never written anywhere but the login: the note on the Employee
+	says who set one, not what."""
+	login = _may_change_app_login(employee)
+	problem = aa.password_problem(password)
+	if problem:
+		frappe.throw(problem)
+	from frappe.utils.password import update_password
+
+	# Not through User.save: the site's strength rule would refuse a date of
+	# birth, which is the group's own first password (_make_app_user).
+	update_password(login, password, logout_all_sessions=True)
+	frappe.get_doc("Employee", employee).add_comment(
+		"Info", _("App password for {0} set by {1}").format(login, frappe.session.user)
+	)
+	return get_access(employee)
+
+
+@frappe.whitelist(methods=["POST"])
+def change_app_email(employee, email=None):
+	"""HR renames one employee's app login to a new email (28 November 2026).
+
+	A Frappe User is named by its email, so this is a rename: the password, the
+	roles and the User Permissions stay, and every link to the login — User ID,
+	App Login, User Permission — follows it. This is also how a login made with
+	a stand-in address (`…@phone.manna.invalid`), which the app refuses, is
+	given an email it signs in with."""
+	login = _may_change_app_login(employee)
+	new = str(email or "").strip().lower()
+	problem = aa.email_problem(new)
+	if problem:
+		frappe.throw(problem)
+	if new == login.lower():
+		frappe.throw(_("{0} is already their app login.").format(new))
+	if frappe.db.exists("User", new):
+		frappe.throw(_("{0} is already somebody's login.").format(new))
+	frappe.rename_doc("User", login, new, ignore_permissions=True)
+	frappe.get_doc("Employee", employee).add_comment(
+		"Info", _("App login {0} renamed to {1} by {2}").format(login, new, frappe.session.user)
 	)
 	return get_access(employee)
 

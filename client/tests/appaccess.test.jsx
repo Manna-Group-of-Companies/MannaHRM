@@ -174,7 +174,7 @@ describe("an existing password is never changed (28 November 2026)", () => {
 			phone: { ...OWN, on: true, own_sign_in_as: "ebin", problems: ["No date of birth on the record. It is the app login's password."] } });
 		const view = await draw();
 		expect(view.container.textContent).toContain("On · Both");
-		expect(view.container.textContent).toContain("with their own login, ebin");
+		expect(view.container.textContent).toContain("with their own login, ebin@gmail.com");
 		expect(view.getByRole("button", { name: /^make app login$/i })).toBeDisabled();
 		expect(view.container.textContent).toContain("No date of birth");
 	});
@@ -217,5 +217,89 @@ describe("the Who card's Apps row", () => {
 		let view;
 		await act(async () => { view = render(<Provider store={store}><AppNames emp="HR-EMP-1" /></Provider>); });
 		expect(view.container.textContent).toBe("");
+	});
+});
+
+describe("HR sets the app password and changes the app email (28 November 2026)", () => {
+	const BASE = { login: "anand@manna.in", why: "", apps: APPS, app_login: "anand@manna.in", app_why: "" };
+	const typeInto = async (input, text) => {
+		const { fireEvent } = await import("@testing-library/react");
+		act(() => { fireEvent.change(input, { target: { value: text } }); });
+	};
+
+	it("shows the app login with Set password and Change email", async () => {
+		answer = () => Promise.resolve(BASE);
+		const view = await draw();
+		expect(view.getByRole("region", { name: "App login" }).textContent).toContain("anand@manna.in");
+		expect(view.getByRole("button", { name: "Set password" })).toBeTruthy();
+		expect(view.getByRole("button", { name: "Change email" })).toBeTruthy();
+	});
+
+	it("offers neither when the site says this login may not change it, and says why", async () => {
+		answer = () => Promise.resolve({ ...BASE, app_why: "This login is a System Manager. Only a System Manager can change its access." });
+		const view = await draw();
+		expect(view.queryByRole("button", { name: "Set password" })).toBeNull();
+		expect(view.container.textContent).toContain("Only a System Manager");
+	});
+
+	it("names the other apps the same login opens, since their password and email change there too", async () => {
+		answer = () => Promise.resolve(BASE);
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Set password" }).click(); });
+		expect(view.getByRole("note").textContent).toBe("The new password is also their sign-in for: ERPNext desk, CMMS.");
+	});
+
+	it("names none for an app login of its own beside theirs", async () => {
+		answer = () => Promise.resolve({ ...BASE, app_login: "mrp-293@phone.manna.invalid" });
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Change email" }).click(); });
+		expect(view.queryByRole("note")).toBeNull();
+	});
+
+	it("draws no app login card for somebody with none", async () => {
+		answer = () => Promise.resolve({ ...BASE, app_login: "" });
+		const view = await draw();
+		expect(view.queryByRole("region", { name: "App login" })).toBeNull();
+	});
+
+	it("refuses a short password before asking the site, then sends the one typed", async () => {
+		answer = () => Promise.resolve(BASE);
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Set password" }).click(); });
+		const box = document.getElementById("al-value");
+		await typeInto(box, "123");
+		await act(async () => { view.getAllByRole("button", { name: "Set password" }).at(-1).click(); });
+		expect(document.body.textContent).toContain("at least 6 characters");
+		expect(calls.some(([m]) => m.endsWith("set_app_password"))).toBe(false);
+		await typeInto(box, "24032005");
+		await act(async () => { view.getAllByRole("button", { name: "Set password" }).at(-1).click(); });
+		expect(calls.at(-1)).toEqual(["manna_hr.appaccess_site.set_app_password", { employee: "HR-EMP-1", password: "24032005" }]);
+		expect(document.getElementById("al-value")).toBeNull();
+	});
+
+	it("changes the email to the one typed, and draws the login the site answers", async () => {
+		answer = (m) => Promise.resolve(m.endsWith("change_app_email")
+			? { ...BASE, login: "biju@manna.com", app_login: "biju@manna.com" } : { ...BASE, app_login: "mrp-293@phone.manna.invalid" });
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Change email" }).click(); });
+		await typeInto(document.getElementById("al-value"), " Biju@Manna.com ");
+		await act(async () => { view.getAllByRole("button", { name: "Change email" }).at(-1).click(); });
+		expect(calls.at(-1)).toEqual(["manna_hr.appaccess_site.change_app_email", { employee: "HR-EMP-1", email: "biju@manna.com" }]);
+		expect(view.getByRole("region", { name: "App login" }).textContent).toContain("biju@manna.com");
+	});
+
+	it("refuses an address the app will not sign in with, and keeps the dialog open on a refusal from the site", async () => {
+		answer = (m) => (m.endsWith("change_app_email")
+			? Promise.reject(new Error("biju@manna.com is already somebody's login.")) : Promise.resolve(BASE));
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Change email" }).click(); });
+		const box = document.getElementById("al-value");
+		await typeInto(box, "x@phone.manna.invalid");
+		await act(async () => { view.getAllByRole("button", { name: "Change email" }).at(-1).click(); });
+		expect(document.body.textContent).toContain("never receives mail");
+		await typeInto(box, "biju@manna.com");
+		await act(async () => { view.getAllByRole("button", { name: "Change email" }).at(-1).click(); });
+		expect(document.body.textContent).toContain("already somebody's login");
+		expect(document.getElementById("al-value")).not.toBeNull();
 	});
 });

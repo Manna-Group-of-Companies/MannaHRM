@@ -300,9 +300,12 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 		const emp = table("Employee").get(norm(employee));
 		const phone = emp ? practicePhone(emp) : null;
 		const login = norm(emp?.user_id);
-		if (!login) return { login: "", why: "This employee has no login.", apps: [], phone };
+		/* appaccess.app_login_of: the App Login beside theirs, else User ID. */
+		const app = norm(emp?.custom_app_login) || login;
+		const appPart = { app_login: app && table("User").get(app) ? app : "", app_why: "" };
+		if (!login) return { login: "", why: "This employee has no login.", apps: [], phone, ...appPart };
 		return {
-			login, why: "", phone,
+			login, why: "", phone, ...appPart,
 			apps: [
 				{ key: "login", label: "Login (every app)", kind: "enabled", on: true, value: "", options: [] },
 				{ key: "hr_app", label: "Manna HR app", kind: "follows_login", on: true, value: "", options: [] },
@@ -366,6 +369,27 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 			return json(200, { message: true });
 		case "manna_hr.appaccess_site.get_access":
 			return json(200, { message: practiceAccess(q.employee) });
+		case "manna_hr.appaccess_site.set_app_password": {
+			const emp = table("Employee").get(norm(q.employee));
+			if (!emp || !practiceAccess(emp.name).app_login) return fail(417, "ValidationError", "This employee has no login.");
+			if (norm(q.password).length < 6) return fail(417, "ValidationError", "The app password needs at least 6 characters.");
+			return json(200, { message: practiceAccess(emp.name) });
+		}
+		case "manna_hr.appaccess_site.change_app_email": {
+			/* A rename: every link to the login follows it, as rename_doc does. */
+			const emp = table("Employee").get(norm(q.employee));
+			const old = emp ? practiceAccess(emp.name).app_login : "";
+			const next = norm(q.email).trim().toLowerCase();
+			if (!old) return fail(417, "ValidationError", "This employee has no login.");
+			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) || next.endsWith(".invalid")) return fail(417, "ValidationError", `${next} is not an email address.`);
+			if (table("User").get(next)) return fail(417, "ValidationError", `${next} is already somebody's login.`);
+			const u = table("User").get(old);
+			table("User").delete(old);
+			table("User").set(next, { ...u, name: next, email: next });
+			for (const f of ["user_id", "custom_app_login"]) if (norm(emp[f]) === old) emp[f] = next;
+			emp.modified = stamp();
+			return json(200, { message: practiceAccess(emp.name) });
+		}
 		case "manna_hr.appaccess_site.allow_phone_punch": {
 			const emp = table("Employee").get(norm(q.employee));
 			if (!emp) return fail(404, "DoesNotExistError", `Employee ${q.employee} not found`);

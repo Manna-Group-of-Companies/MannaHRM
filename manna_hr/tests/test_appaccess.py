@@ -312,6 +312,27 @@ def test_a_user_name_with_an_at_a_bad_email_or_a_short_password_is_refused():
 	assert len(c["problems"]) == 3
 
 
+def test_hr_sets_and_changes_the_app_login_not_the_one_beside_it():
+	# The app login beside their own wins; else User ID; else there is none.
+	assert aa.app_login_of("ebin@gmail.com", "mrp-103@phone.manna.invalid") == "mrp-103@phone.manna.invalid"
+	assert aa.app_login_of("anand@manna.in", "") == "anand@manna.in"
+	assert aa.app_login_of("", None) == ""
+
+
+def test_a_new_app_email_must_be_one_the_app_signs_in_with():
+	assert aa.email_problem("biju@manna.com") == ""
+	assert aa.email_problem("")
+	assert aa.email_problem("@manna.com")
+	assert aa.email_problem("biju")
+	assert "never receives mail" in aa.email_problem("mrp-293@phone.manna.invalid")
+
+
+def test_a_new_app_password_needs_six_characters():
+	assert aa.password_problem("12345")
+	assert aa.password_problem(None)
+	assert aa.password_problem("24032005") == ""
+
+
 def test_an_app_email_that_never_receives_mail_is_refused_because_the_app_will_not_take_it():
 	assert aa.chosen_login(email="mrp-293@phone.manna.invalid")["problems"]
 	assert aa.chosen_login(email="anand@manna.invalid")["problems"]

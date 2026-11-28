@@ -191,15 +191,42 @@ def chosen_login(username=None, email=None, password=None):
 	problems = []
 	if u and ("@" in u or " " in u):
 		problems.append("The app user name cannot have an @ or a space in it.")
-	if e and (e.count("@") != 1 or "." not in e.split("@")[1] or " " in e):
-		problems.append("{0} is not an email address.".format(e))
-	elif e.endswith(".invalid"):
+	if e and email_problem(e):
+		problems.append(email_problem(e))
+	if p and password_problem(p):
+		problems.append(password_problem(p))
+	return {"username": u, "email": e, "password": p, "problems": problems}
+
+
+def email_problem(email):
+	"""Why `email` cannot be an app login's name, or "". Lower-case it first."""
+	e = str(email or "").strip()
+	if not e:
+		return "Type an email."
+	if e.count("@") != 1 or not e.split("@")[0] or "." not in e.split("@")[1] or " " in e:
+		return "{0} is not an email address.".format(e)
+	if e.endswith(".invalid"):
 		# The app refuses any .invalid address (login_screen.dart emailProblem),
 		# so a login named by one could never sign in.
-		problems.append("{0} never receives mail, and the Manna HR app does not sign in with it.".format(e))
-	if p and len(p) < 6:
-		problems.append("The app password needs at least 6 characters.")
-	return {"username": u, "email": e, "password": p, "problems": problems}
+		return "{0} never receives mail, and the Manna HR app does not sign in with it.".format(e)
+	return ""
+
+
+def password_problem(password):
+	"""Why `password` cannot be an app password, or "". Six characters, the
+	same floor as Create Employee: the site's strength rule is not applied,
+	because a date of birth is the group's first password (`_make_app_user`)."""
+	if len(str(password or "")) < 6:
+		return "The app password needs at least 6 characters."
+	return ""
+
+
+def app_login_of(user_id="", app_login=""):
+	"""The login the Manna HR app signs in with for one employee: their App
+	Login when there is one — a login of its own beside theirs — else the one
+	on User ID. "" for none. HR's Set password and Change email write this one
+	and no other."""
+	return str(app_login or "").strip() or str(user_id or "").strip()
 
 
 def cannot_punch(employees):
