@@ -22,11 +22,6 @@ vi.mock("@/api/client", async (importOriginal) => ({
 	apiDecide: () => Promise.resolve({ ok: true }),
 }));
 
-vi.mock("@/data/approver", () => ({
-	ATTENDANCE_APPROVER: "hr@example.invalid",
-	isAttendanceApprover: (u) => u === "hr@example.invalid",
-}));
-
 // A reload that never finishes: anything that waits on it never returns.
 vi.mock("@/api/load", async (importOriginal) => ({
 	...(await importOriginal()),
@@ -44,7 +39,7 @@ const REQ = {
 	name: "HR-REG-2026-00026", employee: "HR-EMP-00125", employee_name: "PAUL SUNNY",
 	attendance_date: "2026-11-25", requested_in: "2026-11-25 09:30:00",
 	requested_out: "2026-11-25 18:30:00", reason: "sorry", status: "Pending Approval",
-	owner: "mrp-293@phone.manna.invalid",
+	owner: "mrp-293@phone.manna.invalid", company: "Manna Rubber",
 };
 const OTHER = { ...REQ, name: "HR-REG-2026-00027" };
 

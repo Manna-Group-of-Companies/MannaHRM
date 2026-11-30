@@ -11,10 +11,9 @@ import { lastOfMonth, todayIso } from "@/lib/format";
 import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { credited } from "@/lib/sundayleave";
 import { byMachine } from "@/lib/direction";
-import { leaveAdmin } from "@/data/menus";
 import { isDemoCompany } from "@/data/companies";
 import { readCorrectionScope } from "@/api/correctionscope";
-import { decidable } from "@/lib/correctionscope";
+import { decidable, queueScope } from "@/lib/correctionscope";
 
 export const EMP_FIELDS_MIN = [
 	"name", "employee_name", "employee_number", "company", "department", "designation",
@@ -128,11 +127,10 @@ export async function pendingRegularizations() {
 	]);
 
 	/* What this login decides, as the site says (HR, 30 November 2026: a
-	   correction goes to its employee's company). The site has already hidden
-	   another company's rows; this takes out the ones it shows and will not
-	   let this login decide — their own. */
+	   correction goes to its employee's company). `load` keeps the queues to it
+	   once the companies this login reads are known — see `queueScope`. */
 	set({ regDoctype: rows ? REG_DOCTYPE : "", regQueueErr: why, regScope: scope });
-	return decidable(scope, rows || [], getState().byName);
+	return rows || [];
 }
 
 /* Holiday dates come one document at a time: the list endpoint returns names,
@@ -225,15 +223,16 @@ export async function load() {
 			listAll("Department", ["name", "disabled"]).catch(() => listAll("Department", ["name"])),
 			listAll("Designation", ["name"]),
 			pendingRegularizations(),
-			/* Open leave is the administrator's alone to see (19 October 2026,
-			   data/menus.js leaveAdmin). Read here or not at all, so the queue,
-			   the Start Up panels and the top bar agree for every other login. */
-			leaveAdmin(getState().user) ? listAll("Leave Application",
+			/* Open leave goes to the employee's company and to group HR (HR, 30
+			   November 2026 — until then the administrator's alone). Read for
+			   every login: the site's Company lock decides which rows come back,
+			   and `queueScope` below keeps the queue to what this login decides. */
+			listAll("Leave Application",
 				["name", "employee", "employee_name", "company", "leave_type", "from_date", "to_date",
 					"half_day", "half_day_date", "total_leave_days", "leave_balance", "leave_approver",
 					"leave_approver_name", "posting_date", "status", "description", "creation", "owner",
 					"modified", "modified_by"],
-				[["status", "=", "Open"]]).catch(() => []) : Promise.resolve([]),
+				[["status", "=", "Open"]]).catch(() => []),
 			listAll("Letter Type", ["name", "category", "is_active", "fields_used"])
 				.catch(() => []),
 			/* Which of the two lists answered is carried out with the rows, not
@@ -261,7 +260,16 @@ export async function load() {
 			checkins,
 			/* The five queues with no doctype behind them stay empty rather than
 			   absent — see NO_APPROVALS. Their tabs are field lists, not backlogs. */
-			approvals: Object.assign(NO_APPROVALS(), { attendance: regs || [], leave: leaves || [] }),
+			/* Each login sees only the requests it may decide: its own company's,
+			   or every company's for group HR. Corrections and leave alike. */
+			...(() => {
+				const scope = queueScope(getState().regScope, realCompanies);
+				const byName = Object.fromEntries(emps.map((e) => [e.name, e]));
+				return { approvals: Object.assign(NO_APPROVALS(), {
+					attendance: decidable(scope, regs || [], byName),
+					leave: decidable(scope, leaves || [], byName),
+				}) };
+			})(),
 			letterTypes: (ltypes || []).filter((t) => t.is_active !== 0),
 			letters: letters.rows || [],
 			letterCols: letters.full,

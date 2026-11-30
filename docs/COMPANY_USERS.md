@@ -54,7 +54,16 @@ set from its employee on the site, whatever a client sends
 (`_send_to_the_employees_company`), and an approval or rejection from outside
 that company is refused on every path (`_refuse_a_decision_from_another_company`).
 The dashboard asks `manna_hr.api.my_correction_scope` and lists only what the
-login may decide.
+login may decide. On a site without that method (manna_hr not deployed), it
+uses the companies the login can read instead — one for a company login, all of
+them for group HR — so the dashboard never depends on one named approver.
+
+**Leave goes the same way** (same day). Every login has the Approvals → Leave
+queue, holding its own company's open applications, or every company's for
+group HR. The site enforces it without manna_hr: hrms requires `company` on a
+Leave Application and Frappe's Company lock filters it. hrms does not require
+the approver to be the named `leave_approver` (the phone app still names
+`hr@mannarubber.com`, which only decides who hrms notifies).
 
 **Group HR must hold no Company lock**, or it is a company login for this rule.
 

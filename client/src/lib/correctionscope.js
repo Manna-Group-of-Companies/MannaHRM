@@ -52,7 +52,28 @@ export function whyNotDecide(scope, r, byName) {
 		: "This correction is not one you decide.";
 }
 
-/** The rows this login decides. With no scope from the site, every row. */
+/**
+ * The scope the queues are kept to: the site's, or — on a site without
+ * `my_correction_scope`, manna_hr not yet deployed — the companies this login
+ * can read. Frappe's Company lock already narrows that list: a company login
+ * reads its one company, group HR reads every one. So the two answers agree,
+ * and no login is named here (HR, 30 November 2026: every company's own user
+ * decides, not one administrator).
+ *
+ * @param {object|null} siteScope what `scopeFrom` made of the site's answer
+ * @param {{name: string}[]} companies the companies this login reads
+ */
+export function queueScope(siteScope, companies) {
+	if (siteScope) return siteScope;
+	return {
+		everything: false,
+		companies: new Set((companies || []).map((c) => c && c.name).filter(Boolean)),
+		reports: new Set(),
+		own: "",
+	};
+}
+
+/** The rows this login decides. With no scope at all, every row. */
 export function decidable(scope, rows, byName) {
 	if (!scope) return rows || [];
 	return (rows || []).filter((r) => mayDecide(scope, r, byName));

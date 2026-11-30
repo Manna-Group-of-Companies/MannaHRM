@@ -46,11 +46,6 @@ vi.mock("@/api/client", async (importOriginal) => {
 	};
 });
 
-vi.mock("@/data/approver", () => ({
-	ATTENDANCE_APPROVER: "hr@example.invalid",
-	isAttendanceApprover: (u) => u === "hr@example.invalid",
-}));
-
 vi.mock("@/api/load", async (importOriginal) => ({
 	...(await importOriginal()),
 	load: () => Promise.resolve(),
@@ -314,12 +309,18 @@ describe("a decision is seen on Attendance Regularization without a refresh", ()
 	});
 });
 
-describe("only the named approver decides", () => {
-	it("refuses anybody else before writing anything", async () => {
-		set({ user: "clerk@example.invalid" });
-		const res = await decideCorrection({ ...REQ, owner: "priya@example.invalid" }, "Approve");
+describe("the employee's own company and group HR decide, nobody else", () => {
+	it("refuses a login from another company before writing anything", async () => {
+		set({ user: "clerk@example.invalid", companies: [{ name: "Elsewhere Ltd" }], regScope: null });
+		const res = await decideCorrection({ ...REQ, company: "Manna Rubber" }, "Approve");
 		expect(res.ok).toBe(false);
-		expect(res.msg).toContain("Only hr@example.invalid approves");
+		expect(res.msg).toContain("Manna Rubber");
 		expect(calls.wrote).toHaveLength(0);
+	});
+
+	it("lets that company's own login decide, not only the administrator", async () => {
+		set({ user: "mannarubber@example.invalid", companies: [{ name: "Manna Rubber" }], regScope: null });
+		const res = await decideCorrection({ ...REQ, company: "Manna Rubber" }, "Reject");
+		expect(res.ok).toBe(true);
 	});
 });

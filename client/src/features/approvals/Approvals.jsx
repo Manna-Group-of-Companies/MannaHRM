@@ -1,6 +1,4 @@
-import { useEffect } from "react";
 import { getState, set, useApp } from "@/store";
-import { leaveAdmin } from "@/data/menus";
 import { load } from "@/api/load";
 import { exportLog, logDecision, otherRows, qExport, qFilter, qTemplate, queueOf, reqId }
 	from "@/features/approvals/queue";
@@ -372,15 +370,11 @@ function Dialogs({ t, shown }) {
 
 export default function Approvals() {
 	const s = useApp();
-	/* Leave is the administrator's queue alone (19 October 2026, data/menus.js
-	   leaveAdmin): no tab for anybody else, and a remembered Leave tab opens
-	   on the next queue instead. */
-	const queues = APPROVALS.filter((x) => x.k !== "leave" || leaveAdmin(s.user));
-	const onLeaveTab = s.apptab === "leave" && !queues.some((x) => x.k === "leave");
-	useEffect(() => {
-		if (onLeaveTab) set({ apptab: queues[0].k, appsel: new Set(), appmsg: "", appq: "" });
-	}, [onLeaveTab]);
-	const t = queueOf(onLeaveTab ? queues[0].k : s.apptab);
+	/* Every login has the Leave queue (HR, 30 November 2026): each holds only
+	   what that login decides — its company's, or every company's for group
+	   HR (api/load.js). */
+	const queues = APPROVALS;
+	const t = queueOf(s.apptab);
 	const A = s.approvals;
 
 	const tabs = (
