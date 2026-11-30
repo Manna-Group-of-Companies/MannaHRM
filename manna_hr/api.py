@@ -112,7 +112,23 @@ def request_regularization(attendance_date, reason, requested_in=None, requested
 		}
 	)
 	doc.insert()
-	return {"name": doc.name, "approver_type": doc.approver_type}
+	return {"name": doc.name, "approver_type": doc.approver_type, "company": doc.company}
+
+
+@frappe.whitelist()
+def my_correction_scope():
+	"""Whose corrections the signed-in login may decide — for the dashboard to
+	draw its queue and say a kind no. Only a mirror: the list hook and the
+	controller decide (manna_hr/permissions.py)."""
+	from manna_hr.permissions import correction_scope_of
+
+	scope = correction_scope_of()
+	return {
+		"everything": scope.everything,
+		"companies": sorted(scope.companies),
+		"reports": sorted(scope.reports),
+		"own": scope.own,
+	}
 
 
 @frappe.whitelist()

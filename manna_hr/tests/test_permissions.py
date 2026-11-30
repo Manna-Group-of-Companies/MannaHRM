@@ -187,3 +187,120 @@ def test_the_corrections_condition_names_our_table_and_never_the_sales_one():
 	# app says "the site would not answer for corrections".
 	condition = sql_condition((CLERK,))
 	assert condition.startswith("`tabEmployee Attendance Regularization`.")
+
+
+# -------------------------------------------- corrections go to the company ---
+#
+# HR, 30 November 2026: a correction raised on the phone goes to the employee's
+# company. Group HR sees and decides every one; a login locked to a company
+# sees and decides only that company's; nobody from another company does
+# either. See `correction_scope` in manna_hr/permissions.py.
+
+from manna_hr.permissions import (  # noqa: E402
+	companies_from,
+	correction_company,
+	correction_scope,
+	correction_sql,
+	decision_refusal,
+	may_decide_correction,
+	may_see_correction,
+)
+
+TREADS = "Manna Treads"
+HITECH = "Hi-Tech Rubber Industries"
+COMPANY_LOGIN = ["HR Manager", "HR User"]
+
+
+def test_group_hr_with_no_company_lock_sees_and_decides_every_company():
+	scope = correction_scope(COMPANY_LOGIN, "", [])
+	assert scope.everything
+	assert may_decide_correction(scope, FITTER, TREADS)
+	assert may_decide_correction(scope, CLERK, HITECH)
+	assert correction_sql(scope) == ""
+
+
+def test_a_company_login_decides_its_own_companys_correction():
+	scope = correction_scope(COMPANY_LOGIN, "", [TREADS])
+	assert may_see_correction(scope, FITTER, TREADS)
+	assert may_decide_correction(scope, FITTER, TREADS)
+
+
+def test_a_company_login_neither_sees_nor_decides_another_companys_correction():
+	# The four company logins hold HR Manager. Before 30 November 2026 that
+	# made them "the whole group" for corrections.
+	scope = correction_scope(COMPANY_LOGIN, "", [TREADS])
+	assert not may_see_correction(scope, CLERK, HITECH)
+	assert not may_decide_correction(scope, CLERK, HITECH)
+	assert HITECH in decision_refusal(scope, CLERK, HITECH)
+
+
+def test_a_company_lock_without_an_hr_role_decides_nothing():
+	# ERPNext writes a Company permission for every Employee with a login, so
+	# the phone app's users carry one. It says which company, not who decides.
+	scope = correction_scope(["Employee"], CLERK, [TREADS])
+	assert not may_see_correction(scope, FITTER, TREADS)
+	assert not may_decide_correction(scope, FITTER, TREADS)
+	assert may_see_correction(scope, CLERK, TREADS)
+
+
+def test_an_employee_sees_their_own_correction_and_decides_none():
+	scope = correction_scope(["Employee"], CLERK, [])
+	assert may_see_correction(scope, CLERK, TREADS)
+	assert not may_decide_correction(scope, CLERK, TREADS)
+
+
+def test_nobody_decides_their_own_correction_not_even_group_hr():
+	scope = correction_scope(["HR Manager"], BOSS, [])
+	assert may_see_correction(scope, BOSS, TREADS)
+	assert not may_decide_correction(scope, BOSS, TREADS)
+	assert "own" in decision_refusal(scope, BOSS, TREADS)
+
+
+def test_an_approver_decides_only_reports_in_their_own_company():
+	scope = correction_scope(
+		["Manna Attendance Approver"], BOSS, [], [(CLERK, TREADS), (FITTER, HITECH)], own_company=TREADS
+	)
+	assert may_decide_correction(scope, CLERK, TREADS)
+	assert not may_decide_correction(scope, FITTER, HITECH)
+
+
+def test_an_approver_with_no_company_at_all_decides_nobody():
+	scope = correction_scope(["Manna Attendance Approver"], "", [], [(CLERK, TREADS)])
+	assert not may_decide_correction(scope, CLERK, TREADS)
+
+
+def test_a_reader_nothing_places_has_a_condition_that_matches_nothing():
+	# "" would be Frappe's "no restriction" — everybody's corrections.
+	assert correction_sql(correction_scope(["Newsletter Manager"], "", [])) == "1 = 0"
+
+
+def test_a_company_logins_condition_names_only_its_company_and_its_own():
+	sql = correction_sql(correction_scope(COMPANY_LOGIN, "", [TREADS]))
+	assert f"`company` in ('{TREADS}')" in sql
+	assert HITECH not in sql
+	assert sql.startswith("(") and sql.endswith(")")
+
+
+def test_a_row_with_no_company_is_matched_by_its_employees_company():
+	sql = correction_sql(correction_scope(COMPANY_LOGIN, "", [TREADS]))
+	assert "ifnull(`tabEmployee Attendance Regularization`.`company`, '') = ''" in sql
+	assert f"`tabEmployee` where `company` in ('{TREADS}')" in sql
+
+
+def test_a_company_name_with_an_apostrophe_cannot_end_the_clause():
+	sql = correction_sql(correction_scope(COMPANY_LOGIN, "", ["O'Neil Tyres"]))
+	assert "'O''Neil Tyres'" in sql
+
+
+def test_a_correction_with_no_company_goes_to_its_employees_company():
+	assert correction_company("", TREADS) == TREADS
+	assert correction_company(HITECH, TREADS) == HITECH
+
+
+def test_a_company_lock_narrowed_to_another_doctype_does_not_lock_corrections():
+	perms = [
+		{"doc": TREADS, "applicable_for": None},
+		{"doc": HITECH, "applicable_for": "Sales Invoice"},
+		{"doc": "Manna Tyre Retreads", "applicable_for": "Employee Attendance Regularization"},
+	]
+	assert companies_from(perms) == {TREADS, "Manna Tyre Retreads"}
