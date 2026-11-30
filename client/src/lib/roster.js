@@ -223,8 +223,16 @@ export function clockMinutes(t) {
 	return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-/** Minutes as `H:MM`, or "" for none. */
-export const minutesText = (m) => (m > 0 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}` : "");
+/** Minutes as `4h 30m`, `18m` or `2h`, or "" for none. Words, not `H:MM`
+    (HR, 30 November 2026): `0:18` beside `4:30` read as either minutes or
+    hours, and overtime is paid on which. */
+export function minutesText(m) {
+	const total = Math.round(Number(m) || 0);
+	if (total <= 0) return "";
+	const h = Math.floor(total / 60);
+	const mm = total % 60;
+	return [h ? `${h}h` : "", mm ? `${mm}m` : ""].filter(Boolean).join(" ");
+}
 
 /** Late and early minutes for a day's pair against a shift window, and the
     hours worked. **No overtime** — since 16 September 2026 OT is only what HR

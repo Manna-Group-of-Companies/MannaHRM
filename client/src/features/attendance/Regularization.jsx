@@ -837,7 +837,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 			<div className="regfoot">
 				<span className="cnt">
 					{fmt(rows.length)} days · {fmt(inCycle(mine.punches, cyc))} punches ·{" "}
-					{counts.workMin ? `${minutesText(counts.workMin)} hrs worked · ` : ""}
+					{counts.workMin ? `${minutesText(counts.workMin)} worked · ` : ""}
 					{counts.otMin ? `${minutesText(counts.otMin)} OT · ` : ""}
 					{counts.lateDays ? `${fmt(counts.lateDays)} late (${minutesText(counts.lateMin)}) · ` : ""}
 					{counts.earlyDays ? `${fmt(counts.earlyDays)} early (${minutesText(counts.earlyMin)}) · ` : ""}
