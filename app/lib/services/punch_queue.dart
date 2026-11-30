@@ -13,6 +13,7 @@ import 'package:manna_hr_app/core/punch_rules.dart';
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/services/api.dart';
+import 'package:manna_hr_app/services/request_queue.dart';
 
 /// The punches kept on this phone while it had no signal, and the sending of
 /// them (asked for by HR, 18 November 2026). The rules are
@@ -215,13 +216,27 @@ class PunchQueue with WidgetsBindingObserver {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(flush()));
-    unawaited(flush());
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_flushAll()));
+    unawaited(_flushAll());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(flush());
+    if (state == AppLifecycleState.resumed) unawaited(_flushAll());
+  }
+
+  /// The punches first, then the leave and corrections kept beside them
+  /// (services/request_queue.dart) — one after the other, so the two never
+  /// sign in again at the same moment after an offline start.
+  Future<void> _flushAll() async {
+    try {
+      await flush();
+    } catch (_) {
+      // The punches' own trouble is theirs; the requests still get their turn.
+    }
+    try {
+      await RequestQueue.I.flush();
+    } catch (_) {}
   }
 
   void _reject(PendingPunch p, String why) {

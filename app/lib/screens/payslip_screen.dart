@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/screens/correction_sheet.dart' show dmy;
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/money.dart';
@@ -107,6 +108,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
         onChanged: _reading ? null : (v) => v == null ? null : _open(v),
       ),
       const SizedBox(height: 14),
+      const SavedCopyNote(),
       if (_error.isNotEmpty) Note(_error),
       if (_reading && s == null)
         const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))

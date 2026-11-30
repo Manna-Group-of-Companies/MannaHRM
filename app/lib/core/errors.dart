@@ -33,6 +33,10 @@ bool isOffline(Object? e) {
 /// shown this, because a punch with no signal is kept on the phone instead.
 const String kNoSignal = 'No signal. Check your connection and try again.';
 
+/// What a leave request or a correction made with no signal says: it is kept
+/// on the phone and sent by itself (services/request_queue.dart).
+const String kKeptOffline = 'No signal. Kept on this phone — it is sent by itself when there is signal.';
+
 /// A kept login, no signal, and nothing remembered on this phone to open on —
 /// an HR login with no Employee record, or a phone that never got that far.
 /// Never the sign-in form for somebody who is signed in: the start-up screen

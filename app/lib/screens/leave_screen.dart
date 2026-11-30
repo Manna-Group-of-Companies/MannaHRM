@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:manna_hr_app/core/errors.dart';
+import 'package:manna_hr_app/core/kept_requests.dart';
 import 'package:manna_hr_app/core/leave_rules.dart';
+import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/correction_sheet.dart' show dmy;
 import 'package:manna_hr_app/screens/leave_sheet.dart';
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/services/api.dart';
+import 'package:manna_hr_app/services/request_queue.dart';
 import 'package:manna_hr_app/ui/brand.dart';
 
 /// Leave: every application at every status, what is left of each kind, and
@@ -50,6 +54,8 @@ class _LeaveScreenState extends State<LeaveScreen> {
       _loading = true;
       _error = '';
     });
+    // What is waiting on the phone is drawn even when the site cannot be read.
+    await RequestQueue.I.load();
     try {
       var unread = false;
       final got = await Future.wait<Object>([
@@ -82,32 +88,44 @@ class _LeaveScreenState extends State<LeaveScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final body = _loading && _rows.isEmpty && _kinds.isEmpty
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: RequestQueue.I.changed,
+        builder: (context, _, _) => _page(context),
+      );
+
+  Widget _page(BuildContext context) {
+    // Asked for with no signal and not on the site yet: first, marked waiting.
+    final rows = [
+      if (_own) ...RequestQueue.I.waiting(Session.I.employeeId, kKeptLeave).reversed.map(keptAsRow),
+      ..._rows,
+    ];
+    final body = _loading && rows.isEmpty && _kinds.isEmpty
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
             onRefresh: _load,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
               children: [
+                const SavedCopyNote(),
+                if (_own) const KeptProblemsNote(),
                 if (_said.isNotEmpty) Note(_said, kind: NoteKind.ok),
                 if (_error.isNotEmpty) Note(_error),
                 if (_kinds.isNotEmpty) ...[
                   TileGrid(columns: 3, gap: 8, [for (final k in _kinds) _left(k)]),
                 ],
                 SectionTitle(_own ? 'Recent requests' : 'Leave history'),
-                if (_rows.isEmpty && _error.isEmpty)
+                if (rows.isEmpty && _error.isEmpty)
                   Panel(
                     child: Text(_own ? 'You have not asked for any leave.' : 'No leave asked for.',
                         style: const TextStyle(color: kInk2)),
                   )
-                else if (_rows.isNotEmpty)
+                else if (rows.isNotEmpty)
                   Panel(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                     child: Column(children: [
-                      for (var i = 0; i < _rows.length; i++) ...[
+                      for (var i = 0; i < rows.length; i++) ...[
                         if (i > 0) const Divider(height: 1),
-                        _row(_rows[i]),
+                        _row(rows[i]),
                       ],
                     ]),
                   ),
@@ -194,7 +212,10 @@ class _LeaveScreenState extends State<LeaveScreen> {
   }
 
   Widget _row(Map<String, dynamic> r) {
-    final word = leaveStatusWord('${r['status'] ?? ''}', int.tryParse('${r['docstatus'] ?? 0}') ?? 0);
+    final kept = r['kept'] == true;
+    final word = kept
+        ? 'Waiting for signal'
+        : leaveStatusWord('${r['status'] ?? ''}', int.tryParse('${r['docstatus'] ?? 0}') ?? 0);
     final from = '${r['from_date'] ?? ''}';
     final to = '${r['to_date'] ?? ''}';
     final days = r['total_leave_days'];
@@ -210,7 +231,7 @@ class _LeaveScreenState extends State<LeaveScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        IconBadge(_iconFor(type), color: wordColour(word), size: 40),
+        IconBadge(_iconFor(type), color: kept ? kWarn : wordColour(word), size: 40),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -228,7 +249,7 @@ class _LeaveScreenState extends State<LeaveScreen> {
         const SizedBox(width: 8),
         // The word as well as the colour: Rejected and Approved must not
         // differ only in hue.
-        Pill(word, color: wordColour(word)),
+        Pill(word, color: kept ? kWarn : wordColour(word)),
       ]),
     );
   }

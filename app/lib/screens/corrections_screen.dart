@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'package:manna_hr_app/core/errors.dart';
+import 'package:manna_hr_app/core/kept_requests.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
+import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/correction_sheet.dart';
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/services/api.dart';
+import 'package:manna_hr_app/services/request_queue.dart';
 import 'package:manna_hr_app/ui/brand.dart';
 
 /// Every correction this person has asked for, at every status.
@@ -36,6 +40,8 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
       _loading = true;
       _error = '';
     });
+    // What is waiting on the phone is drawn even when the site cannot be read.
+    await RequestQueue.I.load();
     try {
       final rows = await Api.myCorrections();
       if (mounted) setState(() => _rows = rows);
@@ -59,7 +65,19 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: RequestQueue.I.changed,
+        builder: (context, _, _) => _page(context),
+      );
+
+  Widget _page(BuildContext context) {
+    // Asked for with no signal and not on the site yet: first, marked waiting.
+    final kept = RequestQueue.I
+        .waiting(Session.I.employeeId, kKeptCorrection)
+        .reversed
+        .map(keptAsRow)
+        .toList();
+    final rows = [...kept, ..._rows];
     return Scaffold(
       appBar: brandBar('My Corrections'),
       body: RefreshIndicator(
@@ -69,8 +87,10 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
+                  const SavedCopyNote(),
+                  const KeptProblemsNote(),
                   if (_error.isNotEmpty) Note(_error),
-                  if (_rows.isEmpty && _error.isEmpty)
+                  if (rows.isEmpty && _error.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 60),
                       child: Center(
@@ -79,7 +99,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                                 color: kInk2)),
                       ),
                     ),
-                  ..._rows.map((r) {
+                  ...rows.map((r) {
                     final status = '${r['status'] ?? ''}';
                     final inAt = clockOf(r['requested_in']);
                     final outAt = clockOf(r['requested_out']);

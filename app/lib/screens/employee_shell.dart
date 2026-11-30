@@ -13,6 +13,7 @@ import 'package:manna_hr_app/screens/correction_sheet.dart' show dmy;
 import 'package:manna_hr_app/screens/corrections_screen.dart';
 import 'package:manna_hr_app/screens/leave_screen.dart';
 import 'package:manna_hr_app/screens/leave_sheet.dart';
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/screens/payslip_screen.dart';
 import 'package:manna_hr_app/screens/profile_screen.dart';
 import 'package:manna_hr_app/screens/today_card.dart';
@@ -221,6 +222,8 @@ class _HomeTabState extends State<_HomeTab> {
                     kind: NoteKind.warn,
                   ),
                 ],
+                const SavedCopyNote(),
+                const KeptProblemsNote(),
                 if (_error.isNotEmpty) ...[const SizedBox(height: 10), Note(_error)],
                 if (!_linkMissing) ...[
                   SectionTitle(
