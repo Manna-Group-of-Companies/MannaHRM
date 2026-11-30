@@ -71,7 +71,7 @@ export function lvmRows(s) {
 /** What the file says under the table, depending on what the site answered. */
 const lvmNote = (s) => (s.lvbLedger
 	? "Brought Fwd is what was left at the end of the month before, plus any carry-forward into this one. "
-		+ "Earned is what the month's allocation added; Availed is approved leave on this month's days, a "
+		+ "Earned is what the month's allocation added, less any correction to it; Availed is approved leave on this month's days, a "
 		+ "leave crossing into the next month counted only up to the month's end; Lapsed is what expired. "
 		+ "Available = Brought Fwd + Earned − Availed − Lapsed, and is blank for a type never allocated."
 	: "Brought Fwd, Earned, Lapsed and Available are blank because the site's leave ledger could not be "

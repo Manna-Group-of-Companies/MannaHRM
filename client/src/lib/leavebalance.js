@@ -6,7 +6,8 @@
    `Leave Allocation` entry dated the day it took effect: one a month for the
    monthly Casual Leave, one for a carry-forward flagged `is_carry_forward`. A
    year end writes what lapsed as a negative `Leave Allocation` entry flagged
-   `is_expired`. So what somebody had been given by a date is every such entry
+   `is_expired`, and a correction is a negative one that is not flagged (see
+   `ledgerUpTo`). So what somebody had been given by a date is every such entry
    on or before it; nothing here decides what anybody is owed.
 
    `Leave Application` entries are skipped on purpose: Availed is read off the
@@ -43,11 +44,21 @@ export function availedUpTo(row, ason) {
 	return Math.max(0, days - halved);
 }
 
+/** The ledger entries that give leave and can also take some of it back. */
+const CORRECTABLE = new Set(["Leave Allocation", "Leave Adjustment"]);
+
 /** Per person per type, on or before `ason`: assigned (new allocations),
     carried (carry-forward allocations) and expired (what lapsed, as a positive
-    number). Anything else negative on an allocation — an encashment, which the
-    site has none of — is counted with expired, so the columns still add up to
-    the balance. */
+    number).
+
+    **Expired is only what hrms flagged as expired.** A negative allocation or
+    adjustment that is not an expiry is a correction to what was given — hrms's
+    Allocate Leaves with a minus figure, which is how Factor HR's opening
+    balances went in on 30 November 2026 where the site had credited months
+    Factor HR had already paid out — and nets into Assigned. Called Expired, it
+    read as leave somebody had lost. Anything else negative — an encashment,
+    which the site has none of — is still counted with expired, so the columns
+    add up to the balance either way. */
 export function ledgerUpTo(ledger, ason) {
 	const out = new Map();
 	for (const e of ledger || []) {
@@ -58,7 +69,7 @@ export function ledgerUpTo(ledger, ason) {
 		if (!n) continue;
 		const k = lvbKey(e.employee, e.leave_type);
 		const cur = out.get(k) || { assigned: 0, carried: 0, expired: 0 };
-		if (n < 0) cur.expired -= n;
+		if (Number(e.is_expired) || (n < 0 && !CORRECTABLE.has(e.transaction_type))) cur.expired -= n;
 		else if (Number(e.is_carry_forward)) cur.carried += n;
 		else cur.assigned += n;
 		out.set(k, cur);
