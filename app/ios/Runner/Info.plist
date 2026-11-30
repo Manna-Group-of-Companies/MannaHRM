@@ -57,17 +57,12 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Manna HR takes a photo with the front camera when you punch in or out, so HR can see who punched.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Manna HR records where you are when you punch in or out, to check you are at your work location.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Manna HR only uses your location while the app is open, when you punch in or out.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Manna HR does not record sound. The camera it uses for the punch photo asks for this permission on some phones.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
