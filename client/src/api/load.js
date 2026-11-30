@@ -1,5 +1,9 @@
-import { api, apiDelete, deskBase, listAll, whoami } from "./client";
+import { api, apiDelete, deskBase, listAll, onSignedOut, whoami } from "./client";
 import { getState, patch, set, NO_APPROVALS } from "@/store";
+
+/* A call that finds the session gone sends the page to the sign-in form, as
+   a failed load already does below. */
+onSignedOut(() => set({ user: "" }));
 import { DOC_BACKFILL } from "@/data/onboard";
 import { loadCategoryTypes } from "@/api/categorytype";
 import { readShiftTypes } from "@/api/shifttype";

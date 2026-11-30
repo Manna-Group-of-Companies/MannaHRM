@@ -183,9 +183,39 @@ http.interceptors.response.use(
 			}
 		}
 
+		/* A session that ended — expired, or ended by the same login signing in
+		   somewhere else — comes back as Guest, and a Guest's call to a method
+		   gets Frappe's "not whitelisted … Login to access", which read on 30
+		   November 2026 as a fault in the button. So any 403 asks who is signed
+		   in, once, and Guest is said as what it is and sends the page to the
+		   sign-in form. Never for the question itself, which answers Guest
+		   with a 403 of its own. */
+		if (status === 403 && !String(e.config?.url || "").includes(WHOAMI)) {
+			const who = await whoami().catch(() => "");
+			if (who === "Guest") {
+				for (const fn of [...signedOutListeners]) {
+					try { fn(); } catch { /* a listener never turns this into another error */ }
+				}
+				return Promise.reject(new ApiError(SIGNED_OUT, 403, "SessionEnded"));
+			}
+		}
+
 		return Promise.reject(new ApiError(reason(e), status, body?.exc_type));
 	},
 );
+
+/** What a call says when the session has ended. */
+export const SIGNED_OUT = "You are signed out. Sign in again.";
+
+const WHOAMI = "/api/method/frappe.auth.get_logged_user";
+const signedOutListeners = new Set();
+
+/** `fn` runs when a refused call turns out to be a session that has ended.
+    Returns the function that stops it. */
+export function onSignedOut(fn) {
+	signedOutListeners.add(fn);
+	return () => signedOutListeners.delete(fn);
+}
 
 /* ---------------------------------------------------------------------------
    Session — Frappe's own three.
@@ -206,7 +236,7 @@ http.interceptors.response.use(
     stay two different things on screen. */
 export async function whoami() {
 	try {
-		const r = await http.get("/api/method/frappe.auth.get_logged_user");
+		const r = await http.get(WHOAMI);
 		return r.data?.message || "Guest";
 	} catch (e) {
 		if (e.status === 401 || e.status === 403) return "Guest";
