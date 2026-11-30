@@ -221,6 +221,26 @@ def password_problem(password):
 	return ""
 
 
+#: Why HR's Set password and Change email leave a Fleet driver's login alone
+#: (30 November 2026). The Fleet driver app signs every driver in with one
+#: shared password of its own (`AppConfig.driverPassword` in
+#: manna-fleet-tracker), chosen by name: HR set HPT-114's password, and the
+#: driver app answered "This driver cannot log in". Its Drivers page sets it.
+FLEET_DRIVER_LOGIN = ("This login is a Fleet driver app login: the driver app signs in with the fleet's own "
+	"shared driver password. Change it on the Fleet dashboard's Drivers page (Set app logins), not here.")
+
+
+def app_login_change_refused(caller, caller_roles, login, login_roles):
+	"""Why `caller` may not Set password or Change email on `login`, or "".
+	Everything `why_not` refuses, and a Fleet driver's login besides."""
+	why = why_not(caller, caller_roles, login, login_roles)
+	if why:
+		return why
+	if "Driver" in set(login_roles or ()):
+		return FLEET_DRIVER_LOGIN
+	return ""
+
+
 def app_login_of(user_id="", app_login=""):
 	"""The login the Manna HR app signs in with for one employee: their App
 	Login when there is one — a login of its own beside theirs — else the one

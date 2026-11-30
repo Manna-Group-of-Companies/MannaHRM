@@ -319,6 +319,20 @@ def test_hr_sets_and_changes_the_app_login_not_the_one_beside_it():
 	assert aa.app_login_of("", None) == ""
 
 
+def test_hr_never_sets_the_password_or_email_of_a_fleet_driver_login():
+	# 30 Nov 2026: HR set HPT-114's password, and the Fleet driver app, which signs
+	# every driver in with one shared password, refused him.
+	why = aa.app_login_change_refused("hr@manna.in", ["HR Manager"], "abhishek.dreiver@gmail.com", ["Driver", "Employee"])
+	assert why == aa.FLEET_DRIVER_LOGIN
+	assert "Drivers page" in why
+
+
+def test_an_ordinary_app_login_may_still_be_changed_and_why_not_still_applies():
+	assert aa.app_login_change_refused("hr@manna.in", ["HR Manager"], "anand@manna.in", ["Employee"]) == ""
+	assert aa.app_login_change_refused("hr@manna.in", ["HR Manager"], "hr@manna.in", ["Employee"]) == aa.why_not(
+		"hr@manna.in", ["HR Manager"], "hr@manna.in", ["Employee"])
+
+
 def test_a_new_app_email_must_be_one_the_app_signs_in_with():
 	assert aa.email_problem("biju@manna.com") == ""
 	assert aa.email_problem("")

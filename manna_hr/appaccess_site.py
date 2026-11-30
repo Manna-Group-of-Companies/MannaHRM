@@ -28,7 +28,7 @@ def get_access(employee):
 	app = _app_login(employee)
 	app_part = {
 		"app_login": app,
-		"app_why": aa.why_not(frappe.session.user, frappe.get_roles(), app, frappe.get_roles(app) if app else []),
+		"app_why": aa.app_login_change_refused(frappe.session.user, frappe.get_roles(), app, frappe.get_roles(app) if app else []),
 	}
 	if not login:
 		return {"login": "", "why": _("This employee has no login."), "apps": [], "phone": phone, **app_part}
@@ -336,7 +336,7 @@ def _may_change_app_login(employee):
 	by the same `why_not` as every switch on this tab."""
 	frappe.only_for(aa.MANAGERS)
 	login = _app_login(employee)
-	why = aa.why_not(frappe.session.user, frappe.get_roles(), login, frappe.get_roles(login) if login else [])
+	why = aa.app_login_change_refused(frappe.session.user, frappe.get_roles(), login, frappe.get_roles(login) if login else [])
 	if why:
 		frappe.throw(why, frappe.PermissionError)
 	return login
