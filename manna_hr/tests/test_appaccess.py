@@ -327,6 +327,17 @@ def test_a_new_app_email_must_be_one_the_app_signs_in_with():
 	assert "never receives mail" in aa.email_problem("mrp-293@phone.manna.invalid")
 
 
+def test_the_app_email_rename_passes_nothing_this_sites_rename_doc_refuses():
+	# 30 Nov 2026: frappe.rename_doc on v16 takes no ignore_permissions, and
+	# Change email failed with a TypeError on the live site.
+	import pathlib
+	import re
+	src = (pathlib.Path(aa.__file__).parent / "appaccess_site.py").read_text(encoding="utf-8")
+	calls = re.findall(r"frappe\.rename_doc\(([^)]*)\)", src)
+	assert calls, "change_app_email renames the User"
+	assert all("ignore_permissions" not in c for c in calls)
+
+
 def test_a_new_app_password_needs_six_characters():
 	assert aa.password_problem("12345")
 	assert aa.password_problem(None)

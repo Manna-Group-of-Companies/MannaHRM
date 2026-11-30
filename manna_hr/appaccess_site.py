@@ -384,10 +384,20 @@ def change_app_email(employee, email=None):
 		frappe.throw(_("{0} is already their app login.").format(new))
 	if frappe.db.exists("User", new):
 		frappe.throw(_("{0} is already somebody's login.").format(new))
-	frappe.rename_doc("User", login, new, ignore_permissions=True)
-	frappe.get_doc("Employee", employee).add_comment(
-		"Info", _("App login {0} renamed to {1} by {2}").format(login, new, frappe.session.user)
-	)
+	# As Administrator, like allow_phone_punch: an HR Manager holds no write on
+	# User, and `frappe.rename_doc` on this site (v16) takes no
+	# `ignore_permissions` — passing it raised a TypeError on 30 November 2026,
+	# before anything was renamed. Who may do this was `_may_change_app_login`'s
+	# question, answered above; the note says who asked.
+	caller = frappe.session.user
+	try:
+		frappe.set_user("Administrator")
+		frappe.rename_doc("User", login, new)
+		frappe.get_doc("Employee", employee).add_comment(
+			"Info", _("App login {0} renamed to {1} by {2}").format(login, new, caller)
+		)
+	finally:
+		frappe.set_user(caller)
 	return get_access(employee)
 
 
