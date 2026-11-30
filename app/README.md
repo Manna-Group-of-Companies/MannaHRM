@@ -167,4 +167,8 @@ costs a flag on a report a human reads. So:
   Open draft to `kLeaveApprover`; approving it is on the dashboard.
 - **A payslip is read, not downloaded.** The screen shows the submitted slip's
   own figures; the PDF is on the website.
-- **Android only.** iOS was not set up, matching the field-sales app next door.
+- **iOS is built on GitHub, not on a Mac** (30 November 2026). `ios/` holds the
+  project (bundle ID `com.mannagroup.mannahr`, camera and location texts in
+  `Info.plist`), and Actions → *iOS build (.ipa)* makes the signed .ipa on a
+  hosted Mac, and can send it to TestFlight. The Apple setup and the four secrets
+  are in `docs/IOS_BUILD.md`.
