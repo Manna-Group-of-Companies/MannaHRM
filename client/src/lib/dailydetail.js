@@ -20,7 +20,7 @@
    --------------------------------------------------------------------------- */
 
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { isSunday, workDateOf, workDayPunches } from "./roster.js";
+import { isSunday, minutesText, workDateOf, workDayPunches } from "./roster.js";
 import { periodOf } from "./format.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
@@ -44,8 +44,18 @@ export const clockOf = (t) => {
 	return m == null ? "" : `${two(Math.floor(m / 60))}:${two(m % 60)}`;
 };
 
-/** Minutes as `H:MM`, or "" for none. */
+/** Minutes as `H:MM`, or "" for none. What the rows carry, because the Excel
+    and PDF export are Factor HR's layout and a spreadsheet sums `H:MM`. */
 export const hm = (mins) => (mins > 0 ? `${Math.floor(mins / 60)}:${two(Math.round(mins % 60))}` : "");
+
+/** The columns that hold a duration, not a time of day. */
+export const DURATION_HEADS = new Set(["Work Duration", "Late Coming By", "Early Going By", "Overtime"]);
+
+/** A duration cell as the screen says it (HR, 30 November 2026): every `H:MM`
+    in it as `4h 30m`, `18m` or `2h`, so minutes and hours cannot be misread.
+    `1:20 (3 days)` is `1h 20m (3 days)`; a dash stays a dash. */
+export const durationWords = (text) =>
+	String(text).replace(/\b(\d+):(\d{2})\b/g, (all, h, m) => minutesText(Number(h) * 60 + Number(m)) || "0m");
 
 /** Minutes between two `YYYY-MM-DD HH:MM:SS` stamps; null when out is not after in. */
 function spanMinutes(a, b) {

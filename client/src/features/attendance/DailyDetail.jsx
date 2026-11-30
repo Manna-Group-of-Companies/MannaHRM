@@ -13,7 +13,7 @@ import { dailyRows, daySummary, monthRollup } from "@/lib/dailydetail";
 import { useEffect, useState } from "react";
 import { decideOvertime } from "@/api/overtime";
 import { applyRebuild, previewRebuild, rebuildSummary } from "@/api/reprocess";
-import { hm } from "@/lib/dailydetail";
+import { DURATION_HEADS, durationWords, hm } from "@/lib/dailydetail";
 import { parseOtInput } from "@/lib/overtime";
 import { workedIn } from "@/lib/deactivate";
 import { LocCell } from "@/components/PunchMap";
@@ -549,6 +549,7 @@ const Table = ({ list, cols, ot }) => (
 							<td key={c[0]} className={c[2] || undefined}>
 								{c[3] ? <LocCell r={c[3](r)} e={r.emp} />
 									: ot && r.date && OT_HEADS.has(c[0]) ? <OtCell r={r} head={c[0]} {...ot} />
+									: DURATION_HEADS.has(c[0]) ? durationWords(c[1](r))
 									: String(c[1](r))}
 							</td>
 						))}
