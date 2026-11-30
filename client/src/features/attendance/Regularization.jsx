@@ -11,6 +11,7 @@ import { REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, month
 import { loadRegGrid, loadRegMonth, loadShiftWindows, shiftLabel } from "@/api/attendance";
 import { decideOvertime } from "@/api/overtime";
 import { editPlan, nextDay } from "@/lib/punchedit";
+import { localStamp } from "@/features/approvals/decide";
 import { Desk, Modal, Note, Scroll } from "@/components/ui";
 import { deskUrl } from "@/lib/desk";
 import DownloadReport from "@/features/attendance/DownloadReport";
@@ -442,7 +443,7 @@ function DayPopup({ pick, onClose, onDone }) {
 	const dirty = c.any;
 	/* Only the shape is checked here — whether the times make a day. The punches
 	   themselves are read again on Save. */
-	const shape = c.times ? editPlan(pick.iso, [], f) : null;
+	const shape = c.times ? editPlan(pick.iso, [], f, localStamp()) : null;
 	const why = shape ? shape.why : "";
 	const otBad = otBadText(f.ot);
 	const focus = pick.focus || "in";

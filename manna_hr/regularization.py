@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import get_datetime, getdate, now_datetime
 
 from manna_hr import absencerule_site
+from manna_hr.correctiontime import day_window, replaced_by_correction
 
 # The workflow owns these — manna_hr/workflow.py is where the transitions
 # between them are, and this module imports the names rather than restating
@@ -84,6 +85,8 @@ def apply(doc):
 			title=_("Nothing to apply"),
 		)
 
+	_set_aside_replaced(doc, made)
+
 	doc.db_set("decided_by", frappe.session.user, update_modified=False)
 	doc.db_set("decided_on", now_datetime(), update_modified=False)
 
@@ -130,6 +133,30 @@ def _write_checkin(doc, when, log_type, device):
 	checkin.flags.ignore_permissions = True
 	checkin.insert()
 	return checkin.name
+
+
+def _set_aside_replaced(doc, made):
+	"""The punches the approved times replace, set aside — never deleted.
+
+	HR, 30 November 2026: approving must change the day to the time asked for.
+	Writing the punch was not enough: the day still read the person's own
+	12:01 arrival over the 09:30 asked for. Which punches go is
+	`correctiontime.replaced_by_correction`; each keeps a comment saying which
+	correction set it aside, so the evidence stays readable.
+	"""
+	start, end = day_window(doc.attendance_date, doc.requested_out)
+	rows = frappe.get_all(
+		"Employee Checkin",
+		filters={"employee": doc.employee, "time": ["between", [start, end]]},
+		fields=["name", "time", "log_type", "device_id", "skip_auto_attendance"],
+	)
+	names = replaced_by_correction(rows, doc.requested_in, doc.requested_out, keep=made)
+	for name in names:
+		frappe.db.set_value("Employee Checkin", name, "skip_auto_attendance", 1)
+		frappe.get_doc("Employee Checkin", name).add_comment(
+			"Comment", _("Set aside by {0}: the approved correction's time replaces it.").format(doc.name)
+		)
+	return names
 
 
 def _clear_generated_attendance(employee, date):

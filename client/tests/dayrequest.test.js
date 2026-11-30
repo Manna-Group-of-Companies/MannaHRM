@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveDayEdit } from "@/api/punchedit";
-import { supersededBy } from "@/lib/punchedit";
+import { editPlan, notYetHappened, supersededBy } from "@/lib/punchedit";
 import { resetStore, set } from "@/store";
 import { loadedState } from "./fixture";
 
@@ -156,7 +156,85 @@ describe("the punches an approved time replaces", () => {
 			.toEqual(["EMP-CKIN-1", "EMP-CKIN-2"]);
 	});
 
-	it("nothing on a side the request leaves empty", () => {
-		expect(supersededBy(day, "", "2026-09-10 20:00:00")).toEqual([]);
+	it("a later Out asked for replaces the day's own earlier leaving, and leaves the In side alone", () => {
+		// 30 November 2026: the time asked for becomes the day's. Left live, the
+		// 19:40 leaving cut the hours short under hrms's every-check-in reading.
+		expect(supersededBy(day, "", "2026-09-10 20:00:00").map((c) => c.name)).toEqual(["EMP-CKIN-2"]);
+	});
+});
+
+/* The same cases as manna_hr/tests/test_correctiontime.py — the site runs that
+   rule on approval, and this one after it, so the two must agree. */
+describe("the time an approved correction asks for becomes the day's (30 November 2026)", () => {
+	const D = "2026-11-28";
+	const N = "2026-11-29";
+	const p = (name, time, log_type, skip = 0) => ({ name, time, log_type, skip_auto_attendance: skip });
+	const names = (rows) => rows.map((c) => c.name);
+
+	it("an earlier In asked for replaces the late arrival it corrects", () => {
+		expect(names(supersededBy([p("P1", `${D} 12:01:00`, "IN")], `${D} 09:30:00`, ""))).toEqual(["P1"]);
+	});
+
+	it("an arrival's second read goes with it", () => {
+		const day = [p("P1", `${D} 12:01:00`, "IN"), p("P2", `${D} 12:04:00`, "IN")];
+		expect(names(supersededBy(day, `${D} 09:30:00`, ""))).toEqual(["P1", "P2"]);
+	});
+
+	it("an IN back from lunch is part of the day and stays", () => {
+		const day = [p("P1", `${D} 13:00:00`, "OUT"), p("P2", `${D} 13:45:00`, "IN"), p("P3", `${D} 18:00:00`, "OUT")];
+		expect(supersededBy(day, `${D} 09:00:00`, "")).toEqual([]);
+	});
+
+	it("an earlier leaving than the Out asked for is replaced; a missed punch-out replaces nothing", () => {
+		expect(names(supersededBy([p("P1", `${D} 09:00:00`, "IN"), p("P2", `${D} 17:00:00`, "OUT")], "", `${D} 18:00:00`)))
+			.toEqual(["P2"]);
+		expect(supersededBy([p("P1", `${D} 09:00:00`, "IN")], "", `${D} 18:00:00`)).toEqual([]);
+	});
+
+	it("a night shift's correction never touches the night before's leaving", () => {
+		const day = [
+			p("LASTNIGHT", `${D} 07:00:00`, "OUT"),
+			p("ARRIVAL", `${D} 20:30:00`, "IN"),
+			p("LEAVING", `${N} 07:30:00`, "OUT"),
+		];
+		expect(names(supersededBy(day, `${D} 20:00:00`, `${N} 08:00:00`))).toEqual(["ARRIVAL", "LEAVING"]);
+	});
+
+	it("an arrival on the in machine keyed OUT is an arrival", () => {
+		const day = [{ ...p("P1", `${D} 12:01:00`, "OUT"), device_id: "BIO-6426150300692" }];
+		expect(names(supersededBy(day, `${D} 09:30:00`, ""))).toEqual(["P1"]);
+	});
+
+	it("a punch already set aside is left as it is", () => {
+		expect(supersededBy([p("P1", `${D} 12:01:00`, "IN", 1)], `${D} 09:30:00`, "")).toEqual([]);
+	});
+});
+
+describe("a time that has not come yet (30 November 2026)", () => {
+	const NOW = "2026-11-30 15:15:00";
+
+	it("is refused, naming the morning it probably meant", () => {
+		const said = notYetHappened("2026-11-30 21:30:00", "", NOW);
+		expect(said).toContain("9:30 PM");
+		expect(said).toContain("Did you mean 9:30 AM?");
+	});
+
+	it("a time already gone, a minute or two ahead, or an evening on a past day is taken", () => {
+		expect(notYetHappened("2026-11-30 09:30:00", "2026-11-30 15:00:00", NOW)).toBe("");
+		expect(notYetHappened("2026-11-30 15:18:00", "", NOW)).toBe("");
+		expect(notYetHappened("2026-11-28 21:30:00", "", NOW)).toBe("");
+	});
+
+	it("a morning still to come is not offered as the meaning", () => {
+		const said = notYetHappened("2026-11-30 23:00:00", "", "2026-11-30 10:00:00");
+		expect(said).toBeTruthy();
+		expect(said).not.toContain("Did you mean");
+	});
+
+	it("HR's Time In editor refuses it before Save", () => {
+		const plan = editPlan("2026-11-30", [], { in: "21:30", out: "" }, NOW);
+		expect(plan.ok).toBe(false);
+		expect(plan.why).toContain("Did you mean 9:30 AM?");
+		expect(editPlan("2026-11-30", [], { in: "09:30", out: "" }, NOW).ok).toBe(true);
 	});
 });

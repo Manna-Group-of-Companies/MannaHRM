@@ -1,8 +1,9 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, today
+from frappe.utils import getdate, now_datetime, today
 
+from manna_hr.correctiontime import not_yet_happened
 from manna_hr.permissions import correction_scope_of, decision_refusal
 from manna_hr.regularization import approver_type_for
 from manna_hr.workflow import (
@@ -63,12 +64,39 @@ class EmployeeAttendanceRegularization(Document):
 		if self.requested_in and self.requested_out and self.requested_out < self.requested_in:
 			frappe.throw(_("The punch-out is before the punch-in."))
 
+		self._refuse_a_time_not_yet_come()
+
 		if not self.approver_type:
 			self.approver_type = approver_type_for(self.employee)
 
 		self._send_to_the_employees_company()
 		self._refuse_a_decision_from_another_company()
 		self._refuse_a_second_open_request()
+
+	def _refuse_a_time_not_yet_come(self):
+		"""Nobody punched at a time that has not come yet (HR, 30 November 2026).
+
+		Paul Sunny's correction asked for 21:30 at 15:15 — 9:30 PM for 9:30 AM
+		on a 12-hour dial — and was approved, writing a punch for that evening.
+		Checked when the times are set, and again on the way to Approved, so a
+		request raised before this rule existed cannot be approved early either.
+		The sentence names the likely slip; see `correctiontime.not_yet_happened`.
+		"""
+		before = self.get_doc_before_save()
+		approving = self.status == STATUS_APPROVED and (not before or before.status != STATUS_APPROVED)
+		times_set = (
+			self.is_new()
+			or self.has_value_changed("requested_in")
+			or self.has_value_changed("requested_out")
+		)
+		if not (approving or times_set):
+			return
+		why = not_yet_happened(self.requested_in, self.requested_out, now_datetime())
+		if not why:
+			return
+		if not times_set:
+			why += " It cannot be approved before then."
+		frappe.throw(_(why), title=_("Not yet"))
 
 	def _send_to_the_employees_company(self):
 		"""A correction goes to the company its employee belongs to (HR, 30

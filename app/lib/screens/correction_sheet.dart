@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:manna_hr_app/core/correction_rules.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
+import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/ui/brand.dart';
 
@@ -113,14 +115,24 @@ class _CorrectionFormState extends State<_CorrectionForm> {
             'it started, and this screen cannot yet say so — ask HR for that one.';
       }
     }
+    // A time later today than now is a slip — most often PM for AM — and the
+    // site refuses it too (core/correction_rules.dart).
+    final early = notYetCome(
+      iso: widget.iso,
+      inMinute: _in == null ? null : _in!.hour * 60 + _in!.minute,
+      outMinute: _out == null ? null : _out!.hour * 60 + _out!.minute,
+      now: ServerClock.I.now(),
+    );
+    if (early != null) return early;
     if (_reason.text.trim().isEmpty) {
       return 'Say why. It is what the approver reads.';
     }
     return null;
   }
 
-  String _hm(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  /// What the box shows and what is sent: 24-hour, the dial's AM or PM already
+  /// in the hour (core/correction_rules.dart).
+  String _hm(TimeOfDay t) => hhmm(t.hour, t.minute);
 
   Future<void> _pick(bool isIn) async {
     final t = await showTimePicker(

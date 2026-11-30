@@ -309,6 +309,16 @@ describe("a decision is seen on Attendance Regularization without a refresh", ()
 	});
 });
 
+describe("a time that has not come yet (30 November 2026)", () => {
+	it("is refused on Approve before anything is written", async () => {
+		const later = { ...REQ, attendance_date: "2099-01-01", requested_in: "2099-01-01 21:30:00", requested_out: "" };
+		const res = await decideCorrection(later, "Approve");
+		expect(res.ok).toBe(false);
+		expect(res.msg).toContain("has not come yet");
+		expect(calls.wrote).toHaveLength(0);
+	});
+});
+
 describe("the employee's own company and group HR decide, nobody else", () => {
 	it("refuses a login from another company before writing anything", async () => {
 		set({ user: "clerk@example.invalid", companies: [{ name: "Elsewhere Ltd" }], regScope: null });

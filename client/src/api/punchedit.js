@@ -62,7 +62,7 @@ export async function saveDayEdit(emp, day, next) {
 		return { ok: false, msg: `The day could not be read, so nothing was saved (${e.message}).` };
 	}
 
-	const plan = editPlan(day, punches, next);
+	const plan = editPlan(day, punches, next, localStamp());
 	if (!plan.ok) return { ok: false, msg: plan.why };
 	const said = [];
 	if (plan.requestedIn || plan.requestedOut) {

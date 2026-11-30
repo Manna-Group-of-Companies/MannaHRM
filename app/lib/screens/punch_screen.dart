@@ -7,7 +7,7 @@ import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/offline_punches.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
-import 'package:manna_hr_app/core/roster.dart' show keyedByMachine;
+import 'package:manna_hr_app/core/roster.dart' show keyedByMachine, livePunches;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/calendar_screen.dart';
@@ -123,7 +123,7 @@ class _PunchScreenState extends State<PunchScreen> with WidgetsBindingObserver {
   /// somebody who punched IN with no signal is offered IN again.
   /// A one-direction machine's punch goes the machine's way (core/roster.dart).
   List<Map<String, dynamic>> get _shown =>
-      withPending(keyedByMachine(_today), PunchQueue.I.items, _iso, Session.I.employeeId);
+      withPending(keyedByMachine(livePunches(_today)), PunchQueue.I.items, _iso, Session.I.employeeId);
 
   String get _next => widget.direction ?? nextLogType(_shown);
 

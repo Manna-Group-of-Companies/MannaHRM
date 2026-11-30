@@ -2,7 +2,7 @@ import { apiCreate, apiWrite, listAll } from "@/api/client";
 import { load, REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy } from "@/lib/format";
-import { supersededBy } from "@/lib/punchedit";
+import { notYetHappened, supersededBy } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { queueScope, whyNotDecide } from "@/lib/correctionscope";
 import { afterCorrection, giveBack } from "@/api/absencerule";
@@ -174,6 +174,14 @@ export async function decideCorrection(r, action, note) {
 	const wanted = punchesFor(r);
 	if (approve && !wanted.length) {
 		return fail(`${r.name} has neither a punch-in nor a punch-out time, so approving it would record nothing.`);
+	}
+	/* A time that has not come yet cannot be a punch somebody made — most often
+	   9:30 PM for 9:30 AM (HR, 30 November 2026). The site refuses approving it
+	   too; this says so before anything is written. */
+	if (approve) {
+		const at = (p) => (wanted.find((w) => w.log_type === p) || {}).time || "";
+		const early = notYetHappened(at("IN"), at("OUT"), localStamp());
+		if (early) return fail(`${early} ${r.name} cannot be approved before then — reject it, and they can ask again with the right time.`);
 	}
 
 	/* A failed lookup lets the decision through rather than blocking every

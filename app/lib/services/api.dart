@@ -577,8 +577,10 @@ class Api {
     return rows.first;
   }
 
+  // `skip_auto_attendance`: a punch an approved correction replaced is set
+  // aside, kept, and not the day's (core/roster.dart livePunches).
   static const _punchFields = [
-    'name', 'employee', 'time', 'log_type', 'device_id', 'shift'
+    'name', 'employee', 'time', 'log_type', 'device_id', 'shift', 'skip_auto_attendance'
   ];
   static const _punchFieldsMin = ['name', 'employee', 'time', 'log_type'];
 
@@ -813,6 +815,8 @@ class Api {
         ['employee', '=', emp],
         ['time', '>=', '${_dayBefore(iso)} 00:00:00'],
         ['time', '<', '$iso 00:00:00'],
+        // A punch a correction set aside is not last night's arrival.
+        ['skip_auto_attendance', '=', 0],
       ], orderBy: 'time desc', limit: 1);
       if (rows.isEmpty) return null;
       final last = rows.first;

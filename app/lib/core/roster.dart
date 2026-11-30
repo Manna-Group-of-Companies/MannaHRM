@@ -196,9 +196,12 @@ List<RosterDay> monthRoster({
   return daysOfMonth(ym).map((iso) {
     final mine = byDay[iso] ?? const <Map<String, dynamic>>[];
     // Today, or last night's shift still going: not over, so no false leaving.
-    final running = iso == today || (iso.compareTo(today) < 0 && stillOnNight(mine, now));
-    final paired = dayPunches(mine);
-    final pair = running && paired.outAt.isNotEmpty && lastSaysIn(mine) ? (inAt: paired.inAt, outAt: '') : paired;
+    // A punch the site set aside — replaced by an approved correction — is not
+    // the day's: Paul Sunny's 12:01 stayed his In after 09:30 was approved.
+    final live = livePunches(mine);
+    final running = iso == today || (iso.compareTo(today) < 0 && stillOnNight(live, now));
+    final paired = dayPunches(live);
+    final pair = running && paired.outAt.isNotEmpty && lastSaysIn(live) ? (inAt: paired.inAt, outAt: '') : paired;
     final h = hol[iso];
     final lv = leaveOn(iso, leave);
     // Sunday is a week off, whatever the list says or whether there is one
@@ -236,7 +239,7 @@ List<RosterDay> monthRoster({
       leave: lv,
       correction: ar[iso],
       // Last night's shift, still running after midnight, is not over.
-      past: iso.compareTo(today) < 0 && !stillOnNight(mine, now),
+      past: iso.compareTo(today) < 0 && !stillOnNight(live, now),
     );
   }).toList();
 }
@@ -314,6 +317,20 @@ bool stillOnNight(List<Map<String, dynamic>> day, DateTime? now) {
   if (kByMachine['${last['device_id'] ?? ''}'] == kLogIn) return now.difference(at) <= kMachineShiftLongest;
   if (at.hour < kNightFromHour) return false;
   return now.difference(at) <= kNightLongest;
+}
+
+/// A day's punches without the ones the site set aside (`skip_auto_attendance`)
+/// — replaced by an approved correction, or cleared by HR. A punch the site has
+/// not set aside wins over one it has; a day of nothing but set-aside punches is
+/// shown as it is, as HR's day view does (`day.dart` pair).
+List<Map<String, dynamic>> livePunches(List<Map<String, dynamic>> day) {
+  bool aside(Map<String, dynamic> p) {
+    final v = p['skip_auto_attendance'];
+    return v == true || v == 1 || v == '1';
+  }
+
+  final live = day.where((p) => !aside(p)).toList();
+  return live.isNotEmpty ? live : day;
 }
 
 /// **On a day still running, a last punch that says IN is never read as a

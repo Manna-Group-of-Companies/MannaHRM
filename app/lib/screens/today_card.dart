@@ -6,7 +6,7 @@ import 'package:manna_hr_app/core/auth_store.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/offline_punches.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
-import 'package:manna_hr_app/core/roster.dart' show keyedByMachine, kNightFromHour, stillOnNight;
+import 'package:manna_hr_app/core/roster.dart' show keyedByMachine, kNightFromHour, livePunches, stillOnNight;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/punch_screen.dart';
@@ -71,7 +71,7 @@ class _TodayCardState extends State<TodayCard> with WidgetsBindingObserver {
   /// (core/roster.dart directionOf): 692 stores some arrivals keyed OUT, and
   /// read by the key the card said "Out at 09:02" to somebody just in.
   List<Map<String, dynamic>> get _shown =>
-      withPending(keyedByMachine(_today), PunchQueue.I.items, isoDay(ServerClock.I.now()), Session.I.employeeId);
+      withPending(keyedByMachine(livePunches(_today)), PunchQueue.I.items, isoDay(ServerClock.I.now()), Session.I.employeeId);
 
   static int _hourOf(String stamp) => int.tryParse(clockOf(stamp).split(':').first) ?? 0;
 
@@ -106,7 +106,7 @@ class _TodayCardState extends State<TodayCard> with WidgetsBindingObserver {
     final yesterday = isoDay(DateTime(d.year, d.month, d.day - 1));
     final seen = await AuthStore.loadDayPunches(yesterday, employee: me) ?? const <Map<String, dynamic>>[];
     final rows = <Map<String, dynamic>>[
-      ...seen,
+      ...livePunches(seen),
       for (final p in PunchQueue.I.items)
         if (p.employee == me && p.time.startsWith(yesterday))
           {'employee': me, 'time': p.time, 'log_type': p.logType, 'pending': true},
