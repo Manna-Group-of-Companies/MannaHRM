@@ -81,6 +81,9 @@ const initial = {
 	regDoctype: "Employee Attendance Regularization",
 	/* The site's reason when the approval queue could not be read at all. */
 	regQueueErr: "",
+	/** Whose corrections this login decides, from the site — see
+	    lib/correctionscope.js. `null` when the site has not said. */
+	regScope: null,
 
 	/* ---- connection ---- */
 	conn: "connecting…",

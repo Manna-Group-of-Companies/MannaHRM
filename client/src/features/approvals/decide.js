@@ -5,6 +5,7 @@ import { dmy } from "@/lib/format";
 import { supersededBy } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { ATTENDANCE_APPROVER, isAttendanceApprover } from "@/data/approver";
+import { whyNotDecide } from "@/lib/correctionscope";
 import { afterCorrection, giveBack } from "@/api/absencerule";
 
 /* ---------------------------------------------------------------------------
@@ -165,7 +166,13 @@ export async function decideCorrection(r, action, note) {
 
 	if (!r || !r.name) return fail("This request has no document behind it, so there is nothing to decide.");
 	if (r.status !== OPEN) return fail(`${r.name} is ${r.status || "not open"} — only a pending request is decided.`);
-	if (!isAttendanceApprover(user)) {
+	/* Group HR and the employee's own company decide (HR, 30 November 2026),
+	   as the site says in `regScope`. A site that has not said — manna_hr not
+	   yet deployed — keeps the one named approver. */
+	if (s.regScope) {
+		const no = whyNotDecide(s.regScope, r, s.byName);
+		if (no) return fail(no);
+	} else if (!isAttendanceApprover(user)) {
 		return fail(`Only ${ATTENDANCE_APPROVER} approves time corrections. ${r.name} is waiting for them.`);
 	}
 

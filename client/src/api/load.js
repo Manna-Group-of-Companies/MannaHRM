@@ -13,6 +13,8 @@ import { credited } from "@/lib/sundayleave";
 import { byMachine } from "@/lib/direction";
 import { leaveAdmin } from "@/data/menus";
 import { isDemoCompany } from "@/data/companies";
+import { readCorrectionScope } from "@/api/correctionscope";
+import { decidable } from "@/lib/correctionscope";
 
 export const EMP_FIELDS_MIN = [
 	"name", "employee_name", "employee_number", "company", "department", "designation",
@@ -118,12 +120,19 @@ export async function pendingRegularizations() {
 	   guess at permissions. */
 	const open = [["status", "=", "Pending Approval"]];
 	let why = "";
-	const rows = await listAll(REG_DOCTYPE, REG_FIELDS, open)
-		.catch(() => listAll(REG_DOCTYPE, REG_MIN, open))
-		.catch((e) => { why = (e && e.message) || String(e); return null; });
+	const [rows, scope] = await Promise.all([
+		listAll(REG_DOCTYPE, REG_FIELDS, open)
+			.catch(() => listAll(REG_DOCTYPE, REG_MIN, open))
+			.catch((e) => { why = (e && e.message) || String(e); return null; }),
+		readCorrectionScope(),
+	]);
 
-	set({ regDoctype: rows ? REG_DOCTYPE : "", regQueueErr: why });
-	return rows || [];
+	/* What this login decides, as the site says (HR, 30 November 2026: a
+	   correction goes to its employee's company). The site has already hidden
+	   another company's rows; this takes out the ones it shows and will not
+	   let this login decide — their own. */
+	set({ regDoctype: rows ? REG_DOCTYPE : "", regQueueErr: why, regScope: scope });
+	return decidable(scope, rows || [], getState().byName);
 }
 
 /* Holiday dates come one document at a time: the list endpoint returns names,
