@@ -16,7 +16,10 @@
 
 import { useState } from "react";
 import { apiCall, login } from "@/api/client";
-import { set } from "@/store";
+import { set, useApp } from "@/store";
+
+/** What the sign-in form says when a session ended by itself. */
+export const SIGNED_OUT_KEPT = "You were signed out. Sign in again: what you were typing is kept.";
 import mannaLogo from "@/assets/manna-logo.png";
 import KitIcon from "@/components/kit/KitIcon";
 import { KitModal } from "@/components/kit/overlay";
@@ -168,6 +171,9 @@ export default function Login() {
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState("");
 	const [forgot, setForgot] = useState(false);
+	/* Here because the session ended by itself, not because somebody signed
+	   out (api/load.js onSignedOut). */
+	const ended = useApp().signedOut;
 
 	const submit = async (e) => {
 		e.preventDefault();
@@ -178,7 +184,7 @@ export default function Login() {
 			const user = await login(usr.trim(), pwd);
 			remember(usr.trim(), keep);
 			setPwd("");
-			set({ user: user === "Guest" ? "" : user });
+			set({ user: user === "Guest" ? "" : user, signedOut: false });
 		} catch (ex) {
 			setErr(ex.status === 401 ? "Wrong user or password." : ex.message || "Could not sign in.");
 		} finally {
@@ -200,7 +206,7 @@ export default function Login() {
 							<>
 								<h1>Login first to your account</h1>
 								<p className="k-lead">Welcome back! Please enter your details.</p>
-								{err ? <Err>{err}</Err> : null}
+								{err ? <Err>{err}</Err> : ended ? <Err>{SIGNED_OUT_KEPT}</Err> : null}
 								<form onSubmit={submit} noValidate>
 									<div className="k-field">
 										<label htmlFor="li-user">Email Address <span className="k-req" aria-hidden="true">*</span></label>

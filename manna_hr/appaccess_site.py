@@ -10,6 +10,7 @@ from frappe import _
 
 from manna_hr import applogin_site
 from manna_hr import appaccess as aa
+from manna_hr.asadmin import as_administrator
 
 
 @frappe.whitelist()
@@ -165,14 +166,13 @@ def allow_phone_punch(employee, username=None, email=None, password=None):
 	# is written is fixed by the plan above, not by the caller: a login with
 	# the Employee role alone, the two User Permissions that keep it to this
 	# one record, the link and the punch method. The note says who asked.
-	try:
-		frappe.set_user("Administrator")
+	# Through as_administrator, never set_user and back: that emptied the
+	# caller's session and signed HR out after every Create Employee.
+	with as_administrator():
 		said = _allow_phone_punch_writes(employee, plan)
 		frappe.get_doc("Employee", employee).add_comment(
 			"Info", _("Phone punch allowed by {0}: {1}").format(caller, "; ".join(said) or _("no change"))
 		)
-	finally:
-		frappe.set_user(caller)
 	return get_access(employee)
 
 
@@ -389,15 +389,11 @@ def change_app_email(employee, email=None):
 	# `ignore_permissions` — passing it raised a TypeError on 30 November 2026,
 	# before anything was renamed. Who may do this was `_may_change_app_login`'s
 	# question, answered above; the note says who asked.
-	caller = frappe.session.user
-	try:
-		frappe.set_user("Administrator")
+	with as_administrator() as caller:
 		frappe.rename_doc("User", login, new)
 		frappe.get_doc("Employee", employee).add_comment(
 			"Info", _("App login {0} renamed to {1} by {2}").format(login, new, caller)
 		)
-	finally:
-		frappe.set_user(caller)
 	return get_access(employee)
 
 

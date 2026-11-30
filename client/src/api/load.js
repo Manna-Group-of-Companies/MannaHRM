@@ -3,7 +3,7 @@ import { getState, patch, set, NO_APPROVALS } from "@/store";
 
 /* A call that finds the session gone sends the page to the sign-in form, as
    a failed load already does below. */
-onSignedOut(() => set({ user: "" }));
+onSignedOut(() => set({ user: "", signedOut: true }));
 import { DOC_BACKFILL } from "@/data/onboard";
 import { loadCategoryTypes } from "@/api/categorytype";
 import { readShiftTypes } from "@/api/shifttype";
@@ -307,7 +307,7 @@ export async function load() {
 		   `/api/resource/Employee` answers 403 PermissionError. */
 		if (err && (err.status === 401 || err.status === 403)) {
 			const who = await whoami().catch(() => "");
-			if (who === "Guest") set({ user: "" });
+			if (who === "Guest") set({ user: "", signedOut: true });
 		}
 	}
 }

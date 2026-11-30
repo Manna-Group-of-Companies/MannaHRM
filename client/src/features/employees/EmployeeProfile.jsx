@@ -1186,9 +1186,14 @@ export default function EmployeeProfile() {
 	   carrying it to the next person would put somebody's typing on somebody
 	   else's record — which is the one mistake on this page nothing downstream
 	   would catch, because both values are legal. */
+	/* `profFor` names the record the draft is on (30 November 2026), so coming
+	   back to that same record — after signing in again, or a reload that kept
+	   the draft (lib/drafts.js) — finds the typing still there. Nobody picked
+	   yet is the list still loading, not a different record. */
 	useEffect(() => {
+		if (!picked || getState().profFor === picked) return;
 		set({
-			profedit: false, profdraft: {}, profmsg: "", profsaving: false,
+			profedit: false, profdraft: {}, profmsg: "", profsaving: false, profFor: "",
 			profpic: { busy: false, msg: "", bad: false },
 		});
 		setDeactAsk(false);
@@ -1276,7 +1281,7 @@ export default function EmployeeProfile() {
 		});
 	}
 
-	const startEdit = () => set({ profedit: true, profdraft: {}, profmsg: "" });
+	const startEdit = () => set({ profedit: true, profdraft: {}, profmsg: "", profFor: picked });
 	const cancelEdit = () => set({ profedit: false, profdraft: {}, profmsg: "" });
 
 	const onSet = (field, value) =>

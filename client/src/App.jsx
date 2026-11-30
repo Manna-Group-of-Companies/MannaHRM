@@ -11,7 +11,8 @@
 
 import { useEffect } from "react";
 import { useDispatch } from "react-redux";
-import { set, getState, useApp } from "@/store";
+import { set, getState, store, useApp } from "@/store";
+import { startDrafts } from "@/lib/drafts";
 import { isAdmin, whoIs, whoami } from "@/api/client";
 import { clearPageRules, loadPageRules } from "@/api/pagerules";
 import { startLeaveRules } from "@/api/leaverules";
@@ -51,6 +52,10 @@ export default function App() {
 	useEffect(() => {
 		if (user) void dispatch(loadAll());
 	}, [dispatch, user]);
+
+	/* Half-typed forms, given back after a sign-in or a reload, and only to the
+	   login that typed them. See lib/drafts.js. */
+	useEffect(() => startDrafts(user, { getState, set, subscribe: store.subscribe }), [user]);
 
 	/* Asked again for every sign-in, and cleared first, so the next person is
 	   never drawn with the last one's menu. */
