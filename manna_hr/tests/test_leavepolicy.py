@@ -236,3 +236,38 @@ def test_only_somebody_absent_that_month_with_no_allocation_covering_it_needs_on
 
 def test_february_ends_on_its_own_last_day():
 	assert lp.month_allocation("E1", "2027-02")["to_date"] == "2027-02-28"
+
+
+# --- Factor HR's opening balances (30 November 2026) -------------------------
+
+def test_an_opening_load_adds_what_factohr_holds_beyond_the_site():
+	# Factor HR 6, the site 2 (October and November credited): add 4.
+	assert lp.opening_load(6, 2, allocated=2) == (4.0, None)
+
+
+def test_an_opening_load_takes_back_what_the_site_holds_and_factohr_does_not():
+	# Everything taken in Factor HR, while the site credited two months.
+	assert lp.opening_load(0, 2, allocated=2) == (-2.0, None)
+
+
+def test_an_opening_load_already_made_adds_nothing():
+	assert lp.opening_load(5.5, 5.5, allocated=5.5) == (0.0, None)
+
+
+def test_sunday_leave_the_site_gave_is_kept_on_top_of_factohr():
+	# Factor HR knows nothing of a worked Sunday; the site's day stays.
+	assert lp.opening_load(1, 2, kept=2, allocated=2) == (1.0, None)
+
+
+def test_an_opening_load_past_twelve_is_refused_because_hrms_skips_it_silently():
+	days, problem = lp.opening_load(10.5, 0, allocated=2)
+	assert days == 10.5 and "past the 12" in problem
+
+
+def test_an_opening_load_that_leaves_the_allocation_negative_is_refused():
+	days, problem = lp.opening_load(0, 4, allocated=2)
+	assert days == -4.0 and "below nothing" in problem
+
+
+def test_the_opening_balance_is_read_on_factohrs_last_day():
+	assert lp.FACTOHR_AS_OF == date(2026, 11, 30)

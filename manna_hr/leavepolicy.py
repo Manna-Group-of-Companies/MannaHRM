@@ -310,3 +310,38 @@ def needs_month_allocation(absent, allocations, ym):
 		if str(a["from_date"])[:10] <= end and str(a["to_date"])[:10] >= start}
 	return sorted(e for e, days in absent.items()
 		if e not in held and any(start <= str(d)[:10] <= end for d in days))
+
+
+#: The day Factor HR's Casual Leave balances were read off it, the last day it
+#: ran (HR, 30 November 2026). The opening load makes the site's balance on
+#: this day equal Factor HR's; December's day comes on the 1st as any month's.
+FACTOHR_AS_OF = date(2026, 11, 30)
+
+
+def opening_load(factohr, site, kept=0, allocated=0, annual=ANNUAL_ALLOCATION):
+	"""The days to add to somebody's Casual Leave allocation so the site's
+	balance on FACTOHR_AS_OF is Factor HR's, and what stops it, as
+	(days, problem). Days is negative where the site holds more.
+
+	`site` is the site's balance that day. `kept` is leave the site gave that
+	Factor HR never knew of and is kept on top — Sunday leave. `allocated` is
+	the allocation's own days so far, carry-forward left out, which is what
+	hrms holds to the year's twelve.
+
+	**Added to the allocation, never as a Leave Adjustment**: hrms allows one
+	adjustment per allocation, and Sunday leave needs it (CLAUDE.md §7).
+
+	Two refusals, both rounding toward not writing: past twelve, hrms's
+	`allocate_leaves_manually` skips the write *without an error*, so the tool
+	would report a load that never happened; below nothing, the allocation
+	would hold a negative total, which no screen explains to anybody.
+	"""
+	days = round(float(factohr) + float(kept) - float(site), 2)
+	after = round(float(allocated) + days, 2)
+	if after > annual:
+		return days, ("would make this year's allocation {0}, past the {1} hrms allows — "
+			"it would skip the write and say nothing").format(after, annual)
+	if after < 0:
+		return days, ("would take the allocation below nothing ({0}) — the site holds leave "
+			"Factor HR does not; HR to look at it").format(after)
+	return days, None
