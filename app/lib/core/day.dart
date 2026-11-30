@@ -345,7 +345,7 @@ class DayView {
       final sundayOff = DateTime.tryParse(date)?.weekday == DateTime.sunday;
 
       if (mine.isNotEmpty) {
-        final (inAt, outAt) = pair(mine);
+        final (inAt, outAt) = pair(mine, running: isToday);
         out.add(PersonDay(
           person: person,
           // A Sunday stays the week off for somebody who worked it; the
@@ -464,12 +464,19 @@ bool nightArrival(Punch p, Punch? before) {
 /// a time, the correction is the day. A last punch within ten minutes of the
 /// first is one finger read twice, and the day stays in-only, as on the
 /// website (`lib/roster.js`).
-(String, String) pair(List<Punch> punches) {
+///
+/// **[running]: today, a last punch that says IN is not a leaving** (HR, 30
+/// November 2026). In at the gate at 08:55 and on the phone at 09:20, or back
+/// from lunch, is somebody at work, and paired first-to-last HR read them as
+/// gone at 09:20. Once the day is over the first/last pairing stands. A punch
+/// with no key says nothing and changes nothing.
+(String, String) pair(List<Punch> punches, {bool running = false}) {
   final live = punches.where((p) => !p.setAside).toList();
   final use = live.isNotEmpty ? live : punches;
   final first = use.first;
   final last = use.last;
   if (use.length < 2 || _minutesBetween(first.time, last.time) <= 10) return (first.clock, '');
+  if (running && last.logType == 'IN') return (first.clock, '');
   return (first.clock, last.clock);
 }
 

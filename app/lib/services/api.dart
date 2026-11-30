@@ -12,7 +12,7 @@ import 'package:manna_hr_app/core/kept_requests.dart';
 import 'package:manna_hr_app/core/leave_rules.dart';
 import 'package:manna_hr_app/core/offline_punches.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
-import 'package:manna_hr_app/core/roster.dart' show kNightFromHour, kNightLongest;
+import 'package:manna_hr_app/core/roster.dart' show keyedByMachine, kNightFromHour, stillOnNight;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/services/request_queue.dart';
@@ -801,21 +801,23 @@ class Api {
   /// 20:30 yesterday is in at 02:00 today, and a card reading only today said
   /// "You haven't punched in" and offered a second IN. Null when there is no
   /// such punch, or it could not be read.
+  ///
+  /// The whole of yesterday is read, with each punch's machine, so a 24-hour
+  /// shift's 09:00 arrival on 692 counts too; `stillOnNight` decides, not the
+  /// window.
   static Future<Map<String, dynamic>?> nightArrival(String iso) async {
     final emp = Session.I.employeeId;
     if (emp.isEmpty) return null;
     try {
-      final rows = await _list(kCheckinDoctype, const ['name', 'time', 'log_type'], filters: [
+      final rows = await _list(kCheckinDoctype, const ['name', 'time', 'log_type', 'device_id'], filters: [
         ['employee', '=', emp],
-        ['time', '>=', '${_dayBefore(iso)} ${kNightFromHour.toString().padLeft(2, '0')}:00:00'],
+        ['time', '>=', '${_dayBefore(iso)} 00:00:00'],
         ['time', '<', '$iso 00:00:00'],
       ], orderBy: 'time desc', limit: 1);
       if (rows.isEmpty) return null;
       final last = rows.first;
-      if ('${last['log_type'] ?? ''}'.toUpperCase() == kLogOut) return null;
-      final at = DateTime.tryParse('${last['time'] ?? ''}'.replaceFirst(' ', 'T'));
-      if (at == null || ServerClock.I.now().difference(at) > kNightLongest) return null;
-      return last;
+      if (!stillOnNight([last], ServerClock.I.now())) return null;
+      return keyedByMachine([last]).single;
     } catch (e) {
       // No signal is not "no night": the card keeps what it knew.
       if (isNetworkFailure(e)) rethrow;

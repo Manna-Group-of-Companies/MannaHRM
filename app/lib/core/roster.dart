@@ -10,7 +10,7 @@
 /// Pure. No widgets, no network — see `test/roster_test.dart`.
 library;
 
-import 'package:manna_hr_app/core/day.dart' show Punch, placeByMachine, placeNights;
+import 'package:manna_hr_app/core/day.dart' show Punch, kByMachine, placeByMachine, placeNights;
 import 'package:manna_hr_app/core/punch_rules.dart';
 
 /// Where somebody stood on one day. The names are `rules.py`'s, so a value read
@@ -195,7 +195,10 @@ List<RosterDay> monthRoster({
 
   return daysOfMonth(ym).map((iso) {
     final mine = byDay[iso] ?? const <Map<String, dynamic>>[];
-    final pair = dayPunches(mine);
+    // Today, or last night's shift still going: not over, so no false leaving.
+    final running = iso == today || (iso.compareTo(today) < 0 && stillOnNight(mine, now));
+    final paired = dayPunches(mine);
+    final pair = running && paired.outAt.isNotEmpty && lastSaysIn(mine) ? (inAt: paired.inAt, outAt: '') : paired;
     final h = hol[iso];
     final lv = leaveOn(iso, leave);
     // Sunday is a week off, whatever the list says or whether there is one
@@ -278,16 +281,51 @@ Map<String, List<Map<String, dynamic>>> byWorkDay(List<Map<String, dynamic>> pun
   return out;
 }
 
-/// Whether [day] (its punches, oldest first) is a night shift still running
-/// at [now]: its last punch an evening IN no more than [kNightLongest] ago.
-/// Such a day is not over, and reads "Still in", not "No punch-out".
+/// How long an arrival on a one-direction IN machine keeps somebody in:
+/// Manna Tyre Retreads' production shift is 24 hours, in on 692 at nine and
+/// out on 688 at nine the next morning ([kByMachine]), and an hour more for
+/// the person who leaves late.
+const Duration kMachineShiftLongest = Duration(hours: 25);
+
+/// Which way a punch goes: a one-direction machine's own direction
+/// ([kByMachine]), else the key pressed. The card and the month read the same
+/// answer HR's day view does — before 30 November 2026 the card read the key,
+/// and an arrival on 692 keyed OUT told the person they had punched out.
+String directionOf(Map<String, dynamic> p) =>
+    kByMachine['${p['device_id'] ?? ''}'] ?? '${p['log_type'] ?? ''}'.toUpperCase();
+
+/// [rows] with each one-direction machine's punch keyed the way the machine
+/// says. A row that already says so is passed through untouched.
+List<Map<String, dynamic>> keyedByMachine(List<Map<String, dynamic>> rows) => [
+      for (final r in rows)
+        directionOf(r) == '${r['log_type'] ?? ''}'.toUpperCase() ? r : {...r, 'log_type': directionOf(r)},
+    ];
+
+/// Whether [day] (its punches, oldest first) is a shift still running at
+/// [now]: its last punch an evening IN no more than [kNightLongest] ago, or an
+/// arrival on a one-direction IN machine no more than [kMachineShiftLongest]
+/// ago. Such a day is not over, and reads "Still in", not "No punch-out".
 bool stillOnNight(List<Map<String, dynamic>> day, DateTime? now) {
   if (now == null || day.isEmpty) return false;
   final last = day.last;
-  if ('${last['log_type'] ?? ''}'.toUpperCase() == kLogOut) return false;
+  if (directionOf(last) == kLogOut) return false;
   final at = DateTime.tryParse('${last['time'] ?? ''}'.replaceFirst(' ', 'T'));
-  if (at == null || at.hour < kNightFromHour) return false;
-  return !now.isBefore(at) && now.difference(at) <= kNightLongest;
+  if (at == null || now.isBefore(at)) return false;
+  if (kByMachine['${last['device_id'] ?? ''}'] == kLogIn) return now.difference(at) <= kMachineShiftLongest;
+  if (at.hour < kNightFromHour) return false;
+  return now.difference(at) <= kNightLongest;
+}
+
+/// **On a day still running, a last punch that says IN is never read as a
+/// leaving** (HR, 30 November 2026: the app must not show somebody punched out
+/// in the middle of their day). In at the gate at 08:55 and again on the phone
+/// at 09:20, or back from lunch at 13:45, is somebody at work — paired as a day
+/// it read "Out 09:20". Once the day is over the pairing stands as it was. A
+/// punch with no key at all says nothing either way and changes nothing.
+bool lastSaysIn(List<Map<String, dynamic>> day) {
+  if (day.isEmpty) return false;
+  final last = ([...day]..sort((a, b) => '${a['time']}'.compareTo('${b['time']}'))).last;
+  return directionOf(last) == kLogIn;
 }
 
 /// How many days fell into each state — the strip above the calendar, and the

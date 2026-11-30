@@ -53,6 +53,12 @@ Never _offline(RequestOptions o) =>
 const _user = 'mrp-293@phone.manna.invalid';
 const _paul = {'name': 'HR-EMP-00125', 'employee_name': 'PAUL SUNNY', 'employee_number': 'MRP-293', 'status': 'Active'};
 
+/// An hour ago by the site's clock: a kept punch the queue still sends. A fixed
+/// date here rotted — `ServerClock.restore` is ignored once the site has
+/// answered, so a punch dated 27 November was past the 48-hour limit by the
+/// 30th and the queue rightly refused it.
+String _recent() => stampOf(ServerClock.I.now().subtract(const Duration(hours: 1)));
+
 void main() {
   late _Site site;
 
@@ -186,8 +192,8 @@ void main() {
       final emp = await Api.restore();
       expect(emp?['name'], 'HR-EMP-00125');
 
-      await PunchQueue.I.add(const PendingPunch(
-          id: '1', employee: 'HR-EMP-00125', logType: 'IN', time: '2026-11-27 08:02:00', device: 'vivo'));
+      await PunchQueue.I.add(PendingPunch(
+          id: '1', employee: 'HR-EMP-00125', logType: 'IN', time: _recent(), device: 'vivo'));
       // The site's session runs out while the punch waits.
       expect(logins, 1);
       expect(Session.I.csrfToken, isNotEmpty);
@@ -549,7 +555,7 @@ void main() {
 
   group('a punch kept at the press', () {
     PendingPunch p(String id) => PendingPunch(
-        id: id, employee: 'HR-EMP-00125', logType: 'IN', time: '2026-11-27 08:02:00', device: 'vivo');
+        id: id, employee: 'HR-EMP-00125', logType: 'IN', time: _recent(), device: 'vivo');
 
     setUp(() {
       Session.I.employee = {'name': 'HR-EMP-00125'};
@@ -603,7 +609,7 @@ void main() {
           id: '1',
           employee: 'HR-EMP-00125',
           logType: 'IN',
-          time: '2026-11-27 08:02:00',
+          time: _recent(),
           photoPath: photo.path));
       final posted = <Object?>[];
       site.handler = (o) {

@@ -6,7 +6,7 @@ import 'package:manna_hr_app/core/auth_store.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/offline_punches.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
-import 'package:manna_hr_app/core/roster.dart' show stillOnNight;
+import 'package:manna_hr_app/core/roster.dart' show keyedByMachine, kNightFromHour, stillOnNight;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/punch_screen.dart';
@@ -66,8 +66,14 @@ class _TodayCardState extends State<TodayCard> with WidgetsBindingObserver {
   /// What the site holds for today plus the punches kept on this phone and not
   /// sent yet. Somebody who punched IN with no signal is in, and the card must
   /// say so — or the bright button offers IN again and a second one is kept.
+  ///
+  /// A one-direction machine's punch goes the machine's way, not the key's
+  /// (core/roster.dart directionOf): 692 stores some arrivals keyed OUT, and
+  /// read by the key the card said "Out at 09:02" to somebody just in.
   List<Map<String, dynamic>> get _shown =>
-      withPending(_today, PunchQueue.I.items, isoDay(ServerClock.I.now()), Session.I.employeeId);
+      withPending(keyedByMachine(_today), PunchQueue.I.items, isoDay(ServerClock.I.now()), Session.I.employeeId);
+
+  static int _hourOf(String stamp) => int.tryParse(clockOf(stamp).split(':').first) ?? 0;
 
   /// A kept punch left the queue while the day was being read: read again
   /// once that read is done, rather than drop the change.
@@ -239,7 +245,9 @@ class _TodayCardState extends State<TodayCard> with WidgetsBindingObserver {
     final detail = !linked
         ? (widget.notLinked ? 'No employee record carries this login' : 'Pull down to try again.')
         : night != null
-            ? 'On last night\'s shift, in at ${clockOf(pair.inAt)}'
+            ? (_hourOf(pair.inAt) >= kNightFromHour
+                ? 'On last night\'s shift, in at ${clockOf(pair.inAt)}'
+                : 'On yesterday\'s shift, in at ${clockOf(pair.inAt)}')
             // An OUT with no IN today (the end of a night) has no "In" to show.
             : punched && pair.outAt.isNotEmpty && pair.inAt.isNotEmpty
                 ? 'In ${clockOf(pair.inAt)}${hours.isEmpty ? '' : '  ·  $hours h'}'
