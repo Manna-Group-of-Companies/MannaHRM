@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:manna_hr_app/services/saved_reads.dart';
+
 /// What the app keeps so that somebody at a gate is not asked to type.
 ///
 /// **Why the password is kept, and what it costs.** Frappe's session cookie
@@ -166,6 +168,8 @@ class AuthStore {
     await p.remove(_kEmployee);
     await p.remove(_kDayPunches);
     await p.remove(_kAdmin);
+    // The month, leave and payslips saved for no signal are this person's too.
+    await SavedReads.forgetAll(p);
   }
 }
 

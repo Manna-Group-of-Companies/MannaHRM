@@ -124,14 +124,23 @@ class _LeaveFormState extends State<_LeaveForm> {
       _error = '';
     });
     try {
-      await Api.applyLeave(
+      final sent = await Api.applyLeave(
         type: _type,
         from: _iso(_from),
         to: _iso(_to),
         halfDay: _half,
         reason: _reason.text,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (!sent) {
+        // No signal: kept on the phone and sent by itself (services/request_queue.dart).
+        // Not "Sent for approval" — the caller says that on true, and it is not true yet.
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(kKeptOffline),
+          duration: Duration(seconds: 5),
+        ));
+      }
+      Navigator.of(context).pop(sent);
     } catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     } finally {

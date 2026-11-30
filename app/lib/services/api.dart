@@ -8,12 +8,15 @@ import 'package:manna_hr_app/core/auth_store.dart';
 import 'package:manna_hr_app/core/constants.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/first_password.dart';
+import 'package:manna_hr_app/core/kept_requests.dart';
 import 'package:manna_hr_app/core/leave_rules.dart';
 import 'package:manna_hr_app/core/offline_punches.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
 import 'package:manna_hr_app/core/roster.dart' show kNightFromHour, kNightLongest;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
+import 'package:manna_hr_app/services/request_queue.dart';
+import 'package:manna_hr_app/services/saved_reads.dart';
 
 /// Every read and write this app makes, in one file.
 ///
@@ -452,6 +455,7 @@ class Api {
     List<List<dynamic>>? filters,
     String orderBy = 'modified desc',
     int limit = kListPageLength,
+    bool save = false,
   }) async {
     final qp = <String, dynamic>{
       'fields': jsonEncode(fields),
@@ -459,7 +463,8 @@ class Api {
       'limit_page_length': limit,
     };
     if (filters != null) qp['filters'] = jsonEncode(filters);
-    final r = await Session.I.dio.get(_res(doctype), queryParameters: qp);
+    final r = await Session.I.dio
+        .get(_res(doctype), queryParameters: qp, options: save ? SavedReads.options : null);
     final data = (r.data is Map) ? r.data['data'] : null;
     if (data is List) return data.cast<Map<String, dynamic>>();
     throw DioException.badResponse(
@@ -484,16 +489,17 @@ class Api {
     List<List<dynamic>>? filters,
     String orderBy = 'modified desc',
     void Function()? onNoSignal,
+    bool save = false,
   }) async {
     try {
-      return await _list(doctype, long, filters: filters, orderBy: orderBy);
+      return await _list(doctype, long, filters: filters, orderBy: orderBy, save: save);
     } catch (e) {
       if (isNetworkFailure(e)) {
         onNoSignal?.call();
         return null;
       }
       try {
-        return await _list(doctype, short, filters: filters, orderBy: orderBy);
+        return await _list(doctype, short, filters: filters, orderBy: orderBy, save: save);
       } catch (e) {
         if (isNetworkFailure(e)) onNoSignal?.call();
         return null;
@@ -691,6 +697,7 @@ class Api {
         ],
         orderBy: 'time asc',
         onNoSignal: off,
+        save: true,
       ),
       // Overlapping, not contained. A leave that started in July and runs into
       // August covers days in this month, and asking for `from_date >= the
@@ -707,6 +714,7 @@ class Api {
         ],
         orderBy: 'from_date asc',
         onNoSignal: off,
+        save: true,
       ),
       _read(
         kRegularizationDoctype,
@@ -720,6 +728,7 @@ class Api {
         ],
         orderBy: 'attendance_date asc',
         onNoSignal: off,
+        save: true,
       ),
     ]);
 
@@ -762,7 +771,7 @@ class Api {
       String from, String to, Map<String, dynamic>? person, {void Function()? onNoSignal}) async {
     try {
       final r = await Session.I.dio.get('/api/method/manna_hr.api.my_holidays',
-          queryParameters: {'from_date': from, 'to_date': to});
+          queryParameters: {'from_date': from, 'to_date': to}, options: SavedReads.options);
       final m = (r.data is Map) ? r.data['message'] : null;
       if (r.statusCode == 200 && m is Map && m['holidays'] is List) {
         return (m['holidays'] as List).whereType<Map>().map((h) => h.cast<String, dynamic>()).toList();
@@ -840,6 +849,7 @@ class Api {
           ['name', '=', company]
         ],
         onNoSignal: onNoSignal,
+        save: true,
       );
       listName = '${(rows?.isNotEmpty ?? false) ? rows!.first['default_holiday_list'] ?? '' : ''}';
     }
@@ -849,7 +859,7 @@ class Api {
 
     try {
       final r = await Session.I.dio
-          .get('${_res('Holiday List')}/${Uri.encodeComponent(listName)}');
+          .get('${_res('Holiday List')}/${Uri.encodeComponent(listName)}', options: SavedReads.options);
       final doc = (r.data is Map) ? r.data['data'] : null;
       if (doc is! Map || doc['holidays'] is! List) return const [];
       final rows = (doc['holidays'] as List).whereType<Map>().map((h) => h.cast<String, dynamic>()).toList();
@@ -880,6 +890,7 @@ class Api {
         ['employee', '=', emp]
       ],
       orderBy: 'attendance_date desc',
+      save: true,
     );
     // "Could not read" is not "you have asked for none", and the screens draw
     // an empty list as the second.
@@ -893,7 +904,7 @@ class Api {
   /// [resolveEmployee] is narrow on purpose; this is the one place every
   /// field is wanted. An employee may read their own; HR may read anybody's.
   static Future<Map<String, dynamic>> employeeRecord(String id) async {
-    final r = await Session.I.dio.get('${_res('Employee')}/${Uri.encodeComponent(id)}');
+    final r = await Session.I.dio.get('${_res('Employee')}/${Uri.encodeComponent(id)}', options: SavedReads.options);
     final doc = (r.data is Map) ? r.data['data'] : null;
     if (doc is Map) return doc.cast<String, dynamic>();
     throw Refused(frappeMessage(r.data) ?? 'The site would not show that record.');
@@ -914,6 +925,7 @@ class Api {
         ['docstatus', '=', 1],
       ],
       orderBy: 'start_date desc',
+      save: true,
     );
     if (rows == null) {
       throw const Refused('The site would not show the payslips. Pull down to try again.');
@@ -923,7 +935,7 @@ class Api {
 
   /// One salary slip, with its earnings and deductions.
   static Future<Map<String, dynamic>> salarySlip(String name) async {
-    final r = await Session.I.dio.get('${_res('Salary Slip')}/${Uri.encodeComponent(name)}');
+    final r = await Session.I.dio.get('${_res('Salary Slip')}/${Uri.encodeComponent(name)}', options: SavedReads.options);
     final doc = (r.data is Map) ? r.data['data'] : null;
     if (doc is Map) return doc.cast<String, dynamic>();
     throw Refused(frappeMessage(r.data) ?? 'The site would not show that payslip.');
@@ -1091,7 +1103,10 @@ class Api {
   /// is missing, and approving it is what writes one — on the site, where the
   /// shift window and the approver live. So this app can raise the question and
   /// cannot answer it, which is the right way round.
-  static Future<void> createCorrection({
+  ///
+  /// True when the site took it; false when there was no signal and it was
+  /// kept on the phone to be sent by itself (services/request_queue.dart).
+  static Future<bool> createCorrection({
     required String iso,
     String? inAt,
     String? outAt,
@@ -1122,12 +1137,59 @@ class Api {
       if ((outAt ?? '').isNotEmpty) 'requested_out': '$iso ${outAt!}:00',
     };
 
-    final r = await Session.I.dio.post(_res(kRegularizationDoctype), data: doc);
+    return _sendOrKeep(kKeptCorrection, emp, doc);
+  }
+
+  /// The doctype a kept request is written to.
+  static String _keptDoctype(String kind) => kind == kKeptLeave ? kLeaveDoctype : kRegularizationDoctype;
+
+  /// Send [doc] now, or keep it on the phone when there is no signal (HR, 30
+  /// November 2026). The site's own refusal is thrown as it always was — a
+  /// request the site said no to is not one to keep trying.
+  static Future<bool> _sendOrKeep(String kind, String employee, Map<String, dynamic> doc) async {
+    Future<bool> keep() async {
+      await RequestQueue.I.add(KeptRequest(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        kind: kind,
+        employee: employee,
+        doc: doc,
+        made: stampOf(ServerClock.I.now()),
+      ));
+      return false;
+    }
+
+    // Opened with no signal: no live session and no token to write with yet.
+    if (Session.I.offlineStart || Session.I.csrfToken.isEmpty) {
+      if (!await goOnline()) return keep();
+    }
+    try {
+      await _post(kind, doc);
+      return true;
+    } catch (e) {
+      if (isNetworkFailure(e)) return keep();
+      rethrow;
+    }
+  }
+
+  static Future<void> _post(String kind, Map<String, dynamic> doc) async {
+    final r = await Session.I.dio.post(_res(_keptDoctype(kind)), data: doc);
     final ok = (r.statusCode ?? 0) >= 200 && (r.statusCode ?? 0) < 300;
     if (!ok) {
       throw Refused(frappeMessage(r.data) ??
-          'The site refused the request and said nothing about why.');
+          (kind == kKeptLeave
+              ? 'The site refused the leave and said nothing about why.'
+              : 'The site refused the request and said nothing about why.'));
     }
+  }
+
+  /// Send one request kept with no signal. Looks first, so a send whose
+  /// answer was lost on the way back is not made twice. Throws [Refused] when
+  /// the site says no, and the network's own error while there is no signal.
+  static Future<void> sendKept(KeptRequest k) async {
+    final there = await _list(_keptDoctype(k.kind), const ['name'],
+        filters: alreadyThereFilters(k), limit: 1);
+    if (there.isNotEmpty) return;
+    await _post(k.kind, k.doc);
   }
 
   // ------------------------------------------------------------------ leave --
@@ -1144,6 +1206,7 @@ class Api {
         'employee': emp,
         'date': stampOf(ServerClock.I.now()).substring(0, 10),
       },
+      options: SavedReads.options,
     );
     final msg = (r.data is Map) ? r.data['message'] : null;
     if (msg is! Map) {
@@ -1167,6 +1230,7 @@ class Api {
         ['employee', '=', emp]
       ],
       orderBy: 'from_date desc',
+      save: true,
     );
     if (rows == null) {
       throw const Refused('The site would not show your leave. Pull down to try again.');
@@ -1178,7 +1242,10 @@ class Api {
   /// Open, to the administrator. Approving it on the dashboard submits it, and
   /// hrms then books the balance and marks the days On Leave by itself — which
   /// is the "automatic" half, and none of it happens on this phone.
-  static Future<void> applyLeave({
+  ///
+  /// True when the site took it; false when it was kept on the phone for
+  /// want of signal, to be sent by itself.
+  static Future<bool> applyLeave({
     required String type,
     required String from,
     required String to,
@@ -1204,14 +1271,9 @@ class Api {
       reason: reason,
       today: stampOf(ServerClock.I.now()).substring(0, 10),
     );
-    final r = await Session.I.dio.post(_res(kLeaveDoctype), data: doc);
-    final ok = (r.statusCode ?? 0) >= 200 && (r.statusCode ?? 0) < 300;
-    if (!ok) {
-      // hrms's own sentence: the balance, an overlap, a date outside the
-      // allocation — each is something the person can act on.
-      throw Refused(frappeMessage(r.data) ??
-          'The site refused the leave and said nothing about why.');
-    }
+    // hrms's own sentence on a refusal — the balance, an overlap, a date
+    // outside the allocation — each is something the person can act on.
+    return _sendOrKeep(kKeptLeave, emp, doc);
   }
 }
 

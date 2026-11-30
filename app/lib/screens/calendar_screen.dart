@@ -7,6 +7,7 @@ import 'package:manna_hr_app/core/punch_rules.dart';
 import 'package:manna_hr_app/core/roster.dart';
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/screens/correction_sheet.dart';
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/ui/brand.dart';
 
@@ -122,6 +123,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
+          const SavedCopyNote(),
           if (_error.isNotEmpty) Note(_error),
           if (_data.error.isNotEmpty) Note(_data.error),
           if (!_loading && _data.noHolidayList)

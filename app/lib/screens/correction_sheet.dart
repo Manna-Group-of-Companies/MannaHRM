@@ -145,13 +145,22 @@ class _CorrectionFormState extends State<_CorrectionForm> {
       _error = '';
     });
     try {
-      await Api.createCorrection(
+      final sent = await Api.createCorrection(
         iso: widget.iso,
         inAt: _in == null ? null : _hm(_in!),
         outAt: _out == null ? null : _hm(_out!),
         reason: _reason.text,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (!sent) {
+        // No signal: kept on the phone and sent by itself (services/request_queue.dart).
+        // Not "Sent for approval" — the caller says that on true, and it is not true yet.
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(kKeptOffline),
+          duration: Duration(seconds: 5),
+        ));
+      }
+      Navigator.of(context).pop(sent);
     } catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     } finally {

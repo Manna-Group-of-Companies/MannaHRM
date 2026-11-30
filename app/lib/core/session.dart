@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:manna_hr_app/core/constants.dart';
 import 'package:manna_hr_app/core/server_clock.dart';
+import 'package:manna_hr_app/services/saved_reads.dart';
 
 /// The one connection this app has, and it is to the ERPNext site.
 ///
@@ -190,6 +191,10 @@ class Session {
         handler.next(response);
       },
     ));
+    // After the wrapper above, so a read it replayed after a fresh sign-in is
+    // the one saved. Only reads marked for it are touched (services/saved_reads.dart).
+    SavedReads.I.owner = () => employeeId.isNotEmpty ? employeeId : user;
+    dio.interceptors.add(SavedReads.I);
   }
 
   Future<bool> _needsReauth(Response response) async {
