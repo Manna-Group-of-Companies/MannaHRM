@@ -568,9 +568,15 @@ existing `Attendance Log` history should be migrated is still open.
   `client/tests/leave.test.js`). Either one assigns from the current month,
   never retroactively. That button is why `Leave Policy` and `Leave Policy
   Assignment` are on `apiCreateSubmitted`'s short list: a draft of either gives
-  nobody any leave. Factor HR's opening balances are not
-  loaded yet. The site refuses an application with no Leave Allocation behind
-  it, so until the tool has run, that is every Casual Leave application.
+  nobody any leave. **Factor HR's opening balances were loaded on 30 November
+  2026**, its last day: `tools/load_factohr_leave.py` made the 77 ticked
+  people's Casual Leave balance on that day Factor HR's, through hrms's own
+  `allocate_leaves_manually` on the allocation (hrms refuses an edit of an
+  earned-leave allocation, and a Leave Adjustment would block Sunday leave),
+  negative where the site had credited months Factor HR had paid out. Its
+  joiners and leavers went on the same day, `tools/sync_factohr_employees.py`.
+  The site refuses an application with no Leave Allocation behind it, so
+  somebody ticked later needs `tools/setup_monthly_leave.py` first.
   **Both automatic leave rules below are switched off** (HR, 14 October
   2026): `AUTO_LEAVE_RULES = False` in `manna_hr/absencerule.py`, its copy in
   `client/src/lib/absencerule.js` pinned to it by a test. Off, the dashboard's
