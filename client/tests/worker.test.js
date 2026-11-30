@@ -47,6 +47,45 @@ describe("which requests go to the site", () => {
 	});
 });
 
+describe("the desk is opened at the site's own address, not this one (30 November 2026)", () => {
+	const env = () => ({ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } });
+	const visit = (path, headers) => new Request(HERE + path, { headers });
+
+	test("opening_app_or_desk_in_the_address_bar_goes_to_the_site_itself", async () => {
+		const f = answer();
+		for (const path of ["/app", "/app/employee/HR-EMP-1?x=1", "/desk", "/desk/user"]) {
+			const res = await worker.fetch(visit(path, { "sec-fetch-mode": "navigate", accept: "text/html" }), env());
+			expect(res.status, path).toBe(302);
+			expect(res.headers.get("location"), path).toBe(SITE + path);
+		}
+		expect(f).not.toHaveBeenCalled();
+	});
+
+	test("the_dashboards_own_token_read_of_app_is_still_forwarded", async () => {
+		// fetchCsrf: a background read, never a navigation. Without it every write
+		// is refused for CSRF.
+		answer();
+		const res = await worker.fetch(visit("/app", { "sec-fetch-mode": "cors", accept: "application/json, text/plain, */*" }), env());
+		expect(res.status).toBe(200);
+		expect(sent.url).toBe(SITE + "/app");
+	});
+
+	test("a_browser_that_sends_no_fetch_mode_is_judged_by_whether_it_wants_a_page", async () => {
+		answer();
+		const page = await worker.fetch(visit("/desk", { accept: "text/html,application/xhtml+xml" }), env());
+		expect(page.status).toBe(302);
+		const read = await worker.fetch(visit("/desk", { accept: "application/json, text/plain, */*" }), env());
+		expect(read.status).toBe(200);
+	});
+
+	test("the_api_and_files_are_never_sent_away_even_when_opened_directly", async () => {
+		answer();
+		const res = await worker.fetch(visit("/private/files/slip.pdf", { "sec-fetch-mode": "navigate", accept: "text/html" }), env());
+		expect(res.status).toBe(200);
+		expect(sent.url).toBe(SITE + "/private/files/slip.pdf");
+	});
+});
+
 describe("the request that leaves", () => {
 	test("it_goes_to_the_site_with_the_path_and_query_intact", async () => {
 		answer();
