@@ -76,7 +76,9 @@ flutter:
 # the generator directly.
 flutter_launcher_icons:
   android: true
-  ios: false
+  ios: true
+  # The App Store refuses an icon with transparency.
+  remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
   # Android 8+ crops the foreground to whatever shape the launcher uses, so the
   # logo is drawn smaller and a white plate sits behind it. Orange behind a
