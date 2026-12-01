@@ -827,10 +827,14 @@ export default function ApplyLeave() {
 			approvals: { ...st.approvals, leave: [...(st.approvals.leave || []), r.made] },
 		}));
 		const link = s.site ? deskUrl(s.site, DOCTYPE, r.made.name) : "";
+		/* The site files a half day short of balance as Leave Without Pay
+		   (manna_hr/halfday.py), so what was saved is said from its reply. */
+		const filed = r.made.leave_type || f.type;
 		patch("apply", {
 			msg: `<b>${what} — saved as `
 				+ (link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(r.made.name)}</a>` : esc(r.made.name))
-				+ ", Open.</b> It is waiting on Dashboard → Approvals → Leave"
+				+ (filed !== f.type ? `, Open, as ${esc(filed)} — not enough ${esc(f.type)} left.</b>` : ", Open.</b>")
+				+ " It is waiting on Dashboard → Approvals → Leave"
 				+ (r.approver.user
 					? `, sent to <b>${esc(r.approver.user)}</b>${r.approver.inferred ? " (their reporting manager, inferred)" : ""}.`
 					: ". <b>Nobody is set to approve it</b> — no leave approver on the record and no reporting "

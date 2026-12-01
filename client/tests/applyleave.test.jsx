@@ -151,6 +151,16 @@ describe("the page", () => {
 		expect(view.container.textContent).toMatch(/saved as HR-LAP-2026-00001, Open/);
 	});
 
+	it("a_half_day_the_site_filed_as_leave_without_pay_is_said_as_that", async () => {
+		// manna_hr/halfday.py: a half day with no Casual Leave left is saved as Leave Without Pay
+		creates = (label, doc) => Promise.resolve({ name: "HR-LAP-2026-00001", ...doc, leave_type: "Leave Without Pay" });
+		patch("apply", { ...FORM, fromval: "0.5f" });
+		const view = draw();
+		await submit(view);
+		expect(view.container.textContent).toMatch(/saved as HR-LAP-2026-00001, Open, as Leave Without Pay — not enough Casual Leave left/);
+		expect(getState().approvals.leave.at(-1).leave_type).toBe("Leave Without Pay");
+	});
+
 	it("the_raised_application_lands_in_the_approvals_leave_queue", async () => {
 		patch("apply", FORM);
 		await submit(draw());
