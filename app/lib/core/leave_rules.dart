@@ -51,6 +51,25 @@ List<LeaveKind> kindsFrom(Map<String, dynamic>? details) {
   return out;
 }
 
+/// Which half of a half day (HR, 1 December 2026) — Factor HR's First Half and
+/// Second Half. hrms's Leave Application has one `half_day` flag and no field
+/// for which half, so it goes on the description, worded exactly as the
+/// dashboard's Apply Leave words it (client/src/features/leave/raise.js), so
+/// the approver reads one sentence whichever way the leave came.
+const kFirstHalf = 'first';
+const kSecondHalf = 'second';
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "Half day on 14-Sep-2026: first half." for [iso] `YYYY-MM-DD`.
+String halfNote(String iso, String half) {
+  final m = int.tryParse(iso.length >= 7 ? iso.substring(5, 7) : '') ?? 0;
+  final day = iso.length >= 10 && m >= 1 && m <= 12
+      ? '${iso.substring(8, 10)}-${_months[m - 1]}-${iso.substring(0, 4)}'
+      : iso;
+  return 'Half day on $day: $half half.';
+}
+
 /// Why a request cannot be sent yet, or null. Dates are `YYYY-MM-DD`.
 String? leaveProblem({
   required String type,
@@ -58,6 +77,7 @@ String? leaveProblem({
   required String to,
   required bool halfDay,
   required String reason,
+  String half = '',
 }) {
   if (type.isEmpty) return 'Choose the kind of leave.';
   if (from.isEmpty || to.isEmpty) return 'Choose the first and the last day.';
@@ -65,6 +85,8 @@ String? leaveProblem({
   if (halfDay && from != to) {
     return 'A half day is one day — make the first and last day the same.';
   }
+  // Asked, never assumed: a wrong half is somebody marked away for the half they were in.
+  if (halfDay && half != kFirstHalf && half != kSecondHalf) return 'Choose the first or the second half.';
   if (reason.trim().isEmpty) return 'Say why. It is what HR reads.';
   return null;
 }
@@ -80,6 +102,7 @@ Map<String, dynamic> leaveDoc({
   required bool halfDay,
   required String reason,
   required String today,
+  String half = '',
 }) =>
     {
       'employee': employee,
@@ -89,7 +112,9 @@ Map<String, dynamic> leaveDoc({
       'to_date': to,
       'half_day': halfDay ? 1 : 0,
       if (halfDay) 'half_day_date': from,
-      'description': reason.trim(),
+      'description': [reason.trim(), if (halfDay && half.isNotEmpty) halfNote(from, half)]
+          .where((s) => s.isNotEmpty)
+          .join('\n'),
       'posting_date': today,
       'status': kLeaveOpen,
       'leave_approver': kLeaveApprover,

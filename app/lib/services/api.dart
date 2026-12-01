@@ -1253,6 +1253,7 @@ class Api {
     required String to,
     required bool halfDay,
     required String reason,
+    String half = '',
   }) async {
     final emp = Session.I.employeeId;
     if (emp.isEmpty) {
@@ -1260,7 +1261,7 @@ class Api {
           'Your login is not linked to an employee record. Ask HR to set your '
           'user on your Employee record.');
     }
-    final problem = leaveProblem(type: type, from: from, to: to, halfDay: halfDay, reason: reason);
+    final problem = leaveProblem(type: type, from: from, to: to, halfDay: halfDay, reason: reason, half: half);
     if (problem != null) throw Refused(problem);
 
     final doc = leaveDoc(
@@ -1270,6 +1271,7 @@ class Api {
       from: from,
       to: to,
       halfDay: halfDay,
+      half: half,
       reason: reason,
       today: stampOf(ServerClock.I.now()).substring(0, 10),
     );

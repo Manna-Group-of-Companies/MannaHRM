@@ -43,6 +43,9 @@ class _LeaveFormState extends State<_LeaveForm> {
   DateTime? _from;
   DateTime? _to;
   bool _half = false;
+
+  /// [kFirstHalf] or [kSecondHalf]; empty until chosen.
+  String _which = '';
   bool _busy = false;
   String _error = '';
 
@@ -93,6 +96,7 @@ class _LeaveFormState extends State<_LeaveForm> {
         from: _iso(_from),
         to: _iso(_to),
         halfDay: _half,
+        half: _which,
         reason: _reason.text,
       );
 
@@ -113,7 +117,10 @@ class _LeaveFormState extends State<_LeaveForm> {
       } else {
         _to = d;
       }
-      if (_iso(_from) != _iso(_to)) _half = false;
+      if (_iso(_from) != _iso(_to)) {
+        _half = false;
+        _which = '';
+      }
       _error = '';
     });
   }
@@ -129,6 +136,7 @@ class _LeaveFormState extends State<_LeaveForm> {
         from: _iso(_from),
         to: _iso(_to),
         halfDay: _half,
+        half: _which,
         reason: _reason.text,
       );
       if (!mounted) return;
@@ -208,9 +216,30 @@ class _LeaveFormState extends State<_LeaveForm> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _half,
-                onChanged: _busy ? null : (v) => setState(() => _half = v ?? false),
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                          _half = v ?? false;
+                          if (!_half) _which = '';
+                        }),
                 title: const Text('Half day'),
                 controlAffinity: ListTileControlAffinity.leading,
+              ),
+            if (oneDay && _half)
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: kFirstHalf, label: Text('First half')),
+                  ButtonSegment(value: kSecondHalf, label: Text('Second half')),
+                ],
+                selected: {if (_which.isNotEmpty) _which},
+                emptySelectionAllowed: true,
+                showSelectedIcon: false,
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) => setState(() {
+                          _which = s.isEmpty ? '' : s.first;
+                          _error = '';
+                        }),
               ),
             const SizedBox(height: 8),
             TextField(
