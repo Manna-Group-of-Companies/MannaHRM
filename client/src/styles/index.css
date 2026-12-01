@@ -1658,7 +1658,19 @@
   .onbsec > header .n {
     @apply text-tiny font-semibold text-ink-2 bg-wash border border-line rounded-full px-[.5rem] py-[.05rem];
   }
-  .onbsec > header .embtn { @apply ml-auto; }
+  .onbsec > header .embtn:first-of-type { @apply ml-auto; }
+  /* Already an employee: the picker and its two buttons under the card, and
+     a card HR has said is somebody on file, drawn back when asked for. */
+  .onbknown {
+    @apply flex flex-wrap gap-[.5rem] items-center border-t border-line px-[.8rem] py-[.6rem];
+  }
+  .onbknown .onbmsg { @apply p-0; }
+  .onbknown .emppick { flex: 1 1 16rem; }
+  .onbknown .emppick > input {
+    @apply text-read px-[.6rem] py-[.4rem] border border-line-ctl rounded bg-card text-ink;
+    min-height: 2.6rem;
+  }
+  .onbcard.known { @apply opacity-[.75]; }
   .onbplan { @apply flex-col items-stretch gap-[.6rem]; }
   .onbplan code { @apply font-mono text-fine break-all; }
   .onbplan > .acts { @apply flex flex-wrap gap-[.5rem] items-center; }
@@ -1683,6 +1695,13 @@
     .onbpage .onbcard > .top .tags { grid-column: 2; }
     .onbpage .onbcard > .top .acts { @apply ml-0 flex-nowrap; grid-column: 1 / -1; }
     .onbpage .onbcard > .top .acts .embtn { @apply flex-1 min-w-0 whitespace-nowrap; }
+    /* New on the machine has three: Already an employee takes a row of its
+       own, and Share form and Create Employee share the one under it. */
+    .onbpage .onbcard > .top .acts:has(> .embtn[aria-expanded]) { @apply flex-wrap; }
+    .onbpage .onbcard > .top .acts > .embtn[aria-expanded] { @apply basis-full; }
+    .onbknown { @apply px-[.75rem]; }
+    .onbknown .emppick { @apply basis-full min-w-0; }
+    .onbknown > .embtn { @apply flex-1; }
     .onbpage .onbgrid {
       @apply gap-x-[.8rem];
       grid-template-columns: repeat(2, minmax(0, 1fr));

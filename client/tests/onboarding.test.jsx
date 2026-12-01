@@ -12,14 +12,18 @@ import { loadedState } from "./fixture";
 
 let method;
 let settings;
+let lists;
+let docinfo;
 
 vi.mock("@/api/client", async (importOriginal) => {
 	const actual = await importOriginal();
 	return {
 		...actual,
+		api: (path, p) => Promise.resolve({ docinfo: { comments: docinfo[p?.name] || [] } }),
 		apiCall: (...a) => method(...a),
 		getDoc: () => Promise.resolve(settings),
-		listAll: () => Promise.resolve([]),
+		listAll: (doctype) => Promise.resolve(lists[doctype] || []),
+		whoami: () => Promise.resolve("hr@mannarubber.com"),
 	};
 });
 
@@ -37,6 +41,8 @@ beforeEach(() => {
 	act(() => set(loadedState()));
 	method = () => Promise.reject(new Error(NOT_INSTALLED));
 	settings = null;
+	lists = {};
+	docinfo = {};
 });
 
 describe("Onboarding without the manna_hr app on the site", () => {
@@ -173,7 +179,7 @@ describe("New on the machine", () => {
 		const view = await draw();
 		expect(view.container.textContent).toContain("New on the machine");
 		expect(view.container.textContent).toContain("RAHUL KUMAR");
-		await act(async () => { view.getByRole("button", { name: /machine no\. 245/i }).click(); });
+		await act(async () => { view.getByRole("button", { name: /create employee for machine no\. 245/i }).click(); });
 		const s = store.getState().app;
 		expect(s.newemp.f).toMatchObject({ attendance_device_id: "245", company: "Manna Rubber",
 			custom_punch_method: "Fingerprint Machine", first_name: "RAHUL", last_name: "KUMAR", date_of_joining: "2026-10-27" });
@@ -194,5 +200,75 @@ describe("New on the machine", () => {
 		method = (m) => m === "manna_hr.adms_site.new_on_machine" ? Promise.resolve([]) : Promise.reject(new Error(NOT_INSTALLED));
 		const view = await draw();
 		expect(view.container.textContent).not.toContain("New on the machine");
+	});
+});
+
+describe("New on the machine: somebody already an employee", () => {
+	const THOUFEEK = { attendance_device: "Manna Treads NYU7262002047", pin: "122", punches: 1,
+		first: "2026-11-25 10:46:00", device_name: "Manna Treads NYU7262002047", company: "Manna Treads",
+		name_on_device: "ThoufeeK", first_name: "ThoufeeK", last_name: "" };
+	const GURMIT = { attendance_device: "MRP Gate 1", pin: "881", punches: 4, first: "2026-09-30 08:00:00",
+		device_name: "MRP Gate 1", company: "Manna Rubber", name_on_device: "Gurmit Oraon",
+		first_name: "Gurmit", last_name: "Oraon" };
+	const USERS = [
+		{ name: "BIO-NYU7262002047-122", attendance_device: THOUFEEK.attendance_device, device_user_id: "122" },
+		{ name: "BIO-MRP-GATE1-881", attendance_device: GURMIT.attendance_device, device_user_id: "881" },
+	];
+	const NOTE = "Already an employee: HR-EMP-00541 (HPT-119) THOUFEEK N";
+	let written;
+
+	beforeEach(() => {
+		written = [];
+		lists = {
+			"Attendance Device User": USERS,
+			Employee: [{ name: "HR-EMP-00541", employee_number: "HPT-119", employee_name: "THOUFEEK N", status: "Active" }],
+		};
+		method = (m, body) => {
+			if (m === "manna_hr.adms_site.new_on_machine") return Promise.resolve([THOUFEEK, GURMIT]);
+			if (m === "frappe.desk.form.utils.add_comment") { written.push(body); return Promise.resolve({}); }
+			return Promise.reject(new Error(NOT_INSTALLED));
+		};
+	});
+
+	const section = (view) => view.container.querySelector('section[aria-label="New on the machine"]');
+	const names = (view) => [...section(view).querySelectorAll(".onbcard b")].map((b) => b.textContent);
+
+	it("leaves off a pin HR has said is somebody on file, and counts only who is still new", async () => {
+		docinfo = { "BIO-NYU7262002047-122": [{ creation: "2026-12-01 10:00:00", content: NOTE }] };
+		const view = await draw();
+		expect(names(view)).toEqual(["Gurmit Oraon"]);
+		expect(section(view).querySelector("header .n").textContent).toBe("1");
+	});
+
+	it("draws the hidden one back on asking, saying whom it was taken for, and Show again takes the note back", async () => {
+		docinfo = { "BIO-NYU7262002047-122": [{ creation: "2026-12-01 10:00:00", content: NOTE }] };
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Already employees (1)" }).click(); });
+		expect(names(view)).toEqual(["ThoufeeK", "Gurmit Oraon"]);
+		expect(section(view).textContent).toContain("Already an employee: (HPT-119) THOUFEEK N");
+		await act(async () => { view.getByRole("button", { name: "Show machine no. 122 again" }).click(); });
+		expect(written).toEqual([expect.objectContaining({
+			reference_doctype: "Attendance Device User", reference_name: "BIO-NYU7262002047-122",
+			content: "Already an employee: none",
+		})]);
+		expect(section(view).querySelector("header .n").textContent).toBe("2");
+	});
+
+	it("starts the picker on the likely person, and Save notes it and takes the card away", async () => {
+		const view = await draw();
+		expect(names(view)).toEqual(["ThoufeeK", "Gurmit Oraon"]);
+		await act(async () => { view.getByRole("button", { name: "Already an employee, machine no. 122" }).click(); });
+		const box = view.getByRole("combobox", { name: "Employee for machine no. 122" });
+		expect(box.value).toBe("THOUFEEK N (HPT-119)");
+		await act(async () => { view.getByRole("button", { name: "Save" }).click(); });
+		expect(written).toEqual([expect.objectContaining({ reference_name: "BIO-NYU7262002047-122", content: NOTE })]);
+		expect(names(view)).toEqual(["Gurmit Oraon"]);
+	});
+
+	it("starts on nobody for a pin no name points to, so Save waits for HR's pick", async () => {
+		const view = await draw();
+		await act(async () => { view.getByRole("button", { name: "Already an employee, machine no. 881" }).click(); });
+		expect(view.getByRole("combobox", { name: "Employee for machine no. 881" }).value).toBe("");
+		expect(view.getByRole("button", { name: "Save" }).disabled).toBe(true);
 	});
 });

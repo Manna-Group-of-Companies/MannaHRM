@@ -358,8 +358,22 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 		}
 		case "run_doc_method":
 			return fail(417, "ValidationError", payrollRefusal(seed));
-		case "frappe.desk.form.utils.add_comment":
-			return json(200, { message: { name: "PRACTICE-COMMENT" } });
+		case "frappe.desk.form.utils.add_comment": {
+			/* Kept, so what is read back off a document's comments — Already an
+			   employee on New on the machine, a drawn chart — is what was said. */
+			const c = { name: `PRACTICE-COMMENT-${tick}`, comment_type: "Comment", creation: stamp(),
+				reference_doctype: norm(q.reference_doctype), reference_name: norm(q.reference_name),
+				content: String(q.content || ""), comment_email: user, owner: user };
+			table("Comment").set(c.name, c);
+			return json(200, { message: c });
+		}
+		case "frappe.desk.form.load.getdoc": {
+			const doc = table(norm(q.doctype)).get(norm(q.name));
+			if (!doc) return fail(404, "DoesNotExistError", `${q.doctype} ${q.name} not found`);
+			const comments = [...table("Comment").values()]
+				.filter((c) => c.reference_doctype === norm(q.doctype) && c.reference_name === norm(q.name));
+			return json(200, { docs: [structuredClone(doc)], docinfo: { comments } });
+		}
 		case "upload_file":
 			return fail(417, "ValidationError", "Files are not kept on the practice site.");
 		/* Apps & access, and its Phone punch (manna_hr/appaccess_site.py), as
@@ -416,12 +430,23 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 			   the machine list. Made up, like everything here. */
 			const co = seed.meta?.companies?.[0] || "";
 			const day = norm(seed.meta?.month || "").slice(0, 7) || "2026-10";
-			return json(200, { message: [
+			const rows = [
 				{ attendance_device: "BIO-DEMO-GATE1", pin: "861", punches: 12, first: `${day}-03 08:52:00`, last: `${day}-20 18:04:00`,
 					device_name: "Demo Gate 1", company: co, name_on_device: "MANOJ RAM", first_name: "MANOJ", last_name: "RAM" },
 				{ attendance_device: "BIO-DEMO-GATE2", pin: "887", punches: 2, first: `${day}-18 08:40:00`, last: `${day}-18 17:58:00`,
 					device_name: "Demo Gate 2", company: null, name_on_device: "NEELAM CHORANTH", first_name: "NEELAM", last_name: "CHORANTH" },
-			] });
+			];
+			/* Each pin's Attendance Device User, as the site makes one for any pin
+			   that punches — Already an employee notes HR's answer on it. */
+			for (const r of rows) {
+				const nm = `${r.attendance_device}-${r.pin}`;
+				if (!table("Attendance Device User").has(nm)) {
+					table("Attendance Device User").set(nm, { name: nm, doctype: "Attendance Device User",
+						device_id: r.attendance_device, attendance_device: r.attendance_device,
+						device_user_id: r.pin, name_on_device: r.name_on_device, on_device: 1 });
+				}
+			}
+			return json(200, { message: rows });
 		}
 		default:
 			if (name.startsWith("manna_hr.")) return fail(417, "ValidationError", "That is not available on the practice site.");
