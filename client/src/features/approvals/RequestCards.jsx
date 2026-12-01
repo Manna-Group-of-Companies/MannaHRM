@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
+import { LWP, balanceOn, balanceType } from "@/api/cardbalance";
 import { reqId } from "@/features/approvals/queue";
 import { clock, dayOf, dmy, dmyTime, spanOf } from "@/lib/format";
 import { READ_ONLY } from "@/data/approvals";
@@ -150,10 +152,28 @@ function AttRow({ r, kind }) {
 	);
 }
 
+/* The site's balance for this card's leave, read when the card is drawn —
+   see api/cardbalance.js for why the application's own field is not used.
+   undefined while asking, null when the site would not say. */
+function useBalance(r) {
+	const type = balanceType(r.leave_type);
+	const day = String(r.from_date || "").slice(0, 10);
+	const [n, setN] = useState(undefined);
+	useEffect(() => {
+		let live = true;
+		setN(undefined);
+		if (!r.employee || !type || !day) { setN(null); return undefined; }
+		balanceOn(r.employee, type, day).then((v) => { if (live) setN(v); });
+		return () => { live = false; };
+	}, [r.employee, type, day]);
+	return n;
+}
+
 function LeaveRow({ r, kind }) {
 	const s = useApp();
 	const half = r.half_day ? " · half day" + (r.half_day_date ? " " + dmy(r.half_day_date) : "") : "";
 	const approver = r.leave_approver_name || r.leave_approver;
+	const bal = useBalance(r);
 
 	return (
 		<>
@@ -172,7 +192,9 @@ function LeaveRow({ r, kind }) {
 						<span className="h">Balance</span>
 						<span className="lab">Leave</span>
 						<span className="att">{r.total_leave_days == null ? "—" : r.total_leave_days}</span>
-						<span>{r.leave_balance == null ? "—" : r.leave_balance}</span>
+						<span title={r.leave_type === LWP ? "Casual Leave left" : undefined}>
+							{bal === undefined ? "…" : bal === null ? "—" : r.leave_type === LWP ? `${bal} CL` : bal}
+						</span>
 					</div>
 					<div className="shift">{r.company || s.byName[r.employee]?.company || ""}</div>
 				</div>
