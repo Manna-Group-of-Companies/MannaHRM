@@ -9,10 +9,11 @@ import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
    call hrms's own validation makes — the whole allocation period, for
    consumption — so the card says what the site will measure the approval by.
 
-   A Leave Without Pay card shows the Casual Leave left instead, marked CL. LWP
-   has no balance, and the question an approver has in front of a day without
-   pay is whether there was paid leave to give instead — the fleet relay splits
-   a short request into exactly that pair. */
+   A Leave Without Pay card shows the Casual Leave left instead. LWP has no
+   balance, and the question an approver has in front of a day without pay is
+   whether there was paid leave to give instead — the fleet relay splits a
+   short request into exactly that pair. A Casual Leave card marks its number
+   "CL" and an unpaid one does not (HR, 1 December 2026). */
 
 export const LWP = "Leave Without Pay";
 

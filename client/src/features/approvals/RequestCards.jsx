@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import { LWP, balanceOn, balanceType } from "@/api/cardbalance";
+import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { reqId } from "@/features/approvals/queue";
 import { clock, dayOf, dmy, dmyTime, spanOf } from "@/lib/format";
 import { READ_ONLY } from "@/data/approvals";
@@ -193,7 +194,7 @@ function LeaveRow({ r, kind }) {
 						<span className="lab">Leave</span>
 						<span className="att">{r.total_leave_days == null ? "—" : r.total_leave_days}</span>
 						<span title={r.leave_type === LWP ? "Casual Leave left" : undefined}>
-							{bal === undefined ? "…" : bal === null ? "—" : r.leave_type === LWP ? `${bal} CL` : bal}
+							{bal === undefined ? "…" : bal === null ? "—" : r.leave_type === LEAVE_TYPE_NAME ? `${bal} CL` : bal}
 						</span>
 					</div>
 					<div className="shift">{r.company || s.byName[r.employee]?.company || ""}</div>

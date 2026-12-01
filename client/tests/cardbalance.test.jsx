@@ -59,16 +59,22 @@ beforeEach(() => {
 });
 
 describe("the Balance on a leave approval card", () => {
-	it("shows_the_sites_balance_not_the_zero_hrms_leaves_on_a_draft", async () => {
+	it("shows_the_sites_balance_marked_CL_not_the_zero_hrms_leaves_on_a_draft", async () => {
 		const view = await draw([CL]);
-		expect(balanceCell(view, CL.name)).toBe("1");
+		expect(balanceCell(view, CL.name)).toBe("1 CL");
 		expect(asked[0]).toMatchObject({ employee: "HR-EMP-00519", leave_type: "Casual Leave", date: "2026-12-04", for_consumption: 1 });
 	});
 
-	it("shows_the_casual_leave_left_on_a_leave_without_pay_card", async () => {
+	it("shows_the_casual_leave_left_as_a_plain_number_on_a_leave_without_pay_card", async () => {
 		const view = await draw([UNPAID]);
-		expect(balanceCell(view, UNPAID.name)).toBe("1 CL");
+		expect(balanceCell(view, UNPAID.name)).toBe("1");
 		expect(asked[0].leave_type).toBe("Casual Leave");
+	});
+
+	it("marks_only_casual_leave_CL_and_leaves_another_types_number_plain", async () => {
+		const view = await draw([{ ...CL, name: "HR-LAP-2026-00090", leave_type: "Sick Leave" }]);
+		expect(balanceCell(view, "HR-LAP-2026-00090")).toBe("1");
+		expect(asked[0].leave_type).toBe("Sick Leave");
 	});
 
 	it("draws_a_dash_rather_than_a_zero_when_the_site_will_not_say", async () => {
