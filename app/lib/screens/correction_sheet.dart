@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:manna_hr_app/core/correction_reasons.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
 import 'package:manna_hr_app/services/api.dart';
@@ -72,6 +73,11 @@ class _CorrectionForm extends StatefulWidget {
 }
 
 class _CorrectionFormState extends State<_CorrectionForm> {
+  /// Picked from [kCorrectionReasons]; null until something is.
+  String? _picked;
+
+  /// Typed under the reason — and, when the form opened by itself, the site's
+  /// own words about the punch it refused.
   final _reason = TextEditingController();
   TimeOfDay? _in;
   TimeOfDay? _out;
@@ -113,9 +119,7 @@ class _CorrectionFormState extends State<_CorrectionForm> {
             'it started, and this screen cannot yet say so — ask HR for that one.';
       }
     }
-    if (_reason.text.trim().isEmpty) {
-      return 'Say why. It is what the approver reads.';
-    }
+    if (_picked == null) return 'Pick a reason.';
     return null;
   }
 
@@ -149,7 +153,7 @@ class _CorrectionFormState extends State<_CorrectionForm> {
         iso: widget.iso,
         inAt: _in == null ? null : _hm(_in!),
         outAt: _out == null ? null : _hm(_out!),
-        reason: _reason.text,
+        reason: correctionReason(_picked!, _reason.text),
       );
       if (!mounted) return;
       if (!sent) {
@@ -200,15 +204,32 @@ class _CorrectionFormState extends State<_CorrectionForm> {
                   fontSize: 12, color: kInk2),
             ),
             const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _picked,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Reason',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String>(value: null, child: Text(kPickReason)),
+                for (final r in kCorrectionReasons) DropdownMenuItem(value: r, child: Text(r)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                        _picked = v;
+                        _error = '';
+                      }),
+            ),
+            const SizedBox(height: 14),
             TextField(
               controller: _reason,
               minLines: 2,
               maxLines: 4,
               onChanged: (_) => setState(() => _error = ''),
               decoration: const InputDecoration(
-                labelText: 'Reason',
-                hintText: 'What happened — the machine did not read, on site, '
-                    'power cut…',
+                labelText: 'Remarks',
                 border: OutlineInputBorder(),
               ),
             ),

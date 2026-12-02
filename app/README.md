@@ -39,7 +39,7 @@ flutter run           # a device or an emulator
 flutter build apk --release
 ```
 
-The APK is `com.mannagroup.manna_hr_app`, version 2.1.11, so it installs over
+The APK is `com.mannagroup.manna_hr_app`, version 2.1.12, so it installs over
 the employee app already on people's phones. **Uninstall Manna HR Admin**
 (`com.mannagroup.manna_hr_admin`) from HR's phones; nothing replaces it but
 this.
@@ -90,6 +90,11 @@ the employee's side, as the person they are for. HR's side writes nothing.
 | `Employee Checkin` | the punch |
 | `Employee Attendance Regularization` | a *request* for a punch that is missing |
 | `Leave Application` | a *request* for leave — an Open draft, never submitted |
+
+A correction's **Reason** is picked from Factor HR's twelve (`lib/core/correction_reasons.dart`,
+2 December 2026), with optional **Remarks** under it. The site keeps one free-text `reason`,
+so it holds "Forgot to Punch — gate machine did not read"; nothing on the site or the
+dashboard changed to take it.
 
 Settings → Change Password changes the login's own password through Frappe's
 `update_password`, and keeps the new one for the silent re-login.
