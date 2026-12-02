@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:manna_hr_app/core/day.dart' show DayView;
 import 'package:manna_hr_app/core/errors.dart';
+import 'package:manna_hr_app/core/punch_rules.dart' show isoDay;
 import 'package:manna_hr_app/core/server_clock.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/admin/day_screen.dart';
@@ -13,6 +14,7 @@ import 'package:manna_hr_app/screens/payslip_screen.dart';
 import 'package:manna_hr_app/screens/profile_screen.dart';
 import 'package:manna_hr_app/screens/settings_screen.dart';
 import 'package:manna_hr_app/screens/today_card.dart';
+import 'package:manna_hr_app/screens/wish_card.dart';
 import 'package:manna_hr_app/services/admin_api.dart';
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/ui/brand.dart';
@@ -125,6 +127,13 @@ class _AdminHomeState extends State<AdminHome> {
                 ? null
                 : TodayCard(key: ValueKey(_round), onPunched: _load, compact: true),
           ),
+          // HR's own wish, under their punch; never the group's birthdays
+          // (asked for 2 December 2026).
+          if (Session.I.employee != null)
+            WishCard(
+              key: ValueKey('${Session.I.employeeId}|${isoDay(ServerClock.I.now())}'),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -20,6 +20,7 @@ lib/core/roster.dart        one person's month — the status priority order
 lib/core/day.dart           one day, for everybody — HR's side (was admin/lib/core/day.dart)
 lib/core/landing.dart       which side a login opens on
 lib/core/leave_rules.dart   a leave request, and the balance
+lib/core/wishes.dart        the birthday and festival wish on the home screen
 lib/core/money.dart         rupees, Indian grouping
 lib/core/geo.dart           haversine, ported from manna_hr/geo.py
 lib/core/server_clock.dart  the site's clock, learned off every response's Date header
@@ -38,7 +39,7 @@ flutter run           # a device or an emulator
 flutter build apk --release
 ```
 
-The APK is `com.mannagroup.manna_hr_app`, version 2.1.10, so it installs over
+The APK is `com.mannagroup.manna_hr_app`, version 2.1.11, so it installs over
 the employee app already on people's phones. **Uninstall Manna HR Admin**
 (`com.mannagroup.manna_hr_admin`) from HR's phones; nothing replaces it but
 this.
@@ -49,6 +50,18 @@ The Manna orange: `#C2410C` and `#9A3412`, the two shades white text clears AA
 on (the logo's own `#EF6C29` does not). A **day** is never drawn in the brand
 colour — the month and HR's day use the dashboard's status key, so the phone and
 the website agree about what green means.
+
+## Wishes
+
+Home wishes the signed-in person on **their own birthday** (`Employee.date_of_birth`)
+and on **every named day on their own Holiday List**, so HR chooses the
+festivals by keeping the list. New Year's Day is wished too, list or not
+(2 December 2026). A Sunday is not an occasion; a festival that falls on one
+still is. When the list cannot be read, a short built-in list of fixed dates
+stands in (`kBuiltInFestivals`). The card sits under the Today card, so it never
+moves the punch button, and once closed it stays closed for that day and that
+login. Nobody sees anybody else's birthday, HR included. See `lib/core/wishes.dart`
+and `lib/screens/wish_card.dart`.
 
 ## HR's side only reads
 

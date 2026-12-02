@@ -18,6 +18,7 @@ import 'package:manna_hr_app/screens/payslip_screen.dart';
 import 'package:manna_hr_app/screens/profile_screen.dart';
 import 'package:manna_hr_app/screens/today_card.dart';
 import 'package:manna_hr_app/screens/settings_screen.dart';
+import 'package:manna_hr_app/screens/wish_card.dart';
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/ui/brand.dart';
 
@@ -209,6 +210,14 @@ class _HomeTabState extends State<_HomeTab> {
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: TodayCard(key: ValueKey(_round), notLinked: _linkMissing),
           ),
+          // Under the punch, never over it. Keyed by who and which day, so it
+          // reads again once the record is found and after midnight — not on
+          // every pull.
+          if (emp != null)
+            WishCard(
+              key: ValueKey('${Session.I.employeeId}|${isoDay(now)}'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
             child: Column(

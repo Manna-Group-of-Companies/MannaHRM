@@ -13,6 +13,8 @@ import 'package:manna_hr_app/app.dart';
 import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/employee_shell.dart';
 import 'package:manna_hr_app/screens/login_screen.dart';
+import 'package:manna_hr_app/screens/today_card.dart';
+import 'package:manna_hr_app/screens/wish_card.dart';
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/services/punch_queue.dart';
 
@@ -28,9 +30,12 @@ const _shots = String.fromEnvironment('SHOTS');
 /// A pretend site: today's punch, a month of days, two leave requests, a
 /// correction and three kinds of leave balance.
 class _Site implements HttpClientAdapter {
-  _Site(this.today);
+  _Site(this.today, {this.born});
 
   final DateTime today;
+
+  /// The signed-in person's date of birth, when the test wants one.
+  final String? born;
 
   String _d(int day) =>
       '${today.year}-${today.month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
@@ -63,6 +68,13 @@ class _Site implements HttpClientAdapter {
           },
           'lwps': ['Leave Without Pay'],
         }
+      });
+    }
+    if (born != null && path.endsWith('/Employee') && '${o.queryParameters['fields']}'.contains('date_of_birth')) {
+      return _json({
+        'data': [
+          {'name': 'HR-EMP-1', 'date_of_birth': born}
+        ]
       });
     }
     if (path.contains('Employee Checkin')) {
@@ -192,6 +204,22 @@ void main() {
       await _shot(t, '${e.key}-0-sign-in');
     });
   }
+
+  testWidgets('a birthday wish sits under the punch card and never moves it', (t) async {
+    await show(t, const Size(360, 780), const EmployeeShell());
+    final before = t.getRect(find.byType(TodayCard));
+    PunchQueue.I.stop();
+
+    await t.pumpWidget(const SizedBox());
+    final md = '${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    Session.I.dio.httpClientAdapter = _Site(today, born: '1990-$md');
+    await show(t, const Size(360, 780), const EmployeeShell());
+    expect(find.text('Happy birthday, Anandakrishnan!'), findsOneWidget);
+    expect(t.getRect(find.byType(TodayCard)), before);
+    expect(t.getTopLeft(find.byType(WishCard)).dy, greaterThanOrEqualTo(before.bottom));
+    await _shot(t, 'phone-1-home-birthday');
+    PunchQueue.I.stop();
+  });
 
   testWidgets('large text on a small phone still fits', (t) async {
     await show(t, const Size(360, 780), const EmployeeShell(), text: 1.3);
