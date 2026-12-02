@@ -203,6 +203,42 @@ def test_a_second_press_of_the_same_punch_is_one_punch():
 	assert arrival_unkeyed("2026-11-09 20:24:00", earlier) == "night"
 
 
+def test_the_first_morning_back_on_days_after_a_week_of_nights_is_a_day():
+	# Manna Rubber, 30 November 2026: nights from Monday, the last leaving
+	# Sunday 08:34, back on days Monday 08:21 — a day between, no weekly off.
+	earlier = _days(1, 6) + _nights(8, 5)  # last night out the 13th at 08:35
+	assert arrival_unkeyed("2026-11-14 08:21:00", earlier) == "day"
+
+
+def test_the_first_day_back_still_counts_its_leaving_and_the_next_arrival():
+	earlier = _days(1, 6) + _nights(8, 5) + ["2026-11-14 08:21:00"]
+	assert arrival_unkeyed("2026-11-14 20:32:00", earlier) is None
+	assert arrival_unkeyed("2026-11-15 08:27:00", earlier + ["2026-11-14 20:32:00"]) == "day"
+
+
+def test_a_day_workers_missing_arrival_is_never_read_as_a_night():
+	# 08:15–18:00 days; no punch on the morning of the 6th, then 18:00. The
+	# same gap as days straight onto nights, so neither is decided.
+	earlier = ["2026-11-01 18:00:00", "2026-11-03 08:14:00", "2026-11-03 18:00:00",
+	           "2026-11-04 08:13:00", "2026-11-04 19:00:00", "2026-11-05 08:13:00", "2026-11-05 18:00:00"]
+	assert arrival_unkeyed("2026-11-06 18:00:00", earlier) is None
+	# Days straight onto nights: out Friday 20:32, in Saturday 20:24.
+	assert arrival_unkeyed("2026-11-07 20:24:00", ["2026-10-30 20:32:00"] + _days(1, 6)) is None
+
+
+def test_a_day_workers_missing_leaving_still_leaves_the_next_morning_undecided():
+	# In on the 7th, no leaving, in on the 8th: the same day's gap as a
+	# changeover, but the run before it ends on an arrival.
+	earlier = ["2026-10-30 20:32:00"] + _days(1, 6) + ["2026-11-07 08:27:00"]
+	assert arrival_unkeyed("2026-11-08 08:27:00", earlier) is None
+
+
+def test_a_changeover_with_no_weekly_off_before_it_decides_nothing():
+	# Nights, then days, with no rest anywhere in the history to count from.
+	earlier = _nights(2, 5)[1:]
+	assert arrival_unkeyed("2026-11-08 08:21:00", earlier) is None
+
+
 def test_an_eight_hour_night_is_counted_the_same_way():
 	# 20:30–04:30 with sixteen hours' rest between.
 	earlier = ["2026-11-01 16:32:00", "2026-11-03 20:24:00", "2026-11-04 04:35:00"]

@@ -171,11 +171,15 @@ SAME_PRESS = timedelta(minutes=3)
 #: rest after an eight-hour shift is sixteen, and an arrival can be late.
 IN_RUN = timedelta(hours=20)
 #: A rest at least this long starts a new run with an arrival: a weekly off
-#: is a day and a half or more. Between IN_RUN and this, a punch is missing
-#: (one shift plus one rest is a day), and nothing after it can be judged.
+#: is a day and a half or more. Between IN_RUN and this is a day, which is
+#: either a punch missing (one shift plus one rest) or the return from nights
+#: to days (last night's leaving at 08:34, first day's arrival at 08:21 the
+#: morning after) — see `_run_start` for how the two are told apart.
 REST = timedelta(hours=30)
 #: Never walk further back than this many punches looking for the rest.
 LONGEST_RUN = 40
+#: How many changeovers to walk back through looking for a weekly off.
+CHANGEOVERS = 3
 
 
 def _window(at):
@@ -195,7 +199,8 @@ def arrival_unkeyed(at, earlier):
 	20:24 are the same minute, so the hour alone cannot tell them apart. The
 	order can: after a real rest (a weekly off) the first punch is an arrival,
 	and arrivals and leavings alternate from there. So this walks back to the
-	last rest and counts.
+	last rest and counts — through a return from nights to days, which has a
+	day's rest and no weekly off (`_run_start`).
 
 	`earlier` are this person's punches before `at` (ten days is plenty),
 	in any order. **Undecided is the answer whenever the count is in doubt**:
@@ -215,24 +220,71 @@ def arrival_unkeyed(at, earlier):
 		return None  # the same punch, pressed again
 	seq.append(at)
 
-	i = len(seq) - 1
-	while i > 0:
-		gap = seq[i] - seq[i - 1]
-		if gap >= REST:
-			break
-		if gap > IN_RUN:
-			return None  # a punch is missing in the run: the count is lost
-		i -= 1
-	else:
-		return None  # no rest in what we were given: cannot count from it
-
+	start = _run_start(seq, len(seq) - 1, CHANGEOVERS)
+	if start is None:
+		return None
+	i, before = start
 	run = seq[i:]
 	if len(run) > LONGEST_RUN or (len(run) - 1) % 2:
 		return None  # too long to trust, or this punch is a leaving
 	windows = {_window(t) for t in run[0::2]}
 	if len(windows) != 1:
 		return None
-	return windows.pop()
+	kind = windows.pop()
+	if before is not None and kind != "day":
+		return None  # only nights back to days crosses a day's gap: _run_start
+	return kind
+
+
+def _run_start(seq, j, depth):
+	"""(index the run holding seq[j] starts at, "night" when that start is the
+	first day back after a run of nights, else None) — or None.
+
+	A gap of a day is taken as the changeover from nights back to days when
+	the run before it is whole: it starts at a rest of its own, ends on a
+	leaving, and every arrival in it is a night's. Returning to days on the
+	30th of November, six of Manna Rubber's twelve-hour workers had their
+	first day's arrival read as the leaving of a night nobody worked, and
+	their day measured from the 20:32 they went home at. The caller then
+	requires the new run to start in the morning. A gap with a punch missing
+	leaves the run before it one punch short, and stays undecided.
+
+	**Only that direction.** Days to nights with no day off looks the same as
+	a day worker's missing morning punch — 18:00 out, a day, 18:00 out again —
+	and reading that as a night would measure a day worker against the night
+	shift. So it stays undecided, as it was. The one history the direction
+	taken misreads is a night whose arrival was never punched: its morning
+	leaving becomes a day's arrival, which marks somebody present on the wrong
+	shift — the cheap mistake (CLAUDE.md §4).
+	"""
+	i = j
+	while i > 0:
+		gap = seq[i] - seq[i - 1]
+		if gap >= REST:
+			return i, None
+		if gap > IN_RUN:
+			before = _whole_run(seq, i - 1, depth - 1) if depth > 0 else None
+			return (i, before) if before == "night" else None
+		i -= 1
+	return None  # no rest in what we were given: cannot count from it
+
+
+def _whole_run(seq, end, depth):
+	"""The arrival window of a complete run ending at seq[end], or None."""
+	start = _run_start(seq, end, depth)
+	if start is None:
+		return None
+	i, before = start
+	run = seq[i:end + 1]
+	if len(run) > LONGEST_RUN or len(run) % 2:
+		return None  # its last punch is an arrival: one is missing
+	windows = {_window(t) for t in run[0::2]}
+	if len(windows) != 1 or None in windows:
+		return None
+	kind = windows.pop()
+	if before is not None and kind != "day":
+		return None
+	return kind
 
 
 def night_for(default_shift, partner_on_shift_type=None):
