@@ -418,6 +418,13 @@ List<Punch> placeByMachine(List<Punch> punches) {
 /// same minute, so the key is what tells them apart — checked against the punch
 /// before, and nothing is decided on two INs in a row. The one-direction
 /// machines ([kByMachine]) are left to [placeByMachine].
+///
+/// **A morning punch keyed IN is never the night's leaving** (2 December
+/// 2026): it is somebody arriving, and an arrival does not end last night —
+/// the website's own rule (`workDateOf` in `client/src/lib/roster.js`). A
+/// correction asked for 21:30 when 09:30 was meant, or a phone IN at 17:58,
+/// carried the next morning's 09:40 IN back onto the evening, and the day
+/// that IN started was left holding only its 18:43 OUT and read Absent.
 List<Punch> placeNights(List<Punch> punches) {
   final out = List<Punch>.of(punches);
   final mine = <String, List<int>>{};
@@ -430,6 +437,10 @@ List<Punch> placeNights(List<Punch> punches) {
       final cur = out[idx[j]];
       if (!nightArrival(cur, j > 0 ? out[idx[j - 1]] : null)) continue;
       final next = out[idx[j + 1]];
+      // Rounds towards two days of their own: a night leaving keyed IN by
+      // mistake then reads "No punch-out" on each side, flagged for a
+      // correction, where moving it cost a worked day its arrival.
+      if (next.logType == 'IN') continue;
       final day = cur.time.substring(0, 10);
       if (next.time.length < 13 || next.time.substring(0, 10).compareTo(day) <= 0) continue;
       if ((int.tryParse(next.time.substring(11, 13)) ?? 99) >= 12) continue;
