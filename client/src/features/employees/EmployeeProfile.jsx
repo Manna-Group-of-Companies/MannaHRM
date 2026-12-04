@@ -1175,8 +1175,9 @@ function DetailHead({ name, chooser }) {
 export default function EmployeeProfile() {
 	const s = useApp();
 	/* The four company logins read a record and change nothing on it
-	   (16 October 2026): no Edit, no pencils, no Deactivate or Activate, no
-	   photograph. data/menus.js employeesLocked. */
+	   (16 October 2026): no Edit, no pencils, no Deactivate, no photograph.
+	   data/menus.js employeesLocked. Activate they may, since 4 December 2026:
+	   bringing somebody of their own company back, after the card asks. */
 	const readOnly = employeesLocked(s.user);
 
 	/* Apps & access is drawn for HR Manager and System Manager only; the site
@@ -1391,7 +1392,10 @@ export default function EmployeeProfile() {
 		return (
 			<>
 				<DetailHead name={doc.employee_name || doc.name} chooser={chooser} />
-				<NotActive doc={doc} deskHref={deskLink} deact={readOnly ? null : deact} />
+				{/* The company logins may Activate (4 December 2026, asked for), and
+				    nothing else here: the card is handed the button's half only. */}
+				<NotActive doc={doc} deskHref={deskLink}
+					deact={readOnly ? { busy: deact.busy, onActivate: deact.onActivate } : deact} />
 				{statusMsg}
 			</>
 		);
