@@ -32,10 +32,10 @@ describe("Attendance Regularization: clicking a time opens a popup with Save in 
 		fireEvent.click(cell);
 
 		const popup = within(screen.getByRole("dialog"));
-		expect(popup.getByLabelText("Time In").value).toBe("08:05");
+		expect(popup.getByLabelText("Punch In Time").value).toBe("08:05");
 		expect(popup.getByRole("button", { name: "Save" })).toBeDisabled();
 		expect(popup.getByRole("status").textContent).toBe("Pick a new time to turn Save on.");
-		fireEvent.change(popup.getByLabelText("Time In"), { target: { value: "08:00" } });
+		fireEvent.change(popup.getByLabelText("Punch In Time"), { target: { value: "08:00" } });
 		/* No reason typed: Save is on anyway. */
 		expect(popup.getByRole("button", { name: "Save" })).not.toBeDisabled();
 		expect(popup.queryByRole("status")).toBeNull();
@@ -49,13 +49,13 @@ describe("Attendance Regularization: clicking a time opens a popup with Save in 
 		await act(async () => { render(<Provider store={store}><Regularization /></Provider>); });
 		fireEvent.click(screen.getByRole("button", { name: "Time In, 01-Sep-2026" }));
 		const popup = within(screen.getByRole("dialog"));
-		fireEvent.click(popup.getByRole("button", { name: "Clear Time In" }));
-		fireEvent.click(popup.getByRole("button", { name: "Clear Time Out" }));
-		expect(popup.getByLabelText("Time In").value).toBe("");
-		expect(popup.getByLabelText("Time Out").value).toBe("");
-		expect(popup.queryByRole("button", { name: "Clear Time In" })).toBeNull();
+		fireEvent.click(popup.getByRole("button", { name: "Clear Punch In Time" }));
+		fireEvent.click(popup.getByRole("button", { name: "Clear Punch Out Time" }));
+		expect(popup.getByLabelText("Punch In Time").value).toBe("");
+		expect(popup.getByLabelText("Punch Out Time").value).toBe("");
+		expect(popup.queryByRole("button", { name: "Clear Punch In Time" })).toBeNull();
 		expect(popup.getByRole("button", { name: "Save" })).not.toBeDisabled();
-		expect(popup.queryByText(/not after Time In/)).toBeNull();
+		expect(popup.queryByText(/not after Punch In/)).toBeNull();
 	});
 
 	it("takes a Time Out before the Time In as the next morning, and says so", async () => {
@@ -63,9 +63,9 @@ describe("Attendance Regularization: clicking a time opens a popup with Save in 
 		await act(async () => { render(<Provider store={store}><Regularization /></Provider>); });
 		fireEvent.click(screen.getByRole("button", { name: "Time In, 01-Sep-2026" }));
 		const popup = within(screen.getByRole("dialog"));
-		fireEvent.change(popup.getByLabelText("Time In"), { target: { value: "20:00" } });
-		fireEvent.change(popup.getByLabelText("Time Out"), { target: { value: "08:00" } });
-		expect(popup.getByRole("status").textContent).toBe("Time Out 08:00 is on 02-Sep-2026.");
+		fireEvent.change(popup.getByLabelText("Punch In Time"), { target: { value: "20:00" } });
+		fireEvent.change(popup.getByLabelText("Punch Out Time"), { target: { value: "08:00" } });
+		expect(popup.getByRole("status").textContent).toBe("Punch Out 08:00 is on 02-Sep-2026, the next morning.");
 		expect(popup.getByRole("button", { name: "Save" })).not.toBeDisabled();
 	});
 
@@ -75,7 +75,7 @@ describe("Attendance Regularization: clicking a time opens a popup with Save in 
 		const out = screen.getByRole("button", { name: "Time Out, 01-Sep-2026" });
 		expect(out.textContent).toBe("—");
 		fireEvent.click(out);
-		expect(within(screen.getByRole("dialog")).getByLabelText("Time Out")).toHaveFocus();
+		expect(within(screen.getByRole("dialog")).getByLabelText("Punch Out Time")).toHaveFocus();
 	});
 
 	it("the month has no Request column — Save lives in the popup", async () => {
@@ -102,9 +102,10 @@ describe("Attendance register: a day cell opens its Time In / Time Out editor", 
 		const cell = screen.getAllByRole("button", { name: `Edit ${emp.employee_name}, 01-Sep-2026` })[0];
 		fireEvent.click(cell);
 		expect(screen.getByRole("dialog")).toBeTruthy();
-		expect(screen.getByLabelText("Time In").value).toBe("08:05");
-		fireEvent.change(screen.getByLabelText("Time In"), { target: { value: "08:00" } });
-		fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Machine missed" } });
+		expect(screen.getByLabelText("Punch In Time").value).toBe("08:05");
+		fireEvent.change(screen.getByLabelText("Punch In Time"), { target: { value: "08:00" } });
+		fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "System Error" } });
+		fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "Machine missed" } });
 		expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
 	});
 });
@@ -219,15 +220,15 @@ describe("clicking a time opens the clock", () => {
 		try {
 			await act(async () => { render(<Provider store={store}><Regularization /></Provider>); });
 			await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Time In, 01-Sep-2026" })); });
-			expect(opened).toEqual(["Time In"]);
+			expect(opened).toEqual(["Punch In Time"]);
 			const popup = within(screen.getByRole("dialog"));
-			fireEvent.click(popup.getByLabelText("Time Out"));
-			expect(opened).toEqual(["Time In", "Time Out"]);
+			fireEvent.click(popup.getByLabelText("Punch Out Time"));
+			expect(opened).toEqual(["Punch In Time", "Punch Out Time"]);
 
 			HTMLInputElement.prototype.showPicker = () => { throw new Error("NotAllowedError"); };
-			fireEvent.click(popup.getByLabelText("Time In"));
-			fireEvent.change(popup.getByLabelText("Time In"), { target: { value: "07:55" } });
-			expect(popup.getByLabelText("Time In").value).toBe("07:55");
+			fireEvent.click(popup.getByLabelText("Punch In Time"));
+			fireEvent.change(popup.getByLabelText("Punch In Time"), { target: { value: "07:55" } });
+			expect(popup.getByLabelText("Punch In Time").value).toBe("07:55");
 		} finally {
 			HTMLInputElement.prototype.showPicker = had;
 		}

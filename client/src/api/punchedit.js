@@ -1,4 +1,4 @@
-import { apiCreate, apiWrite, listAll } from "@/api/client";
+import { apiCreate, apiUpload, apiWrite, listAll } from "@/api/client";
 import { REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy, nowStamp } from "@/lib/format";
@@ -25,7 +25,11 @@ import { correctionSummary, localStamp, writeCorrection } from "@/features/appro
    **Clearing a time** (22 October 2026, asked for by HR) sets that side's
    punches aside the same way and writes none. A correction carries times, not
    the absence of one — the site refuses one with neither — so a cleared side
-   leaves its trail as a comment on each punch it set aside: who, when, why. */
+   leaves its trail as a comment on each punch it set aside: who, when, why.
+
+   **An attachment goes on the correction** (4 December 2026, Factor HR's form
+   has one): uploaded after the correction is saved, private, as a file on that
+   record — the doctype has no field for it, and needs none. */
 
 const REG_FIELDS = ["name", "status", "owner"];
 
@@ -34,7 +38,8 @@ const REG_FIELDS = ["name", "status", "owner"];
  *
  * @param {object} emp  the Employee row
  * @param {string} day  `YYYY-MM-DD`
- * @param {{in: string, out: string, reason: string}} next
+ * @param {{in: string, out: string, outDay?: string, reason: string, file?: File|null}} next
+ *        `outDay` is the Punch Out Date (lib/punchedit.js); `file` is put on the correction
  * @returns {Promise<{ok: boolean, msg: string}>}
  */
 export async function saveDayEdit(emp, day, next) {
@@ -64,14 +69,38 @@ export async function saveDayEdit(emp, day, next) {
 
 	const plan = editPlan(day, punches, next);
 	if (!plan.ok) return { ok: false, msg: plan.why };
+	const times = Boolean(plan.requestedIn || plan.requestedOut);
+	/* Refused before anything is written: a clear alone makes no correction,
+	   so there would be nothing to put the file on. */
+	if (next.file && !times) {
+		return { ok: false, msg: "An attachment goes on a correction, so it needs a Punch In or a Punch Out time." };
+	}
 	const said = [];
-	if (plan.requestedIn || plan.requestedOut) {
+	if (times) {
 		const r = await saveTimes(emp, day, plan, reason, open, dt, user);
 		if (!r.ok) return r;
 		said.push(r.msg);
+		if (next.file) said.push(await attachFile(next.file, r.regName, dt));
 	}
 	if (plan.cleared.in || plan.cleared.out) said.push(await clearSides(emp, day, plan, reason, user));
 	return { ok: true, msg: said.join(" ") };
+}
+
+/**
+ * One file onto one correction. A refusal does not undo the time: the
+ * correction and its punches are right, and the sentence says the file is
+ * not on it — opening the day again and choosing the file adds it then.
+ *
+ * @returns {Promise<string>} what happened, as the page says it
+ */
+export async function attachFile(file, regName, dt = getState().regDoctype || REG_DOCTYPE) {
+	if (!regName) return "The attachment was not added: the correction has no name.";
+	try {
+		await apiUpload(file, { doctype: dt, name: regName });
+		return `${file.name || "The file"} is attached to ${regName}.`;
+	} catch (e) {
+		return `The attachment was not added to ${regName} (${e.message}) — open the day again and choose the file.`;
+	}
 }
 
 /** The punches of each cleared side, set aside and each given a comment.
@@ -157,10 +186,13 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
 		set({ approvals: { ...cur, attendance: (cur.attendance || []).filter((r) => r.name !== regName) } });
 	}
 
-	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}`]
+	/* A next-morning out says its date, or "Out 06:00" reads as that morning's. */
+	const outOn = plan.requestedOut && plan.requestedOut.slice(0, 10) !== day ? ` on ${dmy(plan.requestedOut)}` : "";
+	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}${outOn}`]
 		.filter(Boolean).join(", ");
 	return {
 		ok: true,
+		regName,
 		msg: `${dmy(day)} saved${said ? ` (${said})` : ""}${regName ? ` — ${regName}` : ""}. ${correctionSummary(w, day)}`,
 	};
 }

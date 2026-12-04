@@ -3952,12 +3952,30 @@
   .daypop { @apply flex flex-col gap-[.7rem] text-read text-ink-2; }
   .daypop p { @apply m-0; }
   .daypop label { @apply flex flex-col gap-[.25rem] text-fine text-ink-2; }
-  .daypop .dpgrid { @apply grid gap-[.8rem]; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
   .daypop .rtime { @apply w-full text-read py-[.35rem]; }
   .daypop .dpfield { @apply relative; }
   .daypop .dpclear { @apply absolute top-0 right-0 text-fine text-accent bg-transparent border-0 p-0 cursor-pointer underline; }
   .daypop .dpclear:disabled { @apply text-ink-3 cursor-default no-underline; }
-  .daypop .dpreason input { @apply text-read bg-card border border-line rounded px-[.5rem] py-[.35rem] w-full; }
+  /* Factor HR's regularization form (4 December 2026): two columns, a small
+     capital label over every box, and the recorded times and the shift as
+     plain text above the boxes. One column on a phone. */
+  .daypop .dpform { @apply grid gap-x-[1.1rem] gap-y-[.9rem]; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .daypop .dpform > label > span:first-child,
+  .daypop .dpform .dpfield > label > span:first-child,
+  .daypop .dpshow > span { @apply text-mini font-semibold text-ink-2 uppercase tracking-[.04em]; }
+  .daypop .dpshow { @apply flex flex-col gap-[.25rem] min-w-0; }
+  .daypop .dpshow b { @apply text-read font-normal text-ink truncate; }
+  .daypop .dpform select,
+  .daypop .dpform input[type="text"],
+  .daypop .dpform input[type="date"] { @apply w-full text-read bg-card border border-line rounded px-[.5rem] py-[.35rem]; }
+  .daypop .dpform input[type="date"]:disabled { @apply bg-wash text-ink-2 cursor-not-allowed; }
+  .daypop .dpnext { @apply not-italic normal-case tracking-normal text-accent font-semibold ml-[.35rem]; }
+  /* A caution, not a refusal: Save stays on. */
+  .daypop .dpwarn { @apply text-ink-2 border-l-2 border-line pl-[.5rem]; }
+  .daypop .dpfile input[type="file"] { @apply w-full text-fine; }
+  @media (max-width: 26.25rem) {
+    .daypop .dpform { grid-template-columns: minmax(0, 1fr); }
+  }
   /* **The pencil pins to the right edge.** Eleven columns is wider than any
      window this is read in, so the one control on the row would otherwise sit
      off the end of a sideways scroll — findable only by somebody who already
