@@ -1090,11 +1090,18 @@ function NeedsDetails({ doc, busy, onDone }) {
  * site by anybody whose roles allow it — this page only stops drawing it.
  * Keeping it from a reader is a permission on the site (CLAUDE.md §5).
  *
- * Only Inactive offers Activate. Left and Suspended are set with dates and
- * reasons on the site, and undoing either is more than a status write.
+ * Every status that is not Active offers Activate (4 December 2026, asked for
+ * by HR: a Left employee could only be brought back on the site). It is the
+ * same write as for Inactive — status Active, the Leaving Date cleared — the
+ * one Employee Master's list already made for any status. Left and Suspended
+ * ask first: they were set on the site, often with an exit behind them, and
+ * the note says what Activate does not undo.
  */
 function NotActive({ doc, deskHref, deact }) {
 	const inactive = doc.status === "Inactive";
+	const [asking, setAsking] = useState(false);
+	const status = doc.status || "not Active";
+	const onActivate = () => (inactive ? deact.onActivate() : setAsking(true));
 	return (
 		<section className="prohead prooff" aria-label="This person is not active">
 			<Avatar className="ava" name={doc.employee_name || doc.name} image="" />
@@ -1102,8 +1109,8 @@ function NotActive({ doc, deskHref, deact }) {
 				<div className="proname">
 					<b>{doc.employee_name || doc.name}</b>
 					<span className="proacts">
-						{inactive && deact && (
-							<button className="embtn pri" disabled={deact.busy} onClick={deact.onActivate}
+						{deact && !asking && (
+							<button className="embtn pri" disabled={deact.busy} onClick={onActivate}
 								title="Set this person's status back to Active, and show their details again.">
 								{deact.busy ? "Activating…" : "Activate"}
 							</button>
@@ -1120,8 +1127,26 @@ function NotActive({ doc, deskHref, deact }) {
 				<p className="prooffnote">
 					{inactive
 						? `This person has been deactivated${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden. Activate them to see their details again.`
-						: `This person's status is ${doc.status || "not Active"}, so their details are hidden. It is changed on the site.`}
+						: `This person's status is ${status}${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden.${deact ? " Activate them to see their details again." : " It is changed on the site."}`}
 				</p>
+				{asking && deact && (
+					<div className="proneeds" role="alertdialog" aria-label={`Activate ${doc.employee_name || doc.name}?`}>
+						<div>
+							<b>Activate {doc.employee_name || doc.name}?</b>{" "}
+							Their status goes from {status} to Active and the Leaving Date is cleared, so attendance and
+							pay count again from their next punch. An exit already made on the site — an Employee
+							Separation or a Full and Final Statement — stays as it is. For somebody rejoining after a
+							gap, a new employee record with the new joining date is usually better.
+						</div>
+						<span className="proacts">
+							<button type="button" className="embtn pri" disabled={deact.busy}
+								onClick={() => { setAsking(false); deact.onActivate(); }}>
+								Yes, activate
+							</button>
+							<button type="button" className="embtn" onClick={() => setAsking(false)}>Cancel</button>
+						</span>
+					</div>
+				)}
 			</div>
 		</section>
 	);
