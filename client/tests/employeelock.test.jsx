@@ -9,7 +9,8 @@ import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
 
 /* The four company logins read employees and change nothing about them
-   (16 October 2026) — data/menus.js employeesLocked. */
+   (16 October 2026) — data/menus.js employeesLocked — except Activate on a
+   card of somebody not Active (4 December 2026). */
 
 const COMPANY = "hitechrubber@gmail.com";
 
@@ -59,6 +60,16 @@ describe("a company login on Employees", () => {
 		expect(t).not.toContain("Deactivate");
 		expect(view.container.querySelector('[aria-label="Edit this record"]')).toBeNull();
 		expect(view.container.querySelector('.proava input[type="file"]')).toBeNull();
+	});
+
+	it("may activate somebody who left, after the card asks, and gets nothing else on that card", async () => {
+		const left = { ...DOC, status: "Left", relieving_date: "2026-09-08" };
+		const view = await draw(EmployeeProfile, COMPANY, { empDoc: { [DOC.name]: left } });
+		expect(texts(view)).toContain("Activate");
+		expect(texts(view).join(" | ")).not.toContain("Deactivate");
+		expect(view.container.textContent).not.toContain("It is changed on the site");
+		await act(async () => { [...view.container.querySelectorAll("button")].find((b) => b.textContent === "Activate").click(); });
+		expect(texts(view)).toContain("Yes, activate");
 	});
 
 	it("leaves HR's own login every control it had", async () => {
