@@ -3156,6 +3156,10 @@
   .pa .h { @apply text-tiny text-ink-3 font-body; }
   .pa .lab { @apply text-ink-3; }
   .pa .att { @apply text-ink font-semibold; }
+  /* A punch already on the site, beside the bold time a correction asks for
+     (IT, 4 December 2026) — plain, so the two never read as one. */
+  .pa .rec { @apply text-ink-2; }
+  .reqx .onrec { @apply mt-[.3rem] text-mini text-ink-3; }
   .hrs, .ask { @apply text-fine text-ink-2; }
   .hrs b, .ask b { @apply text-ink font-semibold font-body; }
   .hrs .link, div.act .link { @apply inline-block mt-[.3rem] text-mini text-accent underline cursor-help; }

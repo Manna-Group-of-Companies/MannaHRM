@@ -1,5 +1,6 @@
 import { getState, set, useApp } from "@/store";
 import { load } from "@/api/load";
+import { forgetCardPunches } from "@/api/cardpunches";
 import { exportLog, logDecision, otherRows, qExport, qFilter, qTemplate, queueOf, reqId }
 	from "@/features/approvals/queue";
 import { APPROVED, OPEN, REJECTED, decideCorrection, punchesFor } from "@/features/approvals/decide";
@@ -60,7 +61,7 @@ function QToolbar({ total, shown }) {
 					value={s.appq} onChange={(e) => set({ appq: e.target.value })} />
 
 				<button className="icon" title="Reload from the site" aria-label="Refresh"
-					onClick={() => { set({ appmsg: "" }); void load(); }}>
+					onClick={() => { set({ appmsg: "" }); forgetCardPunches(); void load(); }}>
 					↻
 				</button>
 

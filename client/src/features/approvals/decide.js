@@ -89,16 +89,32 @@ export function missingPunches(wanted, existing) {
 }
 
 /**
+ * The logins that may decide a correction they raised themselves.
+ *
+ * Only the HR office's own login (IT, 4 December 2026). HR enters corrections
+ * for other people — a missed punch, a machine that was down — and is also the
+ * desk that decides them, so the second-person rule left its own entries stuck
+ * in the queue with nobody else to clear them. Every other login still needs
+ * somebody else to decide what it raised. Spelled in lower case; the check
+ * lower-cases the signed-in user.
+ */
+export const DECIDES_WHAT_IT_RAISES = new Set(["hr@mannarubber.com"]);
+
+/**
  * Why the signed-in person may not decide this one, or "".
  *
  * Both halves of the workflow's rule, said here so the refusal is a sentence
  * rather than a Frappe error — the site still checks, once it can. Raising a
  * request and deciding it is one person agreeing with themselves; so is
  * deciding a request about your own attendance, whoever raised it.
+ *
+ * `DECIDES_WHAT_IT_RAISES` lifts the first half only. The second is lifted for
+ * nobody: a correction about the login's own attendance still goes to
+ * somebody else, and the site refuses it too (`regularization.py`).
  */
 export function notYours(r, user, myEmployee) {
 	if (!user) return "";
-	if (r.owner && r.owner === user) {
+	if (r.owner && r.owner === user && !DECIDES_WHAT_IT_RAISES.has(String(user).toLowerCase())) {
 		return "You raised this correction, so deciding it is somebody else's job.";
 	}
 	if (myEmployee && myEmployee === r.employee) {

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { set, useApp } from "@/store";
 import { LWP, balanceOn, balanceType } from "@/api/cardbalance";
+import { cardPunchesVersion, onForgetCardPunches, onRecord, punchesAround } from "@/api/cardpunches";
+import { hhmm, loadShiftWindows } from "@/api/attendance";
 import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { reqId } from "@/features/approvals/queue";
+import { punchTime } from "@/features/approvals/decide";
 import { clock, dayOf, dmy, dmyTime, spanOf } from "@/lib/format";
 import { READ_ONLY } from "@/data/approvals";
 
@@ -93,12 +96,56 @@ function correctionFor(r) {
 	return ["Not stated", null];
 }
 
+/* The day's punches on record, for a time-correction card — see
+   api/cardpunches.js. undefined while asking, null when the site would not
+   say. A Refresh asks again, keeping what the card shows until the answer. */
+function useRecord(employee, day) {
+	const v = useSyncExternalStore(onForgetCardPunches, cardPunchesVersion);
+	const key = `${employee}|${day}`;
+	const [got, setGot] = useState({ key: "", rows: undefined });
+	useEffect(() => {
+		let live = true;
+		if (!employee || !day) { setGot({ key, rows: null }); return undefined; }
+		punchesAround(employee, day).then((rows) => { if (live) setGot({ key, rows }); });
+		return () => { live = false; };
+	}, [employee, day, key, v]);
+	return got.key === key ? got.rows : undefined;
+}
+
+/* What the line under Planned | Attended says about the record. */
+function recordSaid(rows, rec, at) {
+	if (rows === undefined) return "reading…";
+	if (rows === null) return "could not be read";
+	if (!rec.inAt && !rec.outAt) return "no punches";
+	return `IN ${rec.inAt ? at(rec.inAt) : "—"} · OUT ${rec.outAt ? at(rec.outAt) : "—"}`;
+}
+
 function AttRow({ r, kind }) {
 	const s = useApp();
 	const e = s.byName[r.employee] || {};
 	const shift = e.default_shift || null;
-	const planned = "—"; // the shift window; no Shift Type has times yet
-	const worked = spanOf(r.requested_in, r.requested_out);
+	const day = String(r.attendance_date || "").slice(0, 10);
+	/* The shift's own window, where its Shift Type has times: the Planned
+	   column, and which day a night shift's morning leaving belongs to. */
+	useEffect(() => { void loadShiftWindows(); }, []);
+	const win = (shift && (s.shiftWindows || {})[shift]) || null;
+	const plannedIn = (win && hhmm(win.start_time)) || "—";
+	const plannedOut = (win && hhmm(win.end_time)) || "—";
+	/* Attended: the time the correction asks for, bold; where it leaves a side
+	   alone, the punch already on record, plain (IT, 4 December 2026). Working
+	   is measured over the two together, as approving would leave the day. */
+	const rows = useRecord(r.employee, day);
+	const rec = onRecord(rows, day, () => win);
+	const askIn = punchTime(day, r.requested_in);
+	const askOut = punchTime(day, r.requested_out);
+	const worked = spanOf(askIn || rec.inAt, askOut || rec.outAt);
+	// A leaving the next morning — a night shift's — says so rather than reading as dawn.
+	const at = (t) => clock(t) + (String(t).slice(0, 10) > day ? " +1" : "");
+	const attended = (ask, have) => (ask
+		? <span className="att" title="Asked for in this correction">{at(ask)}</span>
+		: have
+			? <span className="rec" title="Already on record for the day">{at(have)}</span>
+			: <span className="att">—</span>);
 	const [what, tail] = correctionFor(r);
 
 	return (
@@ -117,12 +164,13 @@ function AttRow({ r, kind }) {
 						<span className="h">Planned</span>
 						<span className="h">Attended</span>
 						<span className="lab">In</span>
-						<span>{planned}</span>
-						<span className="att">{clock(r.requested_in)}</span>
+						<span>{plannedIn}</span>
+						{attended(askIn, rec.inAt)}
 						<span className="lab">Out</span>
-						<span>{planned}</span>
-						<span className="att">{clock(r.requested_out)}</span>
+						<span>{plannedOut}</span>
+						{attended(askOut, rec.outAt)}
 					</div>
+					<div className="onrec">On record: {recordSaid(rows, rec, at)}</div>
 					<div className="shift">
 						{r.company || e.company || ""}
 						{shift ? "-" + shift : <span className="muted"> — no shift set</span>}
