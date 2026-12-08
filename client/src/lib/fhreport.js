@@ -222,63 +222,43 @@ const fhSpan = (mins) => (mins > 0 ? `${two(Math.floor(mins / 60))}:${two(Math.r
 /* Factor HR's word for a day worked in full. Every other status keeps the
    word the screen prints, a Sunday worked reading OT among them. */
 const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
-/** Beside a leaving that is the next morning's punch (`placeNightOuts`): the
-    duration on that row is a reading of two punches, and HR must see that. */
-export const NIGHT_REMARK = "Night: out is the next morning's punch";
 
 /**
- * Daily Attendance Detail Report, as Factor HR's (their file for December
- * 2026, asked for 8 December 2026): the company in bold and the report's
- * lines in column C beside where their logo sits, a two-row heading with
- * Time Out over Out Date and Out Time and Actual Shift over the shift and its
- * times, then each person under a line of their own — "Employee Code: … Name:
- * …" — with their days numbered from 1.
+ * Daily Attendance Detail Report: one line a day, a person's days together,
+ * in the columns HR asked for on 8 December 2026 — Date, Emp Code, Name,
+ * Shift, Shift Begin Time, Shift End Time, Time In, Time Out, Total Duration,
+ * Over Time, Day Status. (That morning it was Factor HR's own layout: a
+ * two-row heading, a line of their own over each person, an Out Date and
+ * Remarks. HR had those taken out, as the break, late and early columns were
+ * before them.)
  *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
- * approved overtime only. Their Break Duration, Personal Break Duration,
- * Late Coming By and Early Going By columns are left out (HR, 8 December
- * 2026): nothing here measures a break, and late and early are read on the
- * screen, not off this file.
+ * approved overtime only. A night's Time Out is the next morning's clock, and
+ * with no Out Date the sheet does not say so.
  *
  * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
  */
 export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 	const code = (r) => String(r.emp.employee_number || r.emp.name || "");
 	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b)) || String(a.date).localeCompare(String(b.date)));
-	const out = [];
-	let who = null;
-	let n = 0;
-	for (const r of list) {
-		if (r.emp.name !== who) {
-			who = r.emp.name;
-			n = 0;
-			out.push({ band: [[1, "Employee Code:"], [3, code(r), true], [5, "Name:"], [6, r.emp.employee_name || "", true]] });
-		}
+	const out = list.map((r) => {
 		const [begin, end] = String(r.shiftWindow || "").split("-");
 		const status = r.statusText || r.status || "";
-		out.push([
-			++n,
+		return [
 			weekDate(r.date),
 			code(r),
-			fhClock(r.inStamp || r.in),
-			/* The leaving's own date: a night shift ends on the next one. */
-			r.out ? shortDate(r.outStamp || r.date) : "",
-			fhClock(r.outStamp || r.out),
+			r.emp.employee_name || "",
 			r.shift || "",
 			fhClock(begin),
 			fhClock(end),
+			fhClock(r.inStamp || r.in),
+			fhClock(r.outStamp || r.out),
 			fhSpan(Math.round((r.ms || 0) / 60000)),
 			fhSpan(r.otMin),
 			status === "—" ? "" : FH_STATUS[status] || status,
-			/* A past day with one punch has no Total Duration, and says why:
-			   the hours of half a pair are not guessed. Today's lone arrival
-			   is somebody still in, which Day Status already says. */
-			[r.exceptions, r.nightPaired ? NIGHT_REMARK : ""].filter(Boolean).join("; ")
-				|| (status === "In Only" || Boolean(r.in) === Boolean(r.out) ? ""
-				: r.in ? "Out punch missing" : "In punch missing"),
-		]);
-	}
+		];
+	});
 	const lines = [
 		{ text: String(company || "Manna Group").toUpperCase(), bold: true },
 		{ text: "Daily Attendance Detail Report" },
@@ -290,12 +270,10 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 		factohr: true,
 		title: "Daily Attendance Detail",
 		lines,
-		lineCol: 3,
 		borders: true,
 		sub: `${lines[2].text} · ${lines[4].text}`,
-		headTop: [{ text: "Time Out", from: 4, to: 5 }, { text: "Actual Shift", from: 6, to: 8 }],
-		head: ["S#", "Date", "Emp Code", "Time In", "Out Date", "Out Time", "Shift", "Shift Begin Time", "Shift End Time",
-			"Total Duration", "Over Time", "Day Status", "Remarks"],
+		head: ["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
+			"Total Duration", "Over Time", "Day Status"],
 		rows: out,
 	};
 }
