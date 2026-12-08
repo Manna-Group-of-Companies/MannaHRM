@@ -6,7 +6,7 @@ vi.mock("../src/lib/csv.js", async (orig) => ({ ...(await orig()), save: (name, 
 
 import ExcelJS from "exceljs";
 import { sheetsXlsx } from "../src/lib/export.js";
-import { dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
+import { NIGHT_REMARK, dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
 import { dailyRows } from "../src/lib/dailydetail.js";
 
 /* Two people over Saturday 5 to Monday 7 December 2026, as the site would hand
@@ -103,6 +103,22 @@ describe("a Factor HR style sheet in Excel", () => {
 		/* 36 days of 1–8 December 2026 came out with their hours and no Time
 		   In or Out Time: every one a phone punch. */
 		expect(["2026-12-01 09:15:23.482913", "2026-12-01T18:30:05.000001"].map(fhClock)).toEqual(["09:15 AM", "06:30 PM"]);
+	});
+
+	it("Daily Attendance Detail: a night on a day shift has its hours, its leaving's date, and a remark saying it was read from two punches", () => {
+		const { rows: days } = dailyRows({
+			people: [{ name: "E1", employee_number: "HRI-047", employee_name: "N", default_shift: "P12", company: "C" }],
+			from: "2026-12-01", to: "2026-12-02", today: "2026-12-08",
+			windows: { P12: { start_time: "8:30:00", end_time: "20:30:00" } },
+			/* The site's Tuesday is the lone In that was Monday night's leaving. */
+			attendance: [{ employee: "E1", attendance_date: "2026-12-02", docstatus: 1, status: "Absent", shift: "P12", in_time: "2026-12-02 08:33:00" }],
+			punches: [{ employee: "E1", time: "2026-12-01 20:21:00", device_id: "BIO-1" }, { employee: "E1", time: "2026-12-02 08:33:00", device_id: "BIO-1" }],
+			overtime: [], leave: [], holidaysOf: () => [],
+		});
+		const { rows } = dailyDetailSheet({ from: "2026-12-01", to: "2026-12-02", company: "C", rows: days });
+		expect(rows.slice(1).map((r) => [r[3], r[4], r[5], r[9], r[12]])).toEqual([
+			["08:21 PM", "02-Dec-26", "08:33 AM", "12:12", NIGHT_REMARK],
+			["", "", "", "", ""]]);
 	});
 
 	it("Daily Attendance Detail: a past day with one punch has no duration and says which punch is missing", () => {

@@ -222,6 +222,9 @@ const fhSpan = (mins) => (mins > 0 ? `${two(Math.floor(mins / 60))}:${two(Math.r
 /* Factor HR's word for a day worked in full. Every other status keeps the
    word the screen prints, a Sunday worked reading OT among them. */
 const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
+/** Beside a leaving that is the next morning's punch (`placeNightOuts`): the
+    duration on that row is a reading of two punches, and HR must see that. */
+export const NIGHT_REMARK = "Night: out is the next morning's punch";
 
 /**
  * Daily Attendance Detail Report, as Factor HR's (their file for December
@@ -271,7 +274,8 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			/* A past day with one punch has no Total Duration, and says why:
 			   the hours of half a pair are not guessed. Today's lone arrival
 			   is somebody still in, which Day Status already says. */
-			r.exceptions || (status === "In Only" || Boolean(r.in) === Boolean(r.out) ? ""
+			[r.exceptions, r.nightPaired ? NIGHT_REMARK : ""].filter(Boolean).join("; ")
+				|| (status === "In Only" || Boolean(r.in) === Boolean(r.out) ? ""
 				: r.in ? "Out punch missing" : "In punch missing"),
 		]);
 	}
