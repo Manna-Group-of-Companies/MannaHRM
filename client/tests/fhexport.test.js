@@ -105,19 +105,20 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(sh.rows[4].band[1][1]).toBe("HPT-002");
 		expect(sh.rows.filter((r) => !r.band).map((r) => r[0])).toEqual([1, 2, 3, 1, 2, 3]);
 		/* A processed day: the site's times and hours, the shift's own window,
-		   late and early against it, approved overtime, Factor HR's Full Day. */
+		   approved overtime, Factor HR's Full Day. */
 		expect(sh.rows[1]).toEqual([1, "Sat 05-Dec-26", "HPT-001", "08:27 AM", "05-Dec-26", "07:40 PM", "Day",
-			"08:30 AM", "04:30 PM", "11:13", "", "", "", "", "03:00", "Full Day", ""]);
+			"08:30 AM", "04:30 PM", "11:13", "03:00", "Full Day", ""]);
+		/* No break, late or early columns: HR had them taken out. */
+		expect(sh.head.filter((h) => /break|late|early/i.test(h))).toEqual([]);
 	});
 
 	it("Daily Attendance Detail: a night's leaving is on the next day's date, a Sunday worked reads OT, an absence has no times", () => {
 		const { rows } = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		expect(rows[5].slice(3, 6)).toEqual(["08:05 PM", "06-Dec-26", "08:02 AM"]);
 		expect(rows[2].slice(1, 6)).toEqual(["Sun 06-Dec-26", "HPT-001", "08:40 AM", "06-Dec-26", "04:35 PM"]);
-		expect(rows[2][12]).toBe("00:10");
-		expect(rows[2][15]).toBe("OT");
+		expect(rows[2][11]).toBe("OT");
 		expect(rows[3].slice(3, 6)).toEqual(["", "", ""]);
-		expect(rows[3][15]).toBe("Absent");
+		expect(rows[3][11]).toBe("Absent");
 	});
 
 	it("Daily Attendance Detail in Excel: lines in column C, a two-row heading at 8 and 9, the person's line, bordered rows", async () => {
@@ -137,12 +138,13 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect([5, 6].map((c) => ws.getCell(9, c).value)).toEqual(["Out Date", "Out Time"]);
 		expect(ws.getCell(8, 7).value).toBe("Actual Shift");
 		expect([7, 8, 9].map((c) => ws.getCell(9, c).value)).toEqual(["Shift", "Shift Begin Time", "Shift End Time"]);
-		expect(ws.getCell(8, 17).value).toBe("Remarks");
+		expect(ws.getCell(8, 13).value).toBe("Remarks");
+		expect(ws.getCell(8, 14).value).toBeNull();
 		expect(ws.views[0].ySplit).toBe(9);
 		expect([1, 3, 5, 6].map((c) => ws.getCell(10, c).value)).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);
 		expect(ws.getCell(10, 3).font.bold).toBe(true);
 		expect(ws.getCell(11, 1).value).toBe(1);
-		expect(ws.getCell(11, 16).value).toBe("Full Day");
+		expect(ws.getCell(11, 12).value).toBe("Full Day");
 		expect(ws.getCell(11, 11).border.left.style).toBe("thin");
 	});
 });

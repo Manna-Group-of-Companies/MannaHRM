@@ -229,9 +229,10 @@ const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
  *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
- * approved overtime only. Break Duration and Personal Break Duration are
- * Factor HR's own measures with nothing behind them here, so they are drawn
- * empty rather than guessed.
+ * approved overtime only. Their Break Duration, Personal Break Duration,
+ * Late Coming By and Early Going By columns are left out (HR, 8 December
+ * 2026): nothing here measures a break, and late and early are read on the
+ * screen, not off this file.
  *
  * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
  */
@@ -261,9 +262,6 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			fhClock(begin),
 			fhClock(end),
 			fhSpan(Math.round((r.ms || 0) / 60000)),
-			"", "",
-			fhSpan(r.lateMin),
-			fhSpan(r.earlyMin),
 			fhSpan(r.otMin),
 			status === "—" ? "" : FH_STATUS[status] || status,
 			r.exceptions || "",
@@ -285,8 +283,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 		sub: `${lines[2].text} · ${lines[4].text}`,
 		headTop: [{ text: "Time Out", from: 4, to: 5 }, { text: "Actual Shift", from: 6, to: 8 }],
 		head: ["S#", "Date", "Emp Code", "Time In", "Out Date", "Out Time", "Shift", "Shift Begin Time", "Shift End Time",
-			"Total Duration", "Break Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time",
-			"Day Status", "Remarks"],
+			"Total Duration", "Over Time", "Day Status", "Remarks"],
 		rows: out,
 	};
 }
