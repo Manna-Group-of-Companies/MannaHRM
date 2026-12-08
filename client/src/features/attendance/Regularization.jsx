@@ -7,7 +7,7 @@ import { addShiftForDates, removeShiftForDates, setWorkingTime } from "@/api/shi
 import { isSupervisor, shiftOptions } from "@/lib/worktime";
 import { spliceShift, spliceText } from "@/lib/shiftsplice";
 import { MON, clock, dayOf, dmy, fmt, thisMonth, tidyDept, todayIso } from "@/lib/format";
-import { REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, monthRoster, spanHours } from "@/lib/roster";
+import { OT_STATE, REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, monthRoster, registerCode, spanHours, stateOf } from "@/lib/roster";
 import { loadRegGrid, loadRegMonth, loadShiftWindows, shiftLabel } from "@/api/attendance";
 import { editPlan, nextDay } from "@/lib/punchedit";
 import { Desk, Modal, Note, Scroll } from "@/components/ui";
@@ -202,6 +202,12 @@ function RosterCounts({ counts }) {
 					<b>{fmt(counts[st.key] || 0)}</b>
 				</span>
 			))}
+			{/* Counted inside Fullday as well — a worked Sunday is still a full day. */}
+			<span className={counts.offWorked ? "" : "off"}>
+				<i className={"rdot " + OT_STATE.key} aria-hidden="true" />
+				{OT_STATE.label}
+				<b>{fmt(counts.offWorked || 0)}</b>
+			</span>
 		</div>
 	);
 }
@@ -215,8 +221,8 @@ function RosterCounts({ counts }) {
     a table wider than the screen. Save changes the time at once — see
     api/punchedit.js, and lib/punchedit.js for why it has to be that shape. A day that has not happened yet is not offered. */
 function RosterRow({ r, label, onOpen }) {
-	const st = ROSTER_STATES.find((x) => x.key === r.display) || ROSTER_STATES[7];
-	const time = (field, text, name) => (onOpen ? (
+	const st = stateOf(r);
+	const time =(field, text, name) => (onOpen ? (
 		<button type="button" className="rtbtn" aria-label={`${name}, ${dmy(r.iso)}`}
 			title={`Change ${name} for ${dmy(r.iso)}`} onClick={() => onOpen(field)}>
 			{text || "—"}
@@ -228,7 +234,7 @@ function RosterRow({ r, label, onOpen }) {
 				{dmy(r.iso)} <span className="muted">{dayOf(r.iso).slice(0, 3).toUpperCase()}</span>
 			</td>
 			<td>
-				<i className={"rdot " + r.display} title={st.label} aria-hidden="true" />
+				<i className={"rdot " + st.key} title={st.label} aria-hidden="true" />
 				<span className="rlab">{st.label}</span>
 			</td>
 			<td className="rshift">
@@ -290,7 +296,7 @@ function gridPeople(s) {
 /** What a cell's title says — the day in words, because the code alone is a
     letter somebody has to remember. */
 function cellTitle(d) {
-	const st = ROSTER_STATES.find((x) => x.key === d.display) || ROSTER_STATES[7];
+	const st = stateOf(d);
 	return [
 		`${dmy(d.iso)} ${dayOf(d.iso)}`,
 		st.label,
@@ -549,6 +555,7 @@ function RegGrid({ s, cyc, onPick }) {
 						{st.label}
 					</span>
 				))}
+				<span><b className={"rgc " + OT_STATE.key}>{registerCode({ offWorked: true })}</b>{OT_STATE.label}</span>
 				<span><b className="rgc full ar">P</b>a correction is filed for the day</span>
 				<span><b className="rgc full late">P</b>late coming</span>
 				<span><b className="rgc full early">P</b>early going</span>
@@ -595,7 +602,7 @@ function RegGrid({ s, cyc, onPick }) {
 											<>
 												{rows.map((d) => (
 													<td key={d.iso} title={cellTitle(d)}
-														className={"d rgc " + d.display + (d.ar ? " ar" : "")
+														className={"d rgc " + stateOf(d).key + (d.ar ? " ar" : "")
 															+ (d.lateMin ? " late" : "") + (d.earlyMin ? " early" : "")
 															+ (d.iso === today ? " now" : "")}>
 														{/* A past day opens its Time In / Time Out editor. */}
@@ -608,9 +615,9 @@ function RegGrid({ s, cyc, onPick }) {
 																	out: clock(d.outAt).replace("—", ""),
 																	ot: otText(d.otSec),
 																})}>
-																{REGISTER_CODE[d.display] || "·"}
+																{registerCode(d) || "·"}
 															</button>
-														) : REGISTER_CODE[d.display]}
+														) : registerCode(d)}
 													</td>
 												))}
 												{GRID_TOTALS.map((t) => (

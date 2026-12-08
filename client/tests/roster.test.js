@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	ROSTER_STATES, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
+	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
 } from "../src/lib/roster.js";
 
 /* ---------------------------------------------------------------------------
@@ -263,6 +263,40 @@ describe("the month", () => {
 		expect(dayOn(out, "2026-08-02").display).toBe("weekoff");
 		expect(dayOn(out, "2026-08-15").display).toBe("holiday");
 		expect(dayOn(out, "2026-08-15").holiday).toBe("Independence Day");
+	});
+
+	it("reads a worked Sunday as OT, and still counts it as the full day it is", () => {
+		/* HR, 8 December 2026: a label for everybody, not a rule. The day adds
+		   no OT hours and stays in the Fullday count Payable is read beside. */
+		const out = monthRoster({
+			...base,
+			holidays: [{ holiday_date: "2026-08-02", description: "Sunday", weekly_off: 1 }],
+			punches: [IN("2026-08-02 08:22:00"), OUT("2026-08-02 17:25:00"),
+				IN("2026-08-03 08:22:00"), OUT("2026-08-03 17:25:00")],
+		});
+		const sun = dayOn(out, "2026-08-02");
+		expect(sun.offWorked).toBe(true);
+		expect(registerCode(sun)).toBe("OT");
+		expect(stateOf(sun).label).toBe("Sunday OT");
+		expect(sun.display).toBe("full");
+		expect(sun.otMin).toBe(0);
+		expect(out.counts.full).toBe(2);
+		expect(out.counts.offWorked).toBe(1);
+		expect(registerCode(dayOn(out, "2026-08-03"))).toBe("P");
+	});
+
+	it("reads a worked Sunday as OT for somebody with no holiday list", () => {
+		const out = monthRoster({ ...base, punches: [IN("2026-08-02 08:22:00"), OUT("2026-08-02 17:25:00")] });
+		expect(registerCode(dayOn(out, "2026-08-02"))).toBe("OT");
+	});
+
+	it("does not call a Sunday with one punch, or nobody on it, OT", () => {
+		const hol = [{ holiday_date: "2026-08-02", description: "Sunday", weekly_off: 1 },
+			{ holiday_date: "2026-08-09", description: "Sunday", weekly_off: 1 }];
+		const out = monthRoster({ ...base, holidays: hol, punches: [IN("2026-08-02 08:22:00")] });
+		expect(dayOn(out, "2026-08-02").offWorked).toBe(false);
+		expect(registerCode(dayOn(out, "2026-08-09"))).toBe("WO");
+		expect(out.counts.offWorked).toBe(0);
 	});
 
 	it("lets a punch beat an approved leave record", () => {

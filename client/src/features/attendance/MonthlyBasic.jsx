@@ -181,6 +181,8 @@ function mbCell(s, e, d) {
 	let letter = STATUS_LETTER[r.status];
 	if (letter == null) letter = r.dayType ? (r.dayType === "weekoff" ? "WO" : "H") : String(r.status).slice(0, 1).toUpperCase();
 	if (letter === "WO" && s.mb.weekoff) letter = "";
+	/* A worked Sunday is OT — still a paid full day, see MB_PAID. */
+	if (r.offWorked) letter = "OT";
 	const text = r.in || r.out ? `${r.in || "?"}-${r.out || "?"}` : letter;
 	return { letter, text, known: r.status !== "—", row: r };
 }
@@ -448,16 +450,17 @@ function MbForm({ s, reading }) {
 /* The figures over the grid, counted off the same letters the cells and the
    spreadsheet's colours read. */
 function MbSummary({ s, days, people }) {
-	const c = { P: 0, A: 0, HD: 0, L: 0, LA: 0, WO: 0, H: 0, MP: 0 };
+	const c = { P: 0, A: 0, HD: 0, L: 0, LA: 0, WO: 0, H: 0, MP: 0, OT: 0 };
 	for (const e of people) for (const d of days) {
 		const l = mbCell(s, e, d).letter;
 		if (c[l] != null) c[l]++;
 	}
 	return (
 		<Tiles items={[
-			["People", people.length], ["Present", c.P, "good"], ["Absent", c.A, c.A ? "bad" : ""],
+			/* Present still counts a worked Sunday; Sunday OT says how many of them. */
+			["People", people.length], ["Present", c.P + c.OT, "good"], ["Absent", c.A, c.A ? "bad" : ""],
 			["Half Day", c.HD], ["Leave", c.L + c.LA], ["Missed punch", c.MP, c.MP ? "warn" : "good", "Days with one punch only"],
-			["Weekly Off", c.WO], ["Holiday", c.H],
+			["Weekly Off", c.WO], ["Holiday", c.H], ["Sunday OT", c.OT],
 		]} />
 	);
 }
@@ -580,7 +583,8 @@ export default function MonthlyBasic() {
 										{days.map((d) => {
 											const { letter, text } = mbCell(s, e, d);
 											return (
-												<td className={"d " + (letter === "WO" ? "wo" : letter ? "" : "non")} key={ymd(d)}>
+												<td className={"d " + (letter === "WO" ? "wo" : letter === "OT" ? "ot" : letter ? "" : "non")} key={ymd(d)}>
+													{letter === "OT" ? <b className="block">OT</b> : null}
 													{text || "·"}
 												</td>
 											);

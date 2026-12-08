@@ -19,7 +19,7 @@
    Pure: no store, no network, so every number here can be argued in a test.
    --------------------------------------------------------------------------- */
 
-import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
+import { resolveDayStatus, workedOffDay, OT_DAY, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
 import { placeLateOuts, workDateOf, workDayPunches } from "./roster.js";
 import { periodOf } from "./format.js";
 
@@ -176,6 +176,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			const early = endM != null && outM != null && !crossed && outM < endM && endM - outM < 360 ? endM - outM : 0;
 			const otR = otRow.get(e.name + "|" + iso);
 			const ot = otR ? Math.round(Number(otR.hours || 0) * 60) : 0;
+			/* A worked Sunday reads OT. `status` stays Present: every count and
+			   Payable read it, and the label changes neither — `workedOffDay`. */
+			const offWorked = workedOffDay(iso, h, status === "Present" || status === "Work From Home");
 
 			rows.push({
 				emp: e,
@@ -204,6 +207,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				otEntry: otR || null,
 				crossed,
 				status,
+				offWorked,
+				/* What a screen prints for the day. */
+				statusText: offWorked ? OT_DAY : status,
 				dayType: h ? (h.weekly_off ? "weekoff" : "holiday") : "",
 				source,
 			});

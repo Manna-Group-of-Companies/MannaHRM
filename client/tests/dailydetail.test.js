@@ -38,6 +38,27 @@ describe("Daily Detail Attendance Report reads the whole range, not today's punc
 		expect(rows.map((r) => r.status)).toEqual(["Absent", "Weekly Off", "On Leave"]);
 	});
 
+	it("a worked Sunday prints OT, stays Present to every count, and adds no OT hours", () => {
+		/* 6 September 2026 is a Sunday. HR, 8 December 2026: a label only. */
+		const { rows } = dailyRows({ ...base, from: "2026-09-05", to: "2026-09-07", today: "2026-09-08",
+			attendance: [{ employee: "E1", attendance_date: "2026-09-05", docstatus: 1, status: "Present" }],
+			punches: [
+				{ employee: "E1", time: "2026-09-06 08:20:00", log_type: "IN" },
+				{ employee: "E1", time: "2026-09-06 17:30:00", log_type: "OUT" }] });
+		expect(rows.map((r) => r.statusText)).toEqual(["Present", "OT", "Absent"]);
+		expect(rows[1]).toMatchObject({ status: "Present", offWorked: true, ot: "", otMin: 0 });
+		expect(DDA_COLS.find((c) => c[0] === "Day Status")[1](rows[1])).toBe("OT *");
+		expect(monthRollup(rows)[0].present).toBe(2);
+	});
+
+	it("a Sunday nobody worked is still the weekly off, and a half day on one is a half day", () => {
+		const { rows } = dailyRows({ ...base, from: "2026-09-06", to: "2026-09-13", today: "2026-09-14",
+			holidaysOf: () => [{ holiday_date: "2026-09-06", weekly_off: 1 }, { holiday_date: "2026-09-13", weekly_off: 1 }],
+			attendance: [{ employee: "E1", attendance_date: "2026-09-13", docstatus: 1, status: "Half Day" }] });
+		expect(rows[0].statusText).toBe("Weekly Off");
+		expect(rows[7]).toMatchObject({ statusText: "Half Day", offWorked: false });
+	});
+
 	it("OT is the hours HR entered for the day, not the late punch-out", () => {
 		const { rows } = dailyRows({ ...base, overtime: [{ employee: "E1", ot_date: "2026-09-02", hours: 2 }], punches: [
 			{ employee: "E1", time: "2026-09-02 08:20:00", log_type: "IN" },

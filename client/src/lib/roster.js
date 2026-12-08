@@ -38,7 +38,7 @@
    --------------------------------------------------------------------------- */
 
 import {
-	resolveDayStatus, UNDECIDED_LEAVE,
+	resolveDayStatus, workedOffDay, OT_DAY, UNDECIDED_LEAVE,
 	ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED,
 } from "./rules.js";
 
@@ -365,6 +365,9 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			iso,
 			status,
 			display,
+			/* A worked Sunday reads OT and is still counted as the full day it
+			   is — see `workedOffDay`. */
+			offWorked: workedOffDay(iso, h, status === PRESENT),
 			shift: dayShift,
 			assigned: Boolean(asg),
 			inAt,
@@ -389,6 +392,8 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 	const counts = {};
 	for (const st of ROSTER_STATES) counts[st.key] = 0;
 	for (const r of rows) counts[r.display] = (counts[r.display] || 0) + 1;
+	/* Inside `full`, not beside it: the states still add up to the month. */
+	counts.offWorked = rows.filter((r) => r.offWorked).length;
 	/* The month's time, beside its days: hours worked, overtime, and how many
 	   days started late and ended early. */
 	counts.workMin = rows.reduce((a, r) => a + r.workMin, 0);
@@ -418,6 +423,14 @@ export const REGISTER_CODE = {
 	full: "P", partial: "½", absent: "A", leave: "L",
 	unappr: "L?", holiday: "H", weekoff: "WO", unmarked: "",
 };
+
+/** A worked Sunday on the key: drawn as a full day is, with its own letters. */
+export const OT_STATE = { key: "full ot", label: "Sunday OT" };
+
+/** A day's state, and the code its cell prints — OT for a worked Sunday. */
+export const stateOf = (d) => (d.offWorked ? OT_STATE
+	: ROSTER_STATES.find((x) => x.key === d.display) || ROSTER_STATES[7]);
+export const registerCode = (d) => (d.offWorked ? OT_DAY : REGISTER_CODE[d.display]);
 
 const byEmployee = (rows) => {
 	const m = new Map();

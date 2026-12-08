@@ -93,6 +93,34 @@ export function resolveDayStatus({ hasPunchIn, hasPunchOut, leaveStatus, isHolid
 	return ABSENT;
 }
 
+/* ------------------------------------------------------------ Sunday OT --- */
+
+/** What a worked Sunday prints, on every screen and file. */
+export const OT_DAY = "OT";
+
+export const isSunday = (iso) => new Date(String(iso).slice(0, 10) + "T00:00:00").getDay() === 0;
+
+/**
+ * A Sunday somebody worked reads OT, for everybody (HR, 8 December 2026).
+ *
+ * **A label and nothing else.** The day is still a full day to every count
+ * and to Payable, and it adds no OT hours — those are only what HR enters
+ * (Employee Overtime, 16 September 2026). So this is asked beside the day's
+ * status, never instead of it.
+ *
+ * A Sunday is the calendar's, so somebody with no holiday list still gets it;
+ * a weekly off on the person's own list counts the same, for a list whose off
+ * day is not Sunday. A half day or a lone punch is not OT: it keeps the word
+ * that gets it corrected.
+ *
+ * @param {string} iso
+ * @param {object} [holiday] the day's Holiday List row, if it has one
+ * @param {boolean} worked   a full day: both punches, or Present on the site
+ */
+export function workedOffDay(iso, holiday, worked) {
+	return Boolean(worked) && (isSunday(iso) || Boolean(holiday && Number(holiday.weekly_off)));
+}
+
 /**
  * A period can be signed off only when nothing is still open.
  *
