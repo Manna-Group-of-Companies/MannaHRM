@@ -206,7 +206,11 @@ const weekDate = (iso) => (shortDate(iso) ? `${WD[dayDate(String(iso).slice(0, 1
 
 /** `08:28`, `8:30:00` or a whole stamp → `08:28 AM`, as Factor HR writes a time. */
 export const fhClock = (t) => {
-	const m = /(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(t || "").trim());
+	/* The first clock in the text, not one that ends it: a phone punch is
+	   stamped by the site to the microsecond, `08:28:11.482913`, and read
+	   from the end it had no time at all — the day kept its hours and lost
+	   its Time In and Out Time. */
+	const m = /(?:^|[ T])(\d{1,2}):(\d{2})/.exec(String(t || "").trim());
 	if (!m) return "";
 	const h = Number(m[1]);
 	return `${two(h % 12 || 12)}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
@@ -229,9 +233,10 @@ const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
  *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
- * approved overtime only. Break Duration and Personal Break Duration are
- * Factor HR's own measures with nothing behind them here, so they are drawn
- * empty rather than guessed.
+ * approved overtime only. Their Break Duration, Personal Break Duration,
+ * Late Coming By and Early Going By columns are left out (HR, 8 December
+ * 2026): nothing here measures a break, and late and early are read on the
+ * screen, not off this file.
  *
  * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
  */
@@ -261,12 +266,13 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			fhClock(begin),
 			fhClock(end),
 			fhSpan(Math.round((r.ms || 0) / 60000)),
-			"", "",
-			fhSpan(r.lateMin),
-			fhSpan(r.earlyMin),
 			fhSpan(r.otMin),
 			status === "—" ? "" : FH_STATUS[status] || status,
-			r.exceptions || "",
+			/* A past day with one punch has no Total Duration, and says why:
+			   the hours of half a pair are not guessed. Today's lone arrival
+			   is somebody still in, which Day Status already says. */
+			r.exceptions || (status === "In Only" || Boolean(r.in) === Boolean(r.out) ? ""
+				: r.in ? "Out punch missing" : "In punch missing"),
 		]);
 	}
 	const lines = [
@@ -285,8 +291,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 		sub: `${lines[2].text} · ${lines[4].text}`,
 		headTop: [{ text: "Time Out", from: 4, to: 5 }, { text: "Actual Shift", from: 6, to: 8 }],
 		head: ["S#", "Date", "Emp Code", "Time In", "Out Date", "Out Time", "Shift", "Shift Begin Time", "Shift End Time",
-			"Total Duration", "Break Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time",
-			"Day Status", "Remarks"],
+			"Total Duration", "Over Time", "Day Status", "Remarks"],
 		rows: out,
 	};
 }
