@@ -20,7 +20,7 @@
    --------------------------------------------------------------------------- */
 
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { OT_DAY, isSunday, minutesText, placeLateOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
+import { OT_DAY, isSunday, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
@@ -119,7 +119,16 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 	   the day where it has, else the person's own. */
 	const who = new Map((people || []).map((e) => [e.name, e]));
 	const byDay = new Map();
-	for (const c of placeLateOuts(punches || [])) {
+	/* A day the site wrote with both its times is shown as the site has it,
+	   so its morning punch is not also given to the night before. */
+	const settled = (emp, iso) => {
+		const a = att.get(emp + "|" + iso);
+		return Boolean(a && a.in_time && a.out_time);
+	};
+	const nightOut = new Set();
+	const stampKey = (emp, t) => emp + "|" + String(t).slice(0, 19);
+	for (const c of placeOuts(punches || [], settled)) {
+		if (c.night_out) nightOut.add(stampKey(c.employee, c.time));
 		const e = who.get(c.employee);
 		const shiftOn = (iso) => {
 			const a = att.get(c.employee + "|" + iso);
@@ -169,6 +178,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				status = a.status || "—";
 				source = "attendance";
 				lateFlag = Boolean(Number(a.late_entry));
+				/* The site's lone In that was read as the night before's
+				   leaving is not shown a second time as this day's arrival. */
+				if (inAt && !outAt && nightOut.has(stampKey(e.name, inAt))) inAt = "";
 				/* The site's row says nothing about a time it has not got — an
 				   Absent marked before the person's punches had a shift (17 Nov
 				   2026), or a 0-hour Present off a Strict shift — so the punches
@@ -247,6 +259,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				/* The whole stamps: a night's leaving is on the next day's date. */
 				inStamp: inAt || "",
 				outStamp: outAt || "",
+				/* The leaving is the next morning's punch, by `placeNightOuts`:
+				   a reading of the punches, and said as one. */
+				nightPaired: Boolean(outAt) && nightOut.has(stampKey(e.name, outAt)),
 				/* The punch object, not the time — In Location opens it on a map. */
 				inAt: (byDay.get(e.name + "|" + iso) || [])
 					.filter((c) => c.log_type !== "OUT" && !Number(c.skip_auto_attendance))

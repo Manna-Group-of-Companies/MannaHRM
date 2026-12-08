@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
+	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, placeNightOuts, monthRoster, spanHours, workDateOf, workDayPunches,
 } from "../src/lib/roster.js";
 
 /* ---------------------------------------------------------------------------
@@ -144,6 +144,70 @@ describe("dayPunches", () => {
 	it("a lone OUT stays a leaving with its arrival missing", () => {
 		/* With one punch the key is all there is to go on. */
 		expect(dayPunches([OUT("2026-11-04 08:29:00")])).toEqual({ inAt: "", outAt: "2026-11-04 08:29:00" });
+	});
+});
+
+describe("a night on a shift whose window is the day's", () => {
+	const P = (t, more) => ({ employee: "E", time: t, device_id: "BIO-GATE", ...more });
+	const days = (rows) => placeNightOuts(rows).map((r) => r.work_day || "");
+
+	it("a lone evening arrival is ended by the next morning's first punch", () => {
+		/* HRI-047, 1–2 December 2026: in at 20:21 on Monday, out at 08:33 on
+		   Tuesday, on a shift of 08:30 to 20:30. */
+		const out = placeNightOuts([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")]);
+		expect(out[0].work_day).toBeUndefined();
+		expect([out[1].work_day, out[1].night_out]).toEqual(["2026-12-01", 1]);
+	});
+
+	it("a week of nights is paired night by night, each morning to the evening before", () => {
+		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00"), P("2026-12-02 20:19:00"),
+			P("2026-12-03 08:31:00"), P("2026-12-03 20:25:00"), P("2026-12-04 08:30:00")]))
+			.toEqual(["", "2026-12-01", "", "2026-12-02", "", "2026-12-03"]);
+	});
+
+	it("a day with a morning and an evening punch is a day, and nothing moves", () => {
+		expect(days([P("2026-12-01 08:30:00"), P("2026-12-01 20:30:00"), P("2026-12-02 08:29:00"), P("2026-12-02 20:31:00")]))
+			.toEqual(["", "", "", ""]);
+	});
+
+	it("an arrival read twice at the gate is still one arrival, and the leaving's second read goes with it", () => {
+		expect(days([P("2026-12-01 20:21:00"), P("2026-12-01 20:22:00"), P("2026-12-02 08:33:00"), P("2026-12-02 08:34:00")]))
+			.toEqual(["", "", "2026-12-01", "2026-12-01"]);
+	});
+
+	it("a morning punch-in on the phone is never last night's leaving", () => {
+		expect(days([P("2026-12-01 20:21:00"), { employee: "E", time: "2026-12-02 08:33:00.482913", log_type: "IN", device_id: "" }]))
+			.toEqual(["", ""]);
+	});
+
+	it("a machine's IN key is not believed: the morning punch still ends the night", () => {
+		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00", { log_type: "IN" })])).toEqual(["", "2026-12-01"]);
+	});
+
+	it("a lone evening OUT is a leaving, and the next morning is its own day", () => {
+		expect(days([P("2026-12-01 20:21:00", { log_type: "OUT" }), P("2026-12-02 08:33:00")])).toEqual(["", ""]);
+	});
+
+	it("an afternoon punch the next day ends nothing, and a lone afternoon punch begins no night", () => {
+		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 13:05:00")])).toEqual(["", ""]);
+		expect(days([P("2026-12-01 17:40:00"), P("2026-12-02 08:33:00")])).toEqual(["", ""]);
+	});
+
+	it("a morning on a day the site wrote with both its times stays on that day", () => {
+		const rows = [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")];
+		expect(placeNightOuts(rows, (emp, iso) => iso === "2026-12-02")[1].work_day).toBeUndefined();
+	});
+
+	it("one person's evening is never ended by somebody else's morning", () => {
+		expect(days([P("2026-12-01 20:21:00"), { ...P("2026-12-02 08:33:00"), employee: "F" }])).toEqual(["", ""]);
+	});
+
+	it("the month shows the night on the day it began, with its hours", () => {
+		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-08",
+			punches: [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")] });
+		const day = (iso) => out.rows.find((r) => r.iso === iso);
+		expect([day("2026-12-01").inAt, day("2026-12-01").outAt]).toEqual(["2026-12-01 20:21:00", "2026-12-02 08:33:00"]);
+		expect(day("2026-12-02").inAt).toBe("");
 	});
 });
 
