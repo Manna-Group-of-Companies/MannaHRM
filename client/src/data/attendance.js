@@ -178,7 +178,7 @@ export const DDA_COLS = [
   ["Overtime",       r => r.ot||"—",                   "mono"],
   /* Pending OT is not shown here (21 Nov 2026): reports show approved OT only,
      and approving is on Employee Attendance Regularization. */
-  ["Day Status",     r => r.status + (r.source === "punches" ? " *" : ""), ""],
+  ["Day Status",     r => (r.statusText || r.status) + (r.source === "punches" ? " *" : ""), ""],
 ];
 
 export const MB_LAYOUT = [["logo","With Logo"], ["shift","Show Shift Code"]];
@@ -189,7 +189,8 @@ export const MB_LAYOUT = [["logo","With Logo"], ["shift","Show Shift Code"]];
 export const MB_LETTER = {"Present":"P", "Absent":"A", "Half Day":"HD", "On Leave":"L",
                    "Work From Home":"WFH", "Holiday":"H"};
 
-export const MB_PAID = {P:1, HD:0.5, L:1, H:1, WFH:1, WO:1};
+/* OT is a worked Sunday: the full day it was before it had its own letter. */
+export const MB_PAID = {P:1, HD:0.5, L:1, H:1, WFH:1, WO:1, OT:1};
 
 export const SR_OUTPUTS = ["Excel","PDF","On screen"];
 

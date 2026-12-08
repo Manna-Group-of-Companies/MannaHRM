@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	ROSTER_STATES, dayAfter, dayPunches, daysOf, monthRoster, spanHours, workDateOf, workDayPunches,
+	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
 } from "../src/lib/roster.js";
 
 /* ---------------------------------------------------------------------------
@@ -89,6 +89,61 @@ describe("dayPunches", () => {
 		const gate = (t) => ({ time: t });
 		expect(dayPunches([gate("2026-08-03 08:29:00"), gate("2026-08-03 08:33:00")]))
 			.toEqual({ inAt: "2026-08-03 08:29:00", outAt: "" });
+	});
+
+	it("a leaving punched with the IN key is still the day's out", () => {
+		/* Hi-Tech's gate, HRI-053, 3 November 2026: 08:25 IN and 18:02 IN. Read
+		   by the key it was "in, never out"; Factor HR paid it as a full day. */
+		expect(dayPunches([IN("2026-11-03 08:25:39"), IN("2026-11-03 18:02:21")]))
+			.toEqual({ inAt: "2026-11-03 08:25:39", outAt: "2026-11-03 18:02:21" });
+	});
+
+	it("an arrival punched with the OUT key is still the day's in", () => {
+		expect(dayPunches([OUT("2026-11-03 08:25:00"), OUT("2026-11-03 18:02:00")]))
+			.toEqual({ inAt: "2026-11-03 08:25:00", outAt: "2026-11-03 18:02:00" });
+	});
+
+	it("an IN pressed just before the OUT at the end of the day does not move the out earlier", () => {
+		/* HRI-053, 10 November 2026: IN at 18:03, then OUT at 18:04. */
+		expect(dayPunches([IN("2026-11-10 08:25:18"), IN("2026-11-10 18:03:33"), OUT("2026-11-10 18:04:07")]))
+			.toEqual({ inAt: "2026-11-10 08:25:18", outAt: "2026-11-10 18:04:07" });
+	});
+
+	it("an IN and an OUT a few minutes apart are one finger read twice, not a four-minute day", () => {
+		expect(dayPunches([IN("2026-11-03 08:25:00"), OUT("2026-11-03 08:28:00")]))
+			.toEqual({ inAt: "2026-11-03 08:25:00", outAt: "" });
+	});
+
+	it("total hours count a part-minute as a whole one, as Factor HR does", () => {
+		/* HRI-053's week: Factor HR shows 09:35, 09:38 and 09:36. */
+		expect(spanHours("2026-11-04 08:26:23", "2026-11-04 18:00:44")).toBe("09:35");
+		expect(spanHours("2026-11-05 08:26:22", "2026-11-05 18:03:48")).toBe("09:38");
+		expect(spanHours("2026-11-06 08:26:21", "2026-11-06 18:01:49")).toBe("09:36");
+		expect(spanHours("2026-11-03 08:25:00", "2026-11-03 18:02:00")).toBe("09:37");
+		expect(dayMinutes("2026-11-04 08:26:23", "2026-11-04 18:00:44", null).workMin).toBe(575);
+	});
+
+	it("a punch after midnight by somebody who worked the day before is that day's Time Out", () => {
+		/* HPT-015, 3–4 November 2026: Factor HR shows 3 Nov as 05:15–01:12. */
+		const P = (t) => ({ employee: "E", time: t });
+		const out = monthRoster({ ...base, ym: "2026-11", today: "2026-11-17",
+			punches: [P("2026-11-03 05:15:00"), P("2026-11-03 16:58:00"), P("2026-11-04 01:12:00"), P("2026-11-05 08:29:00"), P("2026-11-05 20:30:00")] });
+		const day = (iso) => out.rows.find((r) => r.iso === iso);
+		expect([day("2026-11-03").inAt, day("2026-11-03").outAt]).toEqual(["2026-11-03 05:15:00", "2026-11-04 01:12:00"]);
+		expect(day("2026-11-04").inAt).toBe("");
+		expect([day("2026-11-05").inAt, day("2026-11-05").outAt]).toEqual(["2026-11-05 08:29:00", "2026-11-05 20:30:00"]);
+	});
+
+	it("an early punch with nothing the day before stays an arrival on its own day", () => {
+		const P = (t) => ({ employee: "E", time: t });
+		expect(placeLateOuts([P("2026-11-04 03:30:00")])[0].work_day).toBeUndefined();
+		expect(placeLateOuts([P("2026-11-03 09:00:00"), P("2026-11-04 04:10:00")])[1].work_day).toBeUndefined();
+		expect(placeLateOuts([P("2026-11-03 09:00:00"), P("2026-11-04 03:59:00")])[1].work_day).toBe("2026-11-03");
+	});
+
+	it("a lone OUT stays a leaving with its arrival missing", () => {
+		/* With one punch the key is all there is to go on. */
+		expect(dayPunches([OUT("2026-11-04 08:29:00")])).toEqual({ inAt: "", outAt: "2026-11-04 08:29:00" });
 	});
 });
 
@@ -179,12 +234,19 @@ describe("the month", () => {
 		expect(out.counts.full).toBe(1);
 	});
 
-	it("counts a day with one punch as partial, not as a full day", () => {
-		/* A day counts as worked only with a punch in *and* out. An open shift is
-		   not a complete day and is not payroll-ready. */
+	it("counts a past day with only a punch-in as absent, as Factor HR does", () => {
+		/* A day counts as worked only with a punch in *and* out. HR, 17 November
+		   2026: a past day with an arrival and no leaving is Absent, as on Factor
+		   HR, which payroll follows. */
 		const out = monthRoster({ ...base, punches: [IN("2026-08-03 08:22:00")] });
-		expect(dayOn(out, "2026-08-03").display).toBe("partial");
+		expect(dayOn(out, "2026-08-03").display).toBe("absent");
 		expect(dayOn(out, "2026-08-03").hours).toBe("");
+		expect(dayOn(out, "2026-08-03").inAt).toBe("2026-08-03 08:22:00");
+	});
+
+	it("counts today with only a punch-in as partial — they have not left yet", () => {
+		const out = monthRoster({ ...base, today: "2026-08-03", punches: [IN("2026-08-03 08:22:00")] });
+		expect(dayOn(out, "2026-08-03").display).toBe("partial");
 	});
 
 	it("separates a weekly off from a named holiday, which the rule does not", () => {
@@ -201,6 +263,40 @@ describe("the month", () => {
 		expect(dayOn(out, "2026-08-02").display).toBe("weekoff");
 		expect(dayOn(out, "2026-08-15").display).toBe("holiday");
 		expect(dayOn(out, "2026-08-15").holiday).toBe("Independence Day");
+	});
+
+	it("reads a worked Sunday as OT, and still counts it as the week off it is", () => {
+		/* HR, 8 December 2026: a word for everybody, not a rule. The day adds
+		   no OT hours and stays the week off it has been since 26 November. */
+		const out = monthRoster({
+			...base,
+			holidays: [{ holiday_date: "2026-08-02", description: "Sunday", weekly_off: 1 }],
+			punches: [IN("2026-08-02 08:22:00"), OUT("2026-08-02 17:25:00"),
+				IN("2026-08-03 08:22:00"), OUT("2026-08-03 17:25:00")],
+		});
+		const sun = dayOn(out, "2026-08-02");
+		expect(sun.offWorked).toBe(true);
+		expect(registerCode(sun)).toBe("OT");
+		expect(stateOf(sun).label).toBe("Sunday OT");
+		expect(sun.display).toBe("weekoff");
+		expect(sun.otMin).toBe(0);
+		expect(out.counts.full).toBe(1);
+		expect(out.counts.offWorked).toBe(1);
+		expect(registerCode(dayOn(out, "2026-08-03"))).toBe("P");
+	});
+
+	it("reads a worked Sunday as OT for somebody with no holiday list", () => {
+		const out = monthRoster({ ...base, punches: [IN("2026-08-02 08:22:00"), OUT("2026-08-02 17:25:00")] });
+		expect(registerCode(dayOn(out, "2026-08-02"))).toBe("OT");
+	});
+
+	it("does not call a Sunday with one punch, or nobody on it, OT", () => {
+		const hol = [{ holiday_date: "2026-08-02", description: "Sunday", weekly_off: 1 },
+			{ holiday_date: "2026-08-09", description: "Sunday", weekly_off: 1 }];
+		const out = monthRoster({ ...base, holidays: hol, punches: [IN("2026-08-02 08:22:00")] });
+		expect(dayOn(out, "2026-08-02").offWorked).toBe(false);
+		expect(registerCode(dayOn(out, "2026-08-09"))).toBe("WO");
+		expect(out.counts.offWorked).toBe(0);
 	});
 
 	it("lets a punch beat an approved leave record", () => {

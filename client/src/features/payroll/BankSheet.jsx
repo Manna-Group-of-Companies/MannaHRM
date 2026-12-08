@@ -7,7 +7,7 @@ import { loadCompanyInfo } from "@/api/salarysheet";
 import { bankSheet } from "@/lib/banksheet";
 import { bankSheetXlsx } from "@/lib/banksheetxlsx";
 import { transferQuestion, transferStep } from "@/lib/banktransfer";
-import { entryFor, periodOf, runState } from "@/lib/payroll";
+import { entriesWithDrafts, entryFor, periodOf, runState } from "@/lib/payroll";
 import { lastMonth, monthChoices } from "@/lib/payrollrun";
 import { periodLabel } from "@/lib/salarysheet";
 import { MONTHS, thisMonth } from "@/lib/format";
@@ -121,7 +121,10 @@ export default function BankSheet() {
 	async function onTransferred() {
 		setBusy("transfer"); setMsg(null);
 		try {
-			await submitSalarySlips(entry.name);
+			/* Every run of the month with drafts: the late slips are on one of
+			   their own (lib/payroll.js entriesWithDrafts). */
+			const runs = entriesWithDrafts(pay.entries, pay.slips);
+			for (const e of runs.length ? runs : [entry]) await submitSalarySlips(e.name);
 			setSent(true);
 			say("ok", `${label}'s salary is marked transferred. The payslips are being made.`);
 		} catch (e) {

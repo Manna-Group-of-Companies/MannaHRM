@@ -3309,6 +3309,7 @@
   table.muster th.d, table.muster td.d { @apply px-[.2rem] py-[.3rem] text-center font-mono text-tiny; }
   table.muster th.d small { @apply block text-micro font-normal text-ink-3; }
   table.muster td.d.wo  { @apply bg-skip-wash text-skip font-semibold; }
+  table.muster td.d.ot  { @apply bg-live-wash text-live; }
   /* App Punches' grid: a whole day, a punch missing, and — on either — a punch
      the server put outside the fence, in the one colour that means trouble. */
   table.muster td.d.full { @apply bg-live-wash text-live; }
@@ -4028,6 +4029,8 @@
      dot is hollow: it is a question about the day rather than a fact. */
   .rgc.unappr  { @apply text-part; box-shadow: inset 0 0 0 1px rgb(var(--part)); }
   .rgc.holiday, .rgc.weekoff { @apply bg-skip-wash text-skip; }
+  /* A worked Sunday: a full day's green, and bold so OT is found along a row. */
+  .rgc.ot { @apply font-bold; }
   /* A correction filed against the day, whatever it was decided as. A bar
      under the code rather than a second colour: the state is still the day's. */
   .rgc.ar { box-shadow: inset 0 -3px 0 rgb(var(--part)); }

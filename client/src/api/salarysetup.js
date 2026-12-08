@@ -23,8 +23,14 @@ export async function loadSetup(company) {
 		attempt(() => listAll("Salary Component", ["name", "type", "salary_component_abbr", "disabled", "depends_on_payment_days"], [["disabled", "=", 0]], 500)),
 		attempt(() => listAll("Salary Structure", ["name", "company", "docstatus", "is_active", "payroll_frequency"],
 			[["docstatus", "=", 1], ...co], 500)),
-		attempt(() => listAll("Salary Structure Assignment", ["name", "employee", "employee_name", "salary_structure", "from_date", "base", "company", "docstatus"],
-			[["docstatus", "=", 1], ...co], 500)),
+		/* With the cash on top of the salary (the upload's Cash ₹), and without
+		   it on a site that does not have the field yet. */
+		attempt(() => {
+			const f = ["name", "employee", "employee_name", "salary_structure", "from_date", "base", "company", "docstatus"];
+			const where = [["docstatus", "=", 1], ...co];
+			return listAll("Salary Structure Assignment", [...f, "custom_cash_amount"], where, 500)
+				.catch((e) => (e.status === 403 ? Promise.reject(e) : listAll("Salary Structure Assignment", f, where, 500)));
+		}),
 		/* Health insurance runs as a recurring Additional Salary (lib/salaryupload.js). */
 		attempt(() => listAll("Additional Salary", ["name", "employee", "salary_component", "amount", "from_date", "to_date", "is_recurring", "docstatus"],
 			[["is_recurring", "=", 1], ["docstatus", "=", 1], ...co], 500)),

@@ -98,33 +98,33 @@ const stampMs = (t) => Date.parse(String(t).replace(" ", "T"));
     four rows on a day, and a pair taken in arrival order would report the
     second read as the punch-out — a nine-hour day as four minutes.
 
-    **A day with no direction on any punch is its first and its last.** Most
-    gates here report every punch as `0` and the bridge sends no log type
-    (CLAUDE.md §5); read as all arrivals, a whole day at the gate was "in, never
-    out". First and last is what hrms's own default pairing does with them —
-    except that a last within DOUBLE_READ_MS of the first is the same finger
-    read twice, and the day stays in-only: a missing leaving shown as missing
-    gets corrected, and one hidden inside a full day does not. */
+    **The first punch is the in and the last is the out, whatever key was
+    pressed** (16 November 2026, as the phone app's `pair` has since 1 October).
+    Keys are pressed wrong: Hi-Tech's gate sent SACHIN THITHIO's 18:02 leaving
+    as IN on four days of one week, and trusting the key drew each of them as
+    "in, never out" while Factor HR, reading the same machine, paid them full.
+    Which day a punch belongs to is settled before this, by `workDateOf`, so
+    inside the day only the order is needed.
+
+    A last punch within DOUBLE_READ_MS of the first is the same finger read
+    twice, and the day keeps one side only: a missing leaving shown as missing
+    gets corrected, and one hidden inside a full day does not. That one side is
+    the in, unless every punch says OUT — a lone leaving is the only time the
+    key is all there is to go on. */
 export function dayPunches(rows) {
-	let inAt = "";
-	let outAt = "";
 	/* A punch HR superseded on Attendance Regularization. It is kept — a
 	   punch is evidence and is never deleted — but marked the way hrms's
 	   shift job reads it, so the day is built without it. See
 	   lib/punchedit.js. */
-	const live = rows.filter((c) => c.time && !Number(c.skip_auto_attendance));
-	const typed = live.some((c) => c.log_type === "IN" || c.log_type === "OUT");
-	for (const c of live) {
-		const t = String(c.time);
-		if (typed && c.log_type === "OUT") {
-			if (!outAt || t > outAt) outAt = t;
-		} else if (!inAt || t < inAt) {
-			inAt = t;
-		}
-		if (!typed && (!outAt || t > outAt)) outAt = t;
-	}
-	if (!typed && outAt && stampMs(outAt) - stampMs(inAt) <= DOUBLE_READ_MS) outAt = "";
-	return { inAt, outAt };
+	const live = rows
+		.filter((c) => c.time && !Number(c.skip_auto_attendance))
+		.map((c) => ({ t: String(c.time), out: c.log_type === "OUT" }))
+		.sort((a, b) => a.t.localeCompare(b.t));
+	if (!live.length) return { inAt: "", outAt: "" };
+	const first = live[0].t;
+	const last = live[live.length - 1].t;
+	if (stampMs(last) - stampMs(first) > DOUBLE_READ_MS) return { inAt: first, outAt: last };
+	return live.every((c) => c.out) ? { inAt: "", outAt: last } : { inAt: first, outAt: "" };
 }
 
 /** `dayPunches` for the work day `iso`. Where the earliest punch it holds is
@@ -171,17 +171,60 @@ export function workDateOf(punch, shiftOn) {
 	return s != null && e != null && e <= s ? prev : iso;
 }
 
+/** Before this hour, a punch is the night's late leaving, not a morning arrival. */
+export const LATE_OUT_BEFORE = "04:00";
+
+/**
+ * A punch after midnight, by somebody who worked the day before, ends that
+ * day (17 November 2026, as Factor HR has it).
+ *
+ * In at 08:30 and out at 01:12 the next morning: Factor HR shows 08:30–01:12
+ * on the first day. Left on its own date, 01:12 became the next day's
+ * "arrival" and the first day lost its leaving — HPT-015, 069, 079, 095,
+ * 099(BMS) and 108 in the first two weeks of November. So a punch before
+ * LATE_OUT_BEFORE is placed on the previous day (`work_day`, which
+ * `workDateOf` honours) when that person has a punch at or after
+ * LATE_OUT_BEFORE on the previous day, whatever key was pressed. A night
+ * shift's leaving is already placed by its shift window; this is for the
+ * day worker who stayed late. Anything already placed is left alone.
+ *
+ * Any number of people, any order; hands back the same rows, those it moved
+ * with `work_day` set. Anything that is not a list is handed back.
+ */
+export function placeLateOuts(rows) {
+	if (!Array.isArray(rows)) return rows;
+	const worked = new Set();
+	for (const r of rows) {
+		const t = String((r && r.time) || "");
+		if (t.length >= 16 && t.slice(11, 16) >= LATE_OUT_BEFORE && !Number(r.skip_auto_attendance)) {
+			worked.add(`${r.employee || ""}|${t.slice(0, 10)}`);
+		}
+	}
+	return rows.map((r) => {
+		const t = String((r && r.time) || "");
+		if (!r || r.work_day || t.length < 16 || t.slice(11, 16) >= LATE_OUT_BEFORE) return r;
+		const prev = nextIso(t.slice(0, 10), -1);
+		return worked.has(`${r.employee || ""}|${prev}`) ? { ...r, work_day: prev } : r;
+	});
+}
+
 /** Hours between two `YYYY-MM-DD HH:MM:SS` stamps, as `H:MM`.
 
     Their column reads `09:07` for nine hours and seven minutes, which is the
     same shape as a clock time and is not one — worth knowing before somebody
-    compares it against Time In. */
+    compares it against Time In.
+
+    **A part-minute counts as a whole one** (16 November 2026, asked for by HR):
+    Factor HR shows 08:26:23 to 18:00:44 as 09:35, not 09:34, and so does this.
+    Rounding up is also the safe direction — it can only credit the worker. */
+const workedMinutes = (ms) => Math.ceil(ms / 60000);
+
 export function spanHours(inAt, outAt) {
 	if (!inAt || !outAt) return "";
 	const a = Date.parse(String(inAt).replace(" ", "T"));
 	const b = Date.parse(String(outAt).replace(" ", "T"));
 	if (!isFinite(a) || !isFinite(b) || b <= a) return "";
-	const mins = Math.round((b - a) / 60000);
+	const mins = workedMinutes(b - a);
 	return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 }
 
@@ -248,7 +291,7 @@ export function dayMinutes(inAt, outAt, window) {
 	const outM = outAt ? clockMinutes(String(outAt).slice(11, 16)) : null;
 	const a = inAt ? Date.parse(String(inAt).replace(" ", "T")) : NaN;
 	const b = outAt ? Date.parse(String(outAt).replace(" ", "T")) : NaN;
-	const work = isFinite(a) && isFinite(b) && b > a ? Math.round((b - a) / 60000) : 0;
+	const work = isFinite(a) && isFinite(b) && b > a ? workedMinutes(b - a) : 0;
 	const paired = work > 0;
 	return {
 		workMin: work,
@@ -290,7 +333,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 		return a ? (windows || {})[a.shift_type] || null : window;
 	};
 	const byDay = new Map();
-	for (const c of punches || []) {
+	for (const c of placeLateOuts(punches || [])) {
 		const d = workDateOf(c, shiftOf);
 		if (!d) continue;
 		if (!byDay.has(d)) byDay.set(d, []);
@@ -341,6 +384,9 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			iso,
 			status,
 			display,
+			/* A worked Sunday reads OT, and is still counted as the week off
+			   it is — see `workedOffDay`. */
+			offWorked: workedOffDay(iso, h, status === PRESENT),
 			shift: dayShift,
 			assigned: Boolean(asg),
 			inAt,
@@ -380,6 +426,8 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 	const counts = {};
 	for (const st of ROSTER_STATES) counts[st.key] = 0;
 	for (const r of rows) counts[r.display] = (counts[r.display] || 0) + 1;
+	/* Inside `weekoff`, not beside it: the states still add up to the month. */
+	counts.offWorked = rows.filter((r) => r.offWorked).length;
 	/* The month's time, beside its days: hours worked, overtime, and how many
 	   days started late and ended early. */
 	counts.workMin = rows.reduce((a, r) => a + r.workMin, 0);
@@ -409,6 +457,14 @@ export const REGISTER_CODE = {
 	full: "P", partial: "½", absent: "A", leave: "L",
 	unappr: "L?", holiday: "H", weekoff: "WO", unmarked: "",
 };
+
+/** A worked Sunday on the key: drawn in a worked day's colour, with its own letters. */
+export const OT_STATE = { key: "full ot", label: "Sunday OT" };
+
+/** A day's state, and the code its cell prints — OT for a worked Sunday. */
+export const stateOf = (d) => (d.offWorked ? OT_STATE
+	: ROSTER_STATES.find((x) => x.key === d.display) || ROSTER_STATES[7]);
+export const registerCode = (d) => (d.offWorked ? OT_DAY : REGISTER_CODE[d.display]);
 
 const byEmployee = (rows) => {
 	const m = new Map();
@@ -451,4 +507,28 @@ export function monthRegister({ ym, people, punches, leave, corrections, holiday
 export function isSunday(iso) {
 	const d = new Date(String(iso || "").slice(0, 10) + "T00:00:00");
 	return !Number.isNaN(d.getTime()) && d.getDay() === 0;
+}
+
+/** What a worked Sunday prints, on every screen and file. */
+export const OT_DAY = "OT";
+
+/**
+ * A Sunday somebody worked reads OT, for everybody (HR, 8 December 2026).
+ *
+ * **A word and nothing else.** Since 26 November 2026 a punched Sunday is
+ * still the week off, with its times kept; this only says OT where that said
+ * WO. The day is counted as it was, and it adds no OT hours — those are the
+ * approved Employee Overtime rows (lib/overtime.js). So this is asked beside
+ * the day's status, never instead of it.
+ *
+ * A weekly off on the person's own list counts the same, for a list whose
+ * off day is not Sunday. A half day or a lone punch is not OT: it keeps the
+ * word that gets it corrected.
+ *
+ * @param {string} iso
+ * @param {object} [holiday] the day's Holiday List row, if it has one
+ * @param {boolean} worked   a full day: both punches, or Present on the site
+ */
+export function workedOffDay(iso, holiday, worked) {
+	return Boolean(worked) && (isSunday(iso) || Boolean(holiday && Number(holiday.weekly_off)));
 }

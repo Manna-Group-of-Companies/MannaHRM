@@ -12,11 +12,18 @@ import { amountOf, plain } from "@/lib/basepayimport";
      read off the structure they are on, never off a second flag on their
      record that could say otherwise (install.py, the 20 September note).
    - **The salary is the base** on a new Salary Structure Assignment.
-   - **The bank and cash split is stored on the Employee** (`salary_mode`,
-     `custom_bank_percent`, `custom_bank_amount`). It is how the net is paid
-     and nothing else: PF and ESI are worked out on the full salary whatever
-     share goes by bank. There is deliberately no way to work them out on the
-     bank part alone — that would under-report the wage to EPFO and ESIC.
+   - **Bank ₹ (or Bank %) is stored on the Employee** (`salary_mode`,
+     `custom_bank_percent`, `custom_bank_amount`): the part of the salary paid
+     by bank, the rest of it in cash. It is how the net is paid and nothing
+     else: PF and ESI are worked out on the full salary whatever share goes by
+     bank. There is deliberately no way to work them out on the bank part
+     alone — that would under-report the wage to EPFO and ESIC.
+   - **Cash ₹ is cash on top of the salary** (HR, 16 November 2026: "use the
+     same Cash field, not another one"), kept on the salary record
+     (`Salary Structure Assignment.custom_cash_amount`, install.py) — not on
+     the slip, no PF or ESI on it. Until that day the column was the cash part
+     of the salary, Bank + Cash adding up to it; a sheet filled that way reads
+     differently now, and `planUpload` says so when a row looks like one.
 
    **EPF is one of two calculations, chosen once per company** (HR, 10 October
    2026): Basic + DA is the whole salary, or half of it, and EPF wages are that
@@ -116,13 +123,15 @@ export function findUploadColumns(table) {
 	return null;
 }
 
-/** How one person's salary is handed over, from whichever of Bank %, Bank ₹,
-    Cash % and Cash ₹ the row fills. `null` when none is filled — the record is
-    then left as it is, since a blank cell never clears a value.
+/** How one person's salary is handed over, from whichever of Bank %, Bank ₹
+    and Cash % the row fills — the rest of the salary is paid in cash. Cash ₹
+    is not part of it: that is cash on top of the salary (the header). `null`
+    when none is filled — the record is then left as it is, since a blank cell
+    never clears a value.
     @returns {{mode: "Bank"|"Cash", percent: number, amount: number}|{error: string}|null} */
-export function splitOf({ salary, bankPct, bank, cashPct, cash }) {
+export function splitOf({ salary, bankPct, bank, cashPct }) {
 	const blank = (v) => String(plain(v)).trim() === "";
-	const filled = { bankPct: !blank(bankPct), bank: !blank(bank), cashPct: !blank(cashPct), cash: !blank(cash) };
+	const filled = { bankPct: !blank(bankPct), bank: !blank(bank), cashPct: !blank(cashPct) };
 	if (!Object.values(filled).some(Boolean)) return null;
 
 	let share = null;   // the bank's part, as a percentage
@@ -131,18 +140,11 @@ export function splitOf({ salary, bankPct, bank, cashPct, cash }) {
 	else if (filled.cashPct) share = 100 - rateOf(cashPct);
 	if (share !== null) {
 		if (!(share >= 0 && share <= 100)) return { error: "the bank or cash percentage is not between 0 and 100" };
-		if (filled.cash) {
-			const c = amountOf(cash);
-			if (!near(c, salary * (1 - share / 100))) return { error: `${said(share)}% by bank leaves ₹${said(salary * (1 - share / 100))} in cash, but the sheet says ₹${plain(cash)}` };
-		}
 	} else {
-		const b = filled.bank ? amountOf(bank) : NaN;
-		const c = filled.cash ? amountOf(cash) : NaN;
-		if (filled.bank && !(b >= 0)) return { error: `the bank amount "${plain(bank)}" is not a number` };
-		if (filled.cash && !(c >= 0)) return { error: `the cash amount "${plain(cash)}" is not a number` };
-		if (filled.bank && filled.cash && !near(b + c, salary)) return { error: `bank ₹${said(b)} and cash ₹${said(c)} add up to ₹${said(b + c)}, not the salary ₹${said(salary)}` };
-		amount = filled.bank ? b : salary - c;
-		if (amount < 0 || amount > salary + 1) return { error: `the bank and cash amounts do not fit inside the salary ₹${said(salary)}` };
+		const b = amountOf(bank);
+		if (!(b >= 0)) return { error: `the bank amount "${plain(bank)}" is not a number` };
+		if (b > salary + 1) return { error: `the bank amount ₹${said(b)} is more than the salary ₹${said(salary)}` };
+		amount = b;
 	}
 
 	if (share === 100 || (amount !== null && near(amount, salary))) return { mode: "Bank", percent: 100, amount: 0 };
@@ -172,6 +174,20 @@ export function companyMethod(structures, company) {
 	}
 	if (seen.size > 1) return "mixed";
 	return [...seen][0] || "";
+}
+
+/** The rupees of a salary paid by bank: the sheet's split when it gives one,
+    else what the Employee record already says. */
+export function bankPart(split, p, salary) {
+	const s = split || (p && {
+		mode: p.salary_mode === "Cash" ? "Cash" : "Bank",
+		percent: num(p.custom_bank_percent) || (num(p.custom_bank_amount) > 0 ? 0 : 100),
+		amount: num(p.custom_bank_amount),
+	});
+	if (!s) return salary;
+	if (s.mode === "Cash") return 0;
+	if (s.percent) return salary * s.percent / 100;
+	return Math.min(salary, num(s.amount));
 }
 
 /** The split in words, for the preview. */
@@ -374,14 +390,17 @@ export function planUpload(table, ctx) {
 		const esi = rateOf(cell(row, "esi"));
 		if (!(pf >= 0 && pf <= 100)) { bad(`the PF % "${plain(cell(row, "pf"))}" is not a percentage between 0 and 100`); continue; }
 		if (!(esi >= 0 && esi <= 100)) { bad(`the ESI % "${plain(cell(row, "esi"))}" is not a percentage between 0 and 100`); continue; }
-		const split = splitOf({ salary, bankPct: cell(row, "bankPct"), bank: cell(row, "bank"), cashPct: cell(row, "cashPct"), cash: cell(row, "cash") });
+		const split = splitOf({ salary, bankPct: cell(row, "bankPct"), bank: cell(row, "bank"), cashPct: cell(row, "cashPct") });
 		if (split && split.error) { bad(split.error); continue; }
 		const rawIns = String(plain(cell(row, "insurance"))).trim();
 		const ins = rawIns === "" ? null : amountOf(rawIns);
 		if (ins !== null && !(ins >= 0)) { bad(`the health insurance "${rawIns}" is not an amount`); continue; }
 		if (ins !== null && ins >= salary) { bad(`the health insurance ₹${said(ins)} is not less than the salary`); continue; }
+		const rawBeside = String(plain(cell(row, "cash"))).trim();
+		const beside = rawBeside === "" ? null : amountOf(rawBeside);
+		if (beside !== null && !(beside >= 0)) { bad(`the cash "${rawBeside}" is not an amount`); continue; }
 
-		cand.push({ row: r + 1, who, p, salary, pf, esi, split, ins });
+		cand.push({ row: r + 1, who, p, salary, pf, esi, split, ins, beside });
 	}
 
 	/* One row a person. Two rows for somebody are a sheet that has not been
@@ -412,10 +431,26 @@ export function planUpload(table, ctx) {
 			notes.push(`Health insurance is already ₹${num(insNow.amount).toLocaleString("en-IN")} a month from ${insNow.from_date}. That is not changed here.`);
 		}
 		if (c.pf > 0 && c.salary * methodOf(method).share > PF_CEILING) notes.push(`EPF is worked out on ₹${PF_CEILING.toLocaleString("en-IN")}, the ceiling.`);
+		/* Cash ₹ is cash on top of the salary, on the salary record — the new
+		   one, or the one in force (it may change after submit; install.py).
+		   Blank leaves it; 0 clears it. */
+		const cashNow = now ? num(now.custom_cash_amount) : 0;
+		/* A sheet filled before 16 November 2026 meant the cash part of the
+		   salary here, Bank + Cash adding up to it. Read now, that cash would
+		   be paid twice — so a row that adds up that way is said, not refused:
+		   ₹12,000 bank of ₹20,000 with ₹8,000 on top is a real case too. */
+		const bankNow = bankPart(c.split, c.p, c.salary);
+		if (c.beside > 0 && bankNow < c.salary && near(bankNow + c.beside, c.salary)) {
+			notes.push(`Cash ₹${c.beside.toLocaleString("en-IN")} is paid on top of the salary, beside the ₹${(c.salary - bankNow).toLocaleString("en-IN")} of it not paid by bank. Leave Cash empty if it was meant as that part.`);
+		}
+		const cashSet = c.beside === null ? null
+			: !now ? (c.beside > 0 ? c.beside : null)
+				: Math.round(c.beside * 100) !== Math.round(cashNow * 100) ? c.beside : null;
 		lines.push({
 			row: c.row, employee: c.p.name, code: c.p.employee_number || c.p.name, name: c.p.employee_name || c.p.name,
 			salary: c.salary, pf: c.pf, esi: c.esi, split: c.split, structure,
-			assign: !now, current: now ? { structure: now.salary_structure, base: num(now.base) } : null,
+			assign: !now, current: now ? { name: now.name, structure: now.salary_structure, base: num(now.base), cash: cashNow } : null,
+			cashBeside: c.beside, cashSet,
 			insurance: c.ins, insure: Boolean(c.ins > 0 && !insNow), insuranceNow: insNow ? num(insNow.amount) : null,
 			patch, notes,
 		});
@@ -446,11 +481,14 @@ export function lineAction(l) {
 	if (l.assign) bits.push("new salary");
 	if (Object.keys(l.patch).length) bits.push("bank and cash");
 	if (l.insure) bits.push("health insurance");
+	if (l.cashSet !== null && l.cashSet !== undefined) bits.push("cash");
 	return bits.length ? bits.join(" + ") : "no change";
 }
 
 /** Everybody the save will touch. */
-export const toSave = (plan) => (plan && plan.ok ? plan.lines.filter((l) => l.assign || l.insure || Object.keys(l.patch).length) : []);
+export const toSave = (plan) => (plan && plan.ok
+	? plan.lines.filter((l) => l.assign || l.insure || Object.keys(l.patch).length || (l.cashSet !== null && l.cashSet !== undefined))
+	: []);
 
 /** Each saved line read back off the site: what does not say what the sheet said.
     @param after {assignments, employees} as read after the save */
@@ -466,6 +504,14 @@ export function verifyUpload(lines, after) {
 			const got = insuranceNow(after.insurance).get(l.employee);
 			if (!got) wrong.push({ employee: l.employee, name: l.name, text: "has no health insurance deduction on the site" });
 			else if (!near(num(got.amount), l.insurance)) wrong.push({ employee: l.employee, name: l.name, text: `has health insurance ₹${num(got.amount)} on the site, not ₹${l.insurance}` });
+		}
+		if (l.cashSet !== null && l.cashSet !== undefined) {
+			const got = (after.assignments || [])
+				.filter((a) => a.employee === l.employee && Number(a.docstatus ?? 1) === 1)
+				.sort((a, b) => String(b.from_date).localeCompare(String(a.from_date)))[0];
+			if (!got || Math.round(num(got.custom_cash_amount) * 100) !== Math.round(l.cashSet * 100)) {
+				wrong.push({ employee: l.employee, name: l.name, text: `has cash ₹${num(got && got.custom_cash_amount)} on top of the salary on the site, not ₹${l.cashSet}` });
+			}
 		}
 		const e = (after.employees || []).find((x) => x.name === l.employee) || {};
 		for (const [k, v] of Object.entries(l.patch)) {
@@ -487,11 +533,13 @@ export function uploadRow(p, assignments, insurance = []) {
 		.filter((a) => a.employee === p.name && Number(a.docstatus ?? 1) === 1)
 		.sort((a, b) => String(b.from_date).localeCompare(String(a.from_date)))[0];
 	const base = now ? num(now.base) : null;
-	let bank = null; let cash = null;
+	let bank = null;
 	if (base) {
 		const pct = num(p.custom_bank_percent); const amt = num(p.custom_bank_amount);
-		if (p.salary_mode === "Cash") { bank = 0; cash = base; } else if (pct === 100) { bank = base; cash = 0; } else if (!pct && amt > 0) { bank = amt; cash = Math.max(0, base - amt); }
+		if (p.salary_mode === "Cash") bank = 0; else if (pct === 100) bank = base; else if (!pct && amt > 0) bank = amt;
 	}
+	/* Cash ₹ is the cash on top of the salary, off the salary record. */
+	const cash = now && num(now.custom_cash_amount) > 0 ? num(now.custom_cash_amount) : null;
 	const rates = now ? ratesOf(now.salary_structure) : null;
 	const ins = insuranceNow(insurance).get(p.name);
 	return [p.employee_number || p.name, p.employee_name || "", p.department || "", base, bank, cash, rates ? rates.pf : null, rates ? rates.esi : null, ins ? num(ins.amount) : null];

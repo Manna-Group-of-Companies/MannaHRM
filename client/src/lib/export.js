@@ -52,6 +52,95 @@ export function sheetNames(titles) {
    half hours early, with no zone to say so. */
 const stamp = nowStamp;
 
+/* A sheet the way Factor HR writes one (lib/fhreport.js): its bold lines,
+   two empty rows, a bold centred heading row frozen under it, then the rows —
+   Calibri 11, no fills, no borders. `formats` is a number format per column
+   index, `headFormat` the one for a heading that is a Date. */
+const CALIBRI = { name: "Calibri", size: 11 };
+/* Each report's own variations, as their files have them: `lines` are strings
+   (all bold) or `{text, bold}`; `lineCol` is the column they sit in (In / Out
+   Activities puts them in C); `gap` the empty rows before the heading (two
+   unless said); `borders` draws thin borders on the heading and the rows. A
+   `{text, hyperlink}` cell is a link. `headTop` is `[{text, from, to}]`, a
+   heading over columns `from`..`to` (0-based): the heading is then two rows,
+   and every other column's spans both. A row that is `{band: [[col, text,
+   bold], ...]}` is a line across the table — Daily Attendance Detail's
+   "Employee Code: … Name: …" over each person's days. */
+/* Excel has no time zone: ExcelJS writes a Date's UTC clock, so local midnight
+   on 1 November, written in India, was 31 October 18:30 in the file — a day
+   heading one day early and a punch five and a half hours early. A Date goes
+   in as the UTC instant that reads as its own local clock. */
+const wallClock = (v) => (v instanceof Date && !Number.isNaN(v.getTime())
+	? new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds()))
+	: v);
+
+function factohrSheet(ws, sh) {
+	const col = sh.lineCol || 1;
+	for (const line of sh.lines || []) {
+		const l = typeof line === "string" ? { text: line, bold: true } : line;
+		const row = ws.addRow([]);
+		row.getCell(col).value = l.text;
+		row.getCell(col).font = { ...CALIBRI, bold: Boolean(l.bold) };
+	}
+	for (let i = 0; i < (sh.gap ?? 2); i++) ws.addRow(i === 0 ? [""] : []);
+	const edge = { style: "thin" };
+	const box = { top: edge, left: edge, bottom: edge, right: edge };
+	const top = sh.headTop ? ws.addRow([]) : null;
+	const head = ws.addRow(sh.head.map(wallClock));
+	if (top) {
+		const under = new Set();
+		for (const g of sh.headTop) {
+			top.getCell(g.from + 1).value = g.text;
+			if (g.to > g.from) ws.mergeCells(top.number, g.from + 1, top.number, g.to + 1);
+			for (let i = g.from; i <= g.to; i++) under.add(i);
+		}
+		sh.head.forEach((h, i) => {
+			if (under.has(i)) return;
+			top.getCell(i + 1).value = wallClock(h);
+			ws.mergeCells(top.number, i + 1, head.number, i + 1);
+		});
+	}
+	for (const row of top ? [top, head] : [head]) {
+		for (let i = 1; i <= sh.head.length; i++) {
+			const c = row.getCell(i);
+			if (!top && c.value == null) continue;
+			c.font = { ...CALIBRI, bold: true };
+			c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+			if (sh.borders) c.border = box;
+			if (c.value instanceof Date && sh.headFormat) c.numFmt = sh.headFormat;
+		}
+	}
+	ws.views = [{ state: "frozen", ySplit: head.number }];
+	for (const cells of sh.rows) {
+		if (cells.band) {
+			const r = ws.addRow([]);
+			for (const [col, text, bold] of cells.band) {
+				r.getCell(col).value = text;
+				r.getCell(col).font = { ...CALIBRI, bold: Boolean(bold) };
+			}
+			if (sh.borders) {
+				for (let i = 1; i <= sh.head.length; i++) {
+					r.getCell(i).border = { top: edge, bottom: edge, ...(i === 1 ? { left: edge } : {}), ...(i === sh.head.length ? { right: edge } : {}) };
+				}
+			}
+			continue;
+		}
+		ws.addRow(cells.map(wallClock)).eachCell({ includeEmpty: Boolean(sh.borders) }, (c, ci) => {
+			c.font = c.value && c.value.hyperlink ? { ...CALIBRI, underline: true, color: { argb: "FF0563C1" } } : CALIBRI;
+			if (sh.borders) c.border = box;
+			if (typeof c.value === "string" && c.value.includes("\n")) c.alignment = { wrapText: true, vertical: "top" };
+			const f = sh.formats && sh.formats[ci - 1];
+			if (f && c.value instanceof Date) c.numFmt = f;
+		});
+	}
+	const len = (v) => (v instanceof Date ? 12 : v && v.text ? v.text.length : Math.max(...String(v ?? "").split("\n").map((s) => s.length)));
+	sh.head.forEach((h, i) => {
+		let w = h instanceof Date ? 14 : Math.min(String(h).length, 18);
+		for (const r of sh.rows) if (!r.band) w = Math.max(w, len(r[i]));
+		ws.getColumn(i + 1).width = Math.min(Math.max(w + 2, 9), 50);
+	});
+}
+
 /** One workbook, one worksheet per sheet. */
 export async function sheetsXlsx(sheets, name) {
 	const ExcelJS = (await import("exceljs")).default;
@@ -65,6 +154,7 @@ export async function sheetsXlsx(sheets, name) {
 		const ws = wb.addWorksheet(names[si], {
 			pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
 		});
+		if (sh.factohr) return factohrSheet(ws, sh);
 		const banner = (text, font) => {
 			const r = ws.addRow([text]);
 			if (width > 1) ws.mergeCells(r.number, 1, r.number, width);
@@ -153,7 +243,10 @@ export async function sheetsPdf(sheets, name) {
 			startY: y + 6,
 			margin: { left: M, right: M, bottom: M + 10 },
 			head: [sh.head.map(pdfText)],
-			body: sh.rows.length ? sh.rows.map((r) => r.map(pdfText)) : [[{ content: "No rows.", colSpan: Math.max(sh.head.length, 1) }]],
+			/* A band row (lib/fhreport.js) is one bold line across the table. */
+			body: sh.rows.length ? sh.rows.map((r) => (r.band
+				? [{ content: pdfText(r.band.map((b) => b[1]).join("  ")), colSpan: sh.head.length, styles: { fontStyle: "bold" } }]
+				: r.map(pdfText))) : [[{ content: "No rows.", colSpan: Math.max(sh.head.length, 1) }]],
 			styles: { fontSize: sh.head.length > 10 ? 6.5 : 8, cellPadding: 3, overflow: "linebreak" },
 			headStyles: { fillColor: sh.color || rgbOf(sh.headFill) || [47, 84, 150], textColor: 255 },
 			alternateRowStyles: { fillColor: sh.tint || rgbOf(sh.zebra) || [245, 247, 250] },
@@ -191,7 +284,18 @@ export async function sheetsPdf(sheets, name) {
 /* jsPDF's built-in fonts are WinAnsi only. A character outside it — an emoji,
    a Tamil or Malayalam name — prints as a run of garbage glyphs rather than
    failing, so it is swapped for `?`, which at least reads as "not shown". */
+const PDF_DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const PDF_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function pdfText(v) {
+	/* A Factor HR style sheet carries real dates (lib/fhreport.js); the PDF
+	   writes them as Excel shows them, not as a JavaScript Date prints. */
+	if (v instanceof Date) {
+		const day = `${PDF_DAY[v.getDay()]} ${String(v.getDate()).padStart(2, "0")}-${PDF_MON[v.getMonth()]}-${String(v.getFullYear()).slice(2)}`;
+		const t = v.getHours() || v.getMinutes() || v.getSeconds()
+			? ` ${[v.getHours(), v.getMinutes(), v.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":")}` : "";
+		return day + t;
+	}
+	if (v && typeof v === "object" && "text" in v) return pdfText(v.text);
 	return String(v ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
 		.replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff–—•…]/g, "?");
 }

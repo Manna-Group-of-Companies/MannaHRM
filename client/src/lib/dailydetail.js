@@ -20,7 +20,7 @@
    --------------------------------------------------------------------------- */
 
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { isSunday, minutesText, workDateOf, workDayPunches } from "./roster.js";
+import { OT_DAY, isSunday, minutesText, placeLateOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
@@ -57,12 +57,13 @@ export const DURATION_HEADS = new Set(["Work Duration", "Late Coming By", "Early
 export const durationWords = (text) =>
 	String(text).replace(/\b(\d+):(\d{2})\b/g, (all, h, m) => minutesText(Number(h) * 60 + Number(m)) || "0m");
 
-/** Minutes between two `YYYY-MM-DD HH:MM:SS` stamps; null when out is not after in. */
+/** Minutes between two `YYYY-MM-DD HH:MM:SS` stamps; null when out is not after in.
+    A part-minute counts as a whole one, as on Factor HR and `spanHours`. */
 function spanMinutes(a, b) {
 	if (!a || !b) return null;
 	const x = Date.parse(String(a).replace(" ", "T"));
 	const y = Date.parse(String(b).replace(" ", "T"));
-	return isFinite(x) && isFinite(y) && y > x ? Math.round((y - x) / 60000) : null;
+	return isFinite(x) && isFinite(y) && y > x ? Math.ceil((y - x) / 60000) : null;
 }
 
 const STATUS_WORD = {
@@ -118,7 +119,7 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 	   the day where it has, else the person's own. */
 	const who = new Map((people || []).map((e) => [e.name, e]));
 	const byDay = new Map();
-	for (const c of punches || []) {
+	for (const c of placeLateOuts(punches || [])) {
 		const e = who.get(c.employee);
 		const shiftOn = (iso) => {
 			const a = att.get(c.employee + "|" + iso);
@@ -225,6 +226,11 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				: crossed ? 0 : autoOtMinutes(mins || 0, shiftMinutes(w));
 			const od = otDay(otR, auto);
 			const ot = od.paidMin;
+			/* A Sunday worked reads OT (HR, 8 December 2026). `status` is not
+			   touched — the site's where it wrote the day, Weekly Off where it
+			   did not — so no count and no pay moves with the word. */
+			const offWorked = workedOffDay(iso, h,
+				a ? status === "Present" || status === "Work From Home" : Boolean(inAt && outAt) && !crossed);
 
 			rows.push({
 				emp: e,
@@ -238,6 +244,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				   midnight. */
 				period: inAt ? periodOf(inAt) : outAt && String(outAt).slice(0, 10) > iso ? "Night" : "",
 				out: outAt ? String(outAt).slice(11, 16) : "",
+				/* The whole stamps: a night's leaving is on the next day's date. */
+				inStamp: inAt || "",
+				outStamp: outAt || "",
 				/* The punch object, not the time — In Location opens it on a map. */
 				inAt: (byDay.get(e.name + "|" + iso) || [])
 					.filter((c) => c.log_type !== "OUT" && !Number(c.skip_auto_attendance))
@@ -258,6 +267,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				otState: od.state,
 				crossed,
 				status,
+				offWorked,
+				/* What a screen prints for the day. */
+				statusText: offWorked ? OT_DAY : status,
 				dayType: (h && h.weekly_off) || isSunday(iso) ? "weekoff" : h ? "holiday" : "",
 				source,
 				punchedAbsent,

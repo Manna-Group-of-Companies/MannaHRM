@@ -16,12 +16,13 @@ export const LETTER_FILL = {
 	WO: "FFE9E9E9", // weekly off
 	H: "FFE6F0FA", // holiday
 	MP: "FFFCE4D6", // one punch only — a punch is missing
+	OT: "FFE7E0F7", // a Sunday worked
 };
 
 /** The same, by the word Daily Detail's Day Status column prints. */
 const STATUS_LETTER = {
 	Present: "P", "Work From Home": "P", Absent: "A", "Half Day": "HD", "On Leave": "L",
-	"Leave Applied": "LA", "Weekly Off": "WO", Holiday: "H", "In Only": "MP", "Out Only": "MP",
+	"Leave Applied": "LA", "Weekly Off": "WO", Holiday: "H", "In Only": "MP", "Out Only": "MP", OT: "OT",
 };
 
 /** A Day Status cell's fill. The trailing " *" (from punches, not processed) does not change the colour. */

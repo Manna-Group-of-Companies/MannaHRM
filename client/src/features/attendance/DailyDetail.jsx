@@ -4,6 +4,7 @@ import { scoped } from "@/lib/scope";
 import { DAY, MON, fmt, nowStamp, tidyDept, todayIso } from "@/lib/format";
 import { save } from "@/lib/csv";
 import { sheetsPdf, sheetsXlsx } from "@/lib/export";
+import { dailyDetailSheet } from "@/lib/fhreport";
 import { esc, paper, printPaper } from "@/lib/doc";
 import { CTC_BY } from "@/data/masters";
 import { CAT_GROUP_BY, DDA_CAT_COLS, DDA_COLS, DDA_MONTH_COLS, DDA_PERIODS, DDA_PUNCH_TYPES } from "@/data/attendance";
@@ -243,7 +244,14 @@ function ddaRun(s, kind) {
 
 	if (kind === "Excel" || kind === "PDF") {
 		const name = ddaStamp(s) + (kind === "PDF" ? ".pdf" : ".xlsx");
-		const sheet = {
+		/* Day by day, the file is Factor HR's Daily Attendance Detail Report
+		   (asked for 8 December 2026). Month Wise is a roll-up of ours and
+		   keeps the table it had. */
+		const sheet = f.period !== "month" ? dailyDetailSheet({
+			rows, from: f.from || todayIso(), to: f.to || todayIso(),
+			company: f.co || s.company || "Manna Group",
+			punchType: f.punch ? (DDA_PUNCH_TYPES.find((x) => x[0] === f.punch) || ["", ""])[1] : "All",
+		}) : {
 			title: "Daily Detail Attendance Report",
 			sub: `${f.co || s.company || "All companies"} · ${f.from || todayIso()} to ${f.to || todayIso()}`,
 			headFill: HEAD_FILL,

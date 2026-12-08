@@ -24,7 +24,7 @@ import { structureFor } from "@/lib/payroll";
 import { kindOf } from "@/lib/salarysheet";
 import { LEAVE_TYPE_NAME, monthCarry } from "@/lib/monthlyleave";
 import { ESIC, PF, UAN } from "@/lib/statutory";
-import { isInsurance, ratesOf } from "@/lib/salaryupload";
+import { ESI_CEILING, isInsurance, ratesOf } from "@/lib/salaryupload";
 import { otCounts } from "@/lib/overtime";
 
 const n = (v) => Number(v) || 0;
@@ -156,6 +156,7 @@ export function previewRows({
 			return dayCell(marks[d], { sunday: weekday(ym, d) === 0, off: calendar.off.has(d), holiday: calendar.holiday.has(d) });
 		});
 		const ssa = structureFor(assignments, p.name, end);
+		const rates = ssa ? ratesOf(ssa.salary_structure) : null;
 		const shift = shifts && p.default_shift ? shifts.get(p.default_shift) : null;
 		const carry = ledger ? monthCarry(cl.get(p.name) || [], ym) : null;
 		const mine = extra.get(p.name) || [];
@@ -198,8 +199,12 @@ export function previewRows({
 			   reference sheet has it, for a structure that does not say. */
 			pfShare: ssa && ratesOf(ssa.salary_structure) && ratesOf(ssa.salary_structure).method === "full" ? 100 : 50,
 			clEarned: carry ? tidy(carry.earned) : "",
-			pfMember: pfMember(p),
-			esiMember: esiMember(p),
+			/* PF and ESI off the person's structure when Salary Setup made it —
+			   what the slip will take, and what PF and ESI by employee switches
+			   (16 November 2026) — else off a UAN or ESIC number on record. ESI
+			   is nothing above the ceiling, as the structure's formula has it. */
+			pfMember: rates ? rates.pf > 0 : pfMember(p),
+			esiMember: rates ? rates.esi > 0 && n(ssa.base) <= ESI_CEILING : esiMember(p),
 			pfGovt: "No",
 			advance: blank(sum(mine.filter((x) => kind(x) === "advance"), (x) => x.amount)),
 			/* Salary Setup's health insurance: a recurring Additional Salary. */

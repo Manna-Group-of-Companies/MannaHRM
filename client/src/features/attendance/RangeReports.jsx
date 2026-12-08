@@ -213,7 +213,7 @@ function weeklyList(rows, people) {
 function weeklyCols(days) {
 	return [["Emp Code", (g) => g.emp.employee_number || g.emp.name], ["Name", (g) => g.emp.employee_name || ""]]
 		.concat(days.map((iso) => [`${DAY[new Date(iso + "T00:00:00").getDay()].slice(0, 3)} ${dmy(iso)}`,
-			(g) => { const r = g.days[iso]; return r ? `${r.status}${r.in ? ` ${r.in}-${r.out || ""}` : ""}` : ""; }]))
+			(g) => { const r = g.days[iso]; return r ? `${r.statusText || r.status}${r.in ? ` ${r.in}-${r.out || ""}` : ""}` : ""; }]))
 		.concat([["Present", (g) => g.p], ["Absent", (g) => g.a], ["Leave", (g) => g.l],
 			["Hours", (g) => hm(Math.round(g.min))], ["OT", (g) => hm(g.ot)]]);
 }
@@ -268,10 +268,10 @@ export function WeeklyReport() {
 									<td><b>{g.emp.employee_name}</b> <span className="mono text-ink-3">{g.emp.employee_number || g.emp.name}</span></td>
 									{days.map((iso) => {
 										const r = g.days[iso];
-										const letter = r ? (LETTER[r.status] ?? (r.dayType ? "H" : r.status.slice(0, 1))) : "";
+										const letter = !r ? "" : r.offWorked ? "OT" : (LETTER[r.status] ?? (r.dayType ? "H" : r.status.slice(0, 1)));
 										return (
-											<td key={iso} className={"d" + (r && r.dayType ? " wo" : "")}
-												title={r ? `${r.status}${r.in ? ` · In ${r.in}` : ""}${r.out ? ` · Out ${r.out}` : ""}${r.work ? ` · ${r.work} hrs` : ""}` : ""}>
+											<td key={iso} className={"d" + (r && r.offWorked ? " ot" : r && r.dayType ? " wo" : "")}
+												title={r ? `${r.statusText || r.status}${r.in ? ` · In ${r.in}` : ""}${r.out ? ` · Out ${r.out}` : ""}${r.work ? ` · ${r.work} hrs` : ""}` : ""}>
 												{letter}
 												{r && (r.in || r.out) ? <small className="block text-micro text-ink-3">{r.in || "—"}–{r.out || "—"}</small> : null}
 											</td>
@@ -286,7 +286,7 @@ export function WeeklyReport() {
 				</Scroll>
 			)}
 			<Note>
-				Sunday to Saturday. P Present · HD Half Day · A Absent · L On Leave · WO Weekly Off · H Holiday · ½ one punch only.
+				Sunday to Saturday. P Present · HD Half Day · A Absent · L On Leave · WO Weekly Off · H Holiday · OT Sunday worked · ½ one punch only.
 			</Note>
 		</>
 	);

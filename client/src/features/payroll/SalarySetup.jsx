@@ -7,6 +7,7 @@ import { needsStructure } from "@/lib/salarysetup";
 import { lastMonth } from "@/lib/payrollrun";
 import { payRows } from "@/features/payroll/shared";
 import SalaryUpload from "@/features/payroll/SalaryUpload";
+import PfEsi from "@/features/payroll/PfEsi";
 import { Note, Panel, Scroll, Tile, Tiles } from "@/components/ui";
 
 /* PAYROLL → SALARY SETUP. Ours, 2 October 2026 — where payroll starts.
@@ -81,6 +82,8 @@ export default function SalarySetup() {
 			{data.structures === null && <Note className="warn">This login may not read salary structures on the site — it needs HR Manager.</Note>}
 
 			<SalaryUpload company={company} data={data} open={open("upload", true)} onToggle={toggle("upload", true)} onSaved={read} />
+
+			<PfEsi company={company} people={people} data={data} open={open("statutory", false)} onToggle={toggle("statutory", false)} onSaved={read} />
 
 			<Panel title={`Already set up — ${assigned.length}`} ico="✔" shut={!open("done", false)} onToggle={toggle("done", false)}>
 				{assigned.length === 0 ? <p className="muted">Nobody yet.</p> : (

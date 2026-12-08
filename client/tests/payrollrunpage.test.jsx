@@ -218,6 +218,39 @@ describe("step 3 — the salary run", () => {
 		expect([...v.container.querySelectorAll("button")].some((b) => /submit the slips|transferred/i.test(b.textContent))).toBe(false);
 	});
 
+	it("makes slips for people given a salary after the run, on a run of their own with only them on it, after a confirm", async () => {
+		site.entries = [{ name: "HR-PRUN-0", docstatus: 1, company: "Manna Rubber", creation: "2026-09-01" }];
+		site.slips = [{ name: "SAL-1", employee: "HR-EMP-00001", employee_name: "Anand Raghavan", docstatus: 0, payroll_entry: "HR-PRUN-0", net_pay: 12500 }];
+		site.ssa = [
+			{ name: "SSA-1", employee: "HR-EMP-00001", from_date: START, docstatus: 1, company: "Manna Rubber" },
+			{ name: "SSA-2", employee: "HR-EMP-00002", from_date: START, docstatus: 1, company: "Manna Rubber" },
+		];
+		/* hrms picks everybody with a salary, the one who has a slip too. */
+		site.picked = [
+			{ employee: "HR-EMP-00001", employee_name: "Anand Raghavan" },
+			{ employee: "HR-EMP-00002", employee_name: "Priya Menon" },
+		];
+		const v = await draw();
+		expect(v.container.textContent).toContain("1 person has a salary for");
+		expect(v.container.textContent).toContain("Priya Menon");
+		await click(button(v, "Create their salary slip"));
+		expect(calls.some((c) => c[0] === "create")).toBe(false);
+		await click(button(v, "Yes, create 1 salary slip"));
+		await act(async () => {});
+		expect(calls.find((c) => c[0] === "create")[2]).toMatchObject({ company: "Manna Rubber", start_date: START, end_date: END });
+		expect(calls.find((c) => c[0] === "write")[3].employees.map((e) => e.employee)).toEqual(["HR-EMP-00002"]);
+		expect(calls.find((c) => c[0] === "submit")).toEqual(["submit", "Payroll Entry", "HR-PRUN-1"]);
+		expect(calls.some((c) => c.includes("Salary Slip"))).toBe(false);
+	});
+
+	it("offers no late slips when everybody with a salary has one", async () => {
+		site.entries = [{ name: "HR-PRUN-0", docstatus: 1, company: "Manna Rubber", creation: "2026-09-01" }];
+		site.slips = [{ name: "SAL-1", employee: "HR-EMP-00001", docstatus: 0, payroll_entry: "HR-PRUN-0" }];
+		site.ssa = [{ name: "SSA-1", employee: "HR-EMP-00001", from_date: START, docstatus: 1, company: "Manna Rubber" }];
+		const v = await draw();
+		expect(button(v, "Create their salary slip")).toBeUndefined();
+	});
+
 	it("never writes a Salary Slip", async () => {
 		site.entries = [{ name: "HR-PRUN-1", docstatus: 0, company: "Manna Rubber", creation: "2026-09-01" }];
 		const v = await draw();

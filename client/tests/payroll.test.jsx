@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import SalaryProcess from "@/features/payroll/SalaryProcess";
 import SalaryRegister from "@/features/payroll/SalaryRegister";
 import Payslip from "@/features/payroll/Payslip";
-import { entryFor, periodOf, runState, slipLines, structureFor, withoutStructure } from "@/lib/payroll";
+import { entriesWithDrafts, entryFor, periodOf, runState, slipLines, slipless, structureFor, withoutStructure } from "@/lib/payroll";
 import { payKey } from "@/api/payroll";
 import { fyOf } from "@/data/payroll";
 import { fmt, todayIso } from "@/lib/format";
@@ -89,6 +89,30 @@ describe("what a month's documents mean", () => {
 			{ employee: "E", from_date: "2099-01-01", salary_structure: "Later" }];
 		expect(structureFor(ssa, "E", "2026-09-30").salary_structure).toBe("New");
 		expect(withoutStructure([{ name: "E" }, { name: "F" }], ssa, "2026-09-30").map((e) => e.name)).toEqual(["F"]);
+	});
+
+	it("finds a person given a salary after the month's slips were made, and nobody who has a slip or no salary", () => {
+		const ssa = [
+			{ employee: "AMAL", from_date: "2026-09-01", docstatus: 1 },
+			{ employee: "LATE", from_date: "2026-10-01", docstatus: 1 },
+			{ employee: "NEXT", from_date: "2026-11-01", docstatus: 1 },
+			{ employee: "GONE", from_date: "2026-09-01", docstatus: 2 },
+		];
+		const slips = [{ employee: "AMAL", docstatus: 0 }, { employee: "CANC", docstatus: 2 }];
+		const people = ["AMAL", "LATE", "NEXT", "GONE", "NONE"].map((name) => ({ name }));
+		expect(slipless(people, ssa, slips, "2026-10-31").map((p) => p.name)).toEqual(["LATE"]);
+	});
+
+	it("finalizes every run of the month that still holds draft slips, not only the newest", () => {
+		const entries = [
+			{ name: "RUN-1", docstatus: 1 }, { name: "RUN-2", docstatus: 1 },
+			{ name: "RUN-3", docstatus: 1 }, { name: "RUN-0", docstatus: 0 },
+		];
+		const slips = [
+			{ payroll_entry: "RUN-1", docstatus: 0 }, { payroll_entry: "RUN-2", docstatus: 0 },
+			{ payroll_entry: "RUN-3", docstatus: 1 },
+		];
+		expect(entriesWithDrafts(entries, slips).map((e) => e.name)).toEqual(["RUN-1", "RUN-2"]);
 	});
 
 	it("splits a slip's lines into earnings and deductions", () => {

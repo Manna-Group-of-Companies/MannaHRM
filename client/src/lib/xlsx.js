@@ -19,7 +19,7 @@ import { periodOf } from "@/lib/format";
     holds that this site does not yet compute (their OT, LC, EG columns are a
     policy engine this app does not have; see CLAUDE.md §"Known-incomplete"). */
 function letterCounts(letters) {
-	const c = { P: 0, A: 0, WO: 0, HD: 0, L: 0, H: 0, LA: 0, MP: 0 };
+	const c = { P: 0, A: 0, WO: 0, HD: 0, L: 0, H: 0, LA: 0, MP: 0, OT: 0 };
 	for (const l of letters) if (c[l] != null) c[l]++;
 	return c;
 }
@@ -29,11 +29,12 @@ function letterCounts(letters) {
    somebody who printed the sheet in black and white and then photocopied it. */
 const LETTER_INK = {
 	P: "FF1E7B45", A: "FFB42318", HD: "FF8A5A00", L: "FF1F5FA8", LA: "FF1F5FA8",
-	WO: "FF667085", H: "FF3B6FA0", MP: "FFC2410C",
+	WO: "FF667085", H: "FF3B6FA0", MP: "FFC2410C", OT: "FF5B3FA8",
 };
 const LEGEND = [
 	["P", "Present"], ["A", "Absent"], ["HD", "Half day"], ["L", "On leave"],
 	["LA", "Leave applied"], ["WO", "Weekly off"], ["H", "Holiday"], ["MP", "One punch only"],
+	["OT", "Sunday worked"],
 ];
 
 const INK = "FF1F2937";

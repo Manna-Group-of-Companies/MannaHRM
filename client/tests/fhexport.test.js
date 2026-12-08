@@ -1,0 +1,148 @@
+import { describe, expect, it, vi } from "vitest";
+
+/* The .xlsx a Factor HR style sheet becomes, read back the way Excel reads it. */
+const saved = [];
+vi.mock("../src/lib/csv.js", async (orig) => ({ ...(await orig()), save: (name, buf) => saved.push({ name, buf }) }));
+
+import ExcelJS from "exceljs";
+import { sheetsXlsx } from "../src/lib/export.js";
+import { dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
+import { dailyRows } from "../src/lib/dailydetail.js";
+
+/* Two people over Saturday 5 to Monday 7 December 2026, as the site would hand
+   them over: HPT-001 on a day shift, HPT-002 on nights. */
+const DETAIL = () => dailyRows({
+	people: [
+		{ name: "E2", employee_number: "HPT-002", employee_name: "NIGHT WORKER", default_shift: "Night", company: "Hi-Tech Pretreads" },
+		{ name: "E1", employee_number: "HPT-001", employee_name: "CHARLEYS JOSEPH", default_shift: "Day", company: "Hi-Tech Pretreads" },
+	],
+	from: "2026-12-05", to: "2026-12-07", today: "2026-12-08",
+	windows: { Day: { start_time: "8:30:00", end_time: "16:30:00" }, Night: { start_time: "20:00:00", end_time: "8:00:00" } },
+	attendance: [
+		{ employee: "E1", attendance_date: "2026-12-05", docstatus: 1, status: "Present", shift: "Day",
+			in_time: "2026-12-05 08:27:00", out_time: "2026-12-05 19:40:00", working_hours: 11.22 },
+		{ employee: "E2", attendance_date: "2026-12-05", docstatus: 1, status: "Present", shift: "Night",
+			in_time: "2026-12-05 20:05:00", out_time: "2026-12-06 08:02:00", working_hours: 11.95 },
+	],
+	punches: [
+		{ employee: "E1", time: "2026-12-06 08:40:00", log_type: "IN" },
+		{ employee: "E1", time: "2026-12-06 16:35:00", log_type: "OUT" },
+	],
+	overtime: [{ employee: "E1", ot_date: "2026-12-05", hours: 3, status: "Approved" }],
+	leave: [], holidaysOf: () => [],
+}).rows;
+
+describe("a Factor HR style sheet in Excel", () => {
+	it("is four bold lines, two empty rows, a bold centred heading at row 7 frozen under it, and no fills", async () => {
+		const sh = shiftReportSheet({
+			emps: [{ name: "E", employee_number: "HRI-053", employee_name: "SACHIN THITHIO", status: "Active",
+				company: "Hi-Tech Rubber Industries", date_of_joining: "2024-03-01", default_shift: "Day" }],
+			companies: [], holidays: {}, assignments: [], from: "2026-11-01", to: "2026-11-02", company: "Hi-Tech Pretreads",
+		});
+		await sheetsXlsx([sh], "t.xlsx");
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(saved.at(-1).buf);
+		const ws = wb.worksheets[0];
+
+		expect([1, 2, 3, 4].map((r) => ws.getCell(r, 1).value)).toEqual([
+			"HI-TECH PRETREADS", "Employee Shift Report ", "Employee Status: Active", "Date From: 01-Nov-2026 - Date Till: 02-Nov-2026"]);
+		expect(ws.getCell(1, 1).font.bold).toBe(true);
+		expect(ws.getCell(6, 1).value).toBeNull();
+		expect(ws.getCell(7, 1).value).toBe("S/No");
+		expect(ws.getCell(7, 1).font.bold).toBe(true);
+		expect(ws.getCell(7, 1).alignment.horizontal).toBe("center");
+		expect(ws.getCell(7, 14).numFmt).toBe("ddd dd-mmm-yy");
+		expect(ws.views[0].ySplit).toBe(7);
+		expect(ws.getCell(8, 2).value).toBe("HRI-053");
+		expect(ws.getCell(8, 4).numFmt).toBe("dd-mmm-yyyy");
+		/* Excel shows a date's UTC clock, so the file holds the day itself:
+		   written in India, local midnight was the evening before. */
+		expect(ws.getCell(7, 14).value.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+		expect(ws.getCell(8, 4).value.toISOString()).toBe("2024-03-01T00:00:00.000Z");
+		expect(ws.getCell(8, 2).fill?.fgColor).toBeUndefined();
+		expect(ws.getCell(8, 2).border?.left).toBeUndefined();
+	});
+
+	it("In / Out Activities: lines in column C, heading at row 6, a bordered row per punch, by person then time", async () => {
+		const byName = { E1: { employee_number: "HRI-053", employee_name: "SACHIN THITHIO" }, E2: { employee_number: "HPT-001", employee_name: "CHARLEYS JOSEPH" } };
+		const sh = inOutSheet({
+			punches: [
+				{ employee: "E1", time: "2026-11-03 18:02:21", log_type: "IN", device_id: "BIO-CGKK211162173" },
+				{ employee: "E1", time: "2026-11-03 08:25:39", log_type: "IN", device_id: "BIO-CGKK211162173" },
+				{ employee: "E2", time: "2026-11-03 08:29:29", log_type: "IN", device_id: "Keezhillam_NEW", latitude: 9.5, longitude: 76.5 },
+			],
+			byName, places: [], from: "2026-11-03", to: "2026-11-03", company: "Hi-Tech Pretreads",
+		});
+		expect(sh.rows.map((r) => [r[0], r[1], r[8]])).toEqual([[1, "HPT-001", ""], [2, "HRI-053", ""], [3, "HRI-053", "09:36:42"]]);
+
+		await sheetsXlsx([sh], "io.xlsx");
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(saved.at(-1).buf);
+		const ws = wb.worksheets[0];
+		expect(ws.getCell(1, 3).value).toBe("HI-TECH PRETREADS");
+		expect(ws.getCell(1, 3).font.bold).toBe(true);
+		expect(ws.getCell(2, 3).value).toBe("In / Out Activities Report");
+		expect(ws.getCell(4, 3).value).toBe("Date From: 03-Nov-2026 - Date Till: 03-Nov-2026");
+		expect(ws.getCell(6, 1).value).toBe("S#");
+		expect(ws.getCell(6, 13).value).toBe("Location Link");
+		expect(ws.views[0].ySplit).toBe(6);
+		expect(ws.getCell(7, 7).numFmt).toBe("ddd dd-mmm-yy");
+		expect(ws.getCell(7, 8).numFmt).toBe("hh:mm:ss AM/PM");
+		/* The punch's own clock, not five and a half hours before it. */
+		expect(ws.getCell(7, 8).value.toISOString()).toBe("2026-11-03T08:29:29.000Z");
+		expect(ws.getCell(7, 1).border.left.style).toBe("thin");
+		expect(ws.getCell(7, 13).value.text).toBe("View Map");
+	});
+
+	it("writes a time as Factor HR does, 08:28 AM and 08:40 PM", () => {
+		expect(["08:28", "8:30:00", "2026-12-01 20:40:11", "00:05", "12:00", ""].map(fhClock))
+			.toEqual(["08:28 AM", "08:30 AM", "08:40 PM", "12:05 AM", "12:00 PM", ""]);
+	});
+
+	it("Daily Attendance Detail: each person under a line of their own, days numbered from 1, by Emp Code", () => {
+		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
+		expect(sh.rows[0].band.map((b) => b[1])).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);
+		expect(sh.rows[4].band[1][1]).toBe("HPT-002");
+		expect(sh.rows.filter((r) => !r.band).map((r) => r[0])).toEqual([1, 2, 3, 1, 2, 3]);
+		/* A processed day: the site's times and hours, the shift's own window,
+		   late and early against it, approved overtime, Factor HR's Full Day. */
+		expect(sh.rows[1]).toEqual([1, "Sat 05-Dec-26", "HPT-001", "08:27 AM", "05-Dec-26", "07:40 PM", "Day",
+			"08:30 AM", "04:30 PM", "11:13", "", "", "", "", "03:00", "Full Day", ""]);
+	});
+
+	it("Daily Attendance Detail: a night's leaving is on the next day's date, a Sunday worked reads OT, an absence has no times", () => {
+		const { rows } = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
+		expect(rows[5].slice(3, 6)).toEqual(["08:05 PM", "06-Dec-26", "08:02 AM"]);
+		expect(rows[2].slice(1, 6)).toEqual(["Sun 06-Dec-26", "HPT-001", "08:40 AM", "06-Dec-26", "04:35 PM"]);
+		expect(rows[2][12]).toBe("00:10");
+		expect(rows[2][15]).toBe("OT");
+		expect(rows[3].slice(3, 6)).toEqual(["", "", ""]);
+		expect(rows[3][15]).toBe("Absent");
+	});
+
+	it("Daily Attendance Detail in Excel: lines in column C, a two-row heading at 8 and 9, the person's line, bordered rows", async () => {
+		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
+		await sheetsXlsx([sh], "dd.xlsx");
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(saved.at(-1).buf);
+		const ws = wb.worksheets[0];
+		expect([1, 2, 3, 5].map((r) => ws.getCell(r, 3).value)).toEqual(["HI-TECH PRETREADS", "Daily Attendance Detail Report",
+			"Date From: 05-Dec-2026 - Date Till: 07-Dec-2026", "Punch Type: All"]);
+		expect(ws.getCell(1, 3).font.bold).toBe(true);
+		expect(ws.getCell(8, 1).value).toBe("S#");
+		expect(ws.getCell(8, 1).isMerged).toBe(true);
+		expect(ws.getCell(9, 1).master.address).toBe("A8");
+		expect(ws.getCell(8, 5).value).toBe("Time Out");
+		expect(ws.getCell(8, 6).master.address).toBe("E8");
+		expect([5, 6].map((c) => ws.getCell(9, c).value)).toEqual(["Out Date", "Out Time"]);
+		expect(ws.getCell(8, 7).value).toBe("Actual Shift");
+		expect([7, 8, 9].map((c) => ws.getCell(9, c).value)).toEqual(["Shift", "Shift Begin Time", "Shift End Time"]);
+		expect(ws.getCell(8, 17).value).toBe("Remarks");
+		expect(ws.views[0].ySplit).toBe(9);
+		expect([1, 3, 5, 6].map((c) => ws.getCell(10, c).value)).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);
+		expect(ws.getCell(10, 3).font.bold).toBe(true);
+		expect(ws.getCell(11, 1).value).toBe(1);
+		expect(ws.getCell(11, 16).value).toBe("Full Day");
+		expect(ws.getCell(11, 11).border.left.style).toBe("thin");
+	});
+});

@@ -53,9 +53,11 @@ def resolve_day_status(
 	  1. **A punch beats everything.** Somebody who turned up worked, whatever
 	     leave record exists. A worker who cancelled their leave and came in
 	     must not be marked absent because the request was never withdrawn.
-	  2. **Both punches, or they are still in.** A day counts as worked only
-	     with a punch in *and* out; an open shift is not a complete day and is
-	     not payroll-ready.
+	  2. **Both punches, or they are still in — today only.** A day counts as
+	     worked only with a punch in *and* out. Today an arrival with no
+	     leaving is still in; **a past day with only a punch-in is explained
+	     like a day with no punch, and is absent if nothing else explains it**
+	     (HR, 17 November 2026, as Factor HR does — payroll follows it).
 	  3. **Granted leave, then requested leave.** These are different facts. A
 	     request nobody has decided is not time off, and treating it as such
 	     would let unapproved absence disappear into the leave column.
@@ -66,8 +68,10 @@ def resolve_day_status(
 
 	Only what survives all five is absent.
 	"""
-	if has_punch_in:
-		return PRESENT if has_punch_out else ON_FLOOR
+	if has_punch_in and has_punch_out:
+		return PRESENT
+	if has_punch_in and not is_past_day:
+		return ON_FLOOR
 
 	if leave_status == "Approved":
 		return ON_LEAVE
@@ -95,6 +99,40 @@ def is_payroll_ready(statuses):
 	period is guesswork. Regularize them first.
 	"""
 	return ON_FLOOR not in set(statuses)
+
+
+# ------------------------------------------------------------ day's pair ---
+
+# Two punches this close are one finger read twice, not a day.
+DOUBLE_READ_SECONDS = 10 * 60
+
+
+def day_pair(punches):
+	"""The day's in and out from its punches: `(in_time, out_time)`, `None` for
+	a side it does not have.
+
+	**The first punch is the in and the last is the out, whatever key was
+	pressed** (16 November 2026). Keys are pressed wrong: Hi-Tech's gate sent
+	SACHIN THITHIO's 18:02 leaving as IN on four days of one week, and Factor
+	HR, reading the same machine, paid each as a full day. The dashboard's
+	`dayPunches` (client/src/lib/roster.js) and the phone app's `pair` are the
+	same rule.
+
+	A last punch within DOUBLE_READ_SECONDS of the first leaves one side: the
+	in, unless every punch says OUT — a lone leaving is the only time the key
+	is all there is to go on.
+
+	`punches` is `(time, log_type)` pairs, any order; `time` is a datetime.
+	"""
+	rows = sorted((p for p in punches if p[0] is not None), key=lambda p: p[0])
+	if not rows:
+		return None, None
+	first, last = rows[0][0], rows[-1][0]
+	if (last - first).total_seconds() > DOUBLE_READ_SECONDS:
+		return first, last
+	if all(key == "OUT" for _, key in rows):
+		return None, last
+	return first, None
 
 
 # ------------------------------------------------------------ punch window ---
