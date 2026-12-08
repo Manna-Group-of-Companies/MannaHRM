@@ -55,6 +55,10 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(ws.views[0].ySplit).toBe(7);
 		expect(ws.getCell(8, 2).value).toBe("HRI-053");
 		expect(ws.getCell(8, 4).numFmt).toBe("dd-mmm-yyyy");
+		/* Excel shows a date's UTC clock, so the file holds the day itself:
+		   written in India, local midnight was the evening before. */
+		expect(ws.getCell(7, 14).value.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+		expect(ws.getCell(8, 4).value.toISOString()).toBe("2024-03-01T00:00:00.000Z");
 		expect(ws.getCell(8, 2).fill?.fgColor).toBeUndefined();
 		expect(ws.getCell(8, 2).border?.left).toBeUndefined();
 	});
@@ -84,6 +88,8 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(ws.views[0].ySplit).toBe(6);
 		expect(ws.getCell(7, 7).numFmt).toBe("ddd dd-mmm-yy");
 		expect(ws.getCell(7, 8).numFmt).toBe("hh:mm:ss AM/PM");
+		/* The punch's own clock, not five and a half hours before it. */
+		expect(ws.getCell(7, 8).value.toISOString()).toBe("2026-11-03T08:29:29.000Z");
 		expect(ws.getCell(7, 1).border.left.style).toBe("thin");
 		expect(ws.getCell(7, 13).value.text).toBe("View Map");
 	});

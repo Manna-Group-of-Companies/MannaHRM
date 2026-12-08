@@ -66,6 +66,14 @@ const CALIBRI = { name: "Calibri", size: 11 };
    and every other column's spans both. A row that is `{band: [[col, text,
    bold], ...]}` is a line across the table — Daily Attendance Detail's
    "Employee Code: … Name: …" over each person's days. */
+/* Excel has no time zone: ExcelJS writes a Date's UTC clock, so local midnight
+   on 1 November, written in India, was 31 October 18:30 in the file — a day
+   heading one day early and a punch five and a half hours early. A Date goes
+   in as the UTC instant that reads as its own local clock. */
+const wallClock = (v) => (v instanceof Date && !Number.isNaN(v.getTime())
+	? new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds()))
+	: v);
+
 function factohrSheet(ws, sh) {
 	const col = sh.lineCol || 1;
 	for (const line of sh.lines || []) {
@@ -78,7 +86,7 @@ function factohrSheet(ws, sh) {
 	const edge = { style: "thin" };
 	const box = { top: edge, left: edge, bottom: edge, right: edge };
 	const top = sh.headTop ? ws.addRow([]) : null;
-	const head = ws.addRow(sh.head);
+	const head = ws.addRow(sh.head.map(wallClock));
 	if (top) {
 		const under = new Set();
 		for (const g of sh.headTop) {
@@ -88,7 +96,7 @@ function factohrSheet(ws, sh) {
 		}
 		sh.head.forEach((h, i) => {
 			if (under.has(i)) return;
-			top.getCell(i + 1).value = h;
+			top.getCell(i + 1).value = wallClock(h);
 			ws.mergeCells(top.number, i + 1, head.number, i + 1);
 		});
 	}
@@ -117,7 +125,7 @@ function factohrSheet(ws, sh) {
 			}
 			continue;
 		}
-		ws.addRow(cells).eachCell({ includeEmpty: Boolean(sh.borders) }, (c, ci) => {
+		ws.addRow(cells.map(wallClock)).eachCell({ includeEmpty: Boolean(sh.borders) }, (c, ci) => {
 			c.font = c.value && c.value.hyperlink ? { ...CALIBRI, underline: true, color: { argb: "FF0563C1" } } : CALIBRI;
 			if (sh.borders) c.border = box;
 			if (typeof c.value === "string" && c.value.includes("\n")) c.alignment = { wrapText: true, vertical: "top" };
