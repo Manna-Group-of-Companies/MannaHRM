@@ -191,3 +191,102 @@ export function inOutSheet({ punches, byName, places, from, to, company }) {
 		formats: { 5: "dd-mm-yyyy hh:mm:ss", 6: "ddd dd-mmm-yy", 7: "hh:mm:ss AM/PM" },
 	};
 }
+
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const two = (n) => String(n).padStart(2, "0");
+
+/** `2026-12-01` → `01-Dec-26`, and with its weekday `Tue 01-Dec-26`. Text, not
+    an Excel date, so the day cannot be moved by the time zone of whoever
+    writes or opens the file. */
+const shortDate = (iso) => {
+	const [y, m, d] = String(iso || "").slice(0, 10).split("-");
+	return y && m && d ? `${d}-${MON[Number(m) - 1]}-${y.slice(2)}` : "";
+};
+const weekDate = (iso) => (shortDate(iso) ? `${WD[dayDate(String(iso).slice(0, 10)).getDay()]} ${shortDate(iso)}` : "");
+
+/** `08:28`, `8:30:00` or a whole stamp → `08:28 AM`, as Factor HR writes a time. */
+export const fhClock = (t) => {
+	const m = /(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(t || "").trim());
+	if (!m) return "";
+	const h = Number(m[1]);
+	return `${two(h % 12 || 12)}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+};
+
+/** Minutes → `12:12`, or "" for none. */
+const fhSpan = (mins) => (mins > 0 ? `${two(Math.floor(mins / 60))}:${two(Math.round(mins % 60))}` : "");
+
+/* Factor HR's word for a day worked in full. Every other status keeps the
+   word the screen prints, a Sunday worked reading OT among them. */
+const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
+
+/**
+ * Daily Attendance Detail Report, as Factor HR's (their file for December
+ * 2026, asked for 8 December 2026): the company in bold and the report's
+ * lines in column C beside where their logo sits, a two-row heading with
+ * Time Out over Out Date and Out Time and Actual Shift over the shift and its
+ * times, then each person under a line of their own — "Employee Code: … Name:
+ * …" — with their days numbered from 1.
+ *
+ * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
+ * the site's Attendance where it wrote the day, the punches where it did not,
+ * approved overtime only. Break Duration and Personal Break Duration are
+ * Factor HR's own measures with nothing behind them here, so they are drawn
+ * empty rather than guessed.
+ *
+ * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
+ */
+export function dailyDetailSheet({ rows, from, to, company, punchType }) {
+	const code = (r) => String(r.emp.employee_number || r.emp.name || "");
+	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b)) || String(a.date).localeCompare(String(b.date)));
+	const out = [];
+	let who = null;
+	let n = 0;
+	for (const r of list) {
+		if (r.emp.name !== who) {
+			who = r.emp.name;
+			n = 0;
+			out.push({ band: [[1, "Employee Code:"], [3, code(r), true], [5, "Name:"], [6, r.emp.employee_name || "", true]] });
+		}
+		const [begin, end] = String(r.shiftWindow || "").split("-");
+		const status = r.statusText || r.status || "";
+		out.push([
+			++n,
+			weekDate(r.date),
+			code(r),
+			fhClock(r.inStamp || r.in),
+			/* The leaving's own date: a night shift ends on the next one. */
+			r.out ? shortDate(r.outStamp || r.date) : "",
+			fhClock(r.outStamp || r.out),
+			r.shift || "",
+			fhClock(begin),
+			fhClock(end),
+			fhSpan(Math.round((r.ms || 0) / 60000)),
+			"", "",
+			fhSpan(r.lateMin),
+			fhSpan(r.earlyMin),
+			fhSpan(r.otMin),
+			status === "—" ? "" : FH_STATUS[status] || status,
+			r.exceptions || "",
+		]);
+	}
+	const lines = [
+		{ text: String(company || "Manna Group").toUpperCase(), bold: true },
+		{ text: "Daily Attendance Detail Report" },
+		{ text: `Date From: ${fhDate(from)} - Date Till: ${fhDate(to)}` },
+		{ text: "" },
+		{ text: `Punch Type: ${punchType || "All"}` },
+	];
+	return {
+		factohr: true,
+		title: "Daily Attendance Detail",
+		lines,
+		lineCol: 3,
+		borders: true,
+		sub: `${lines[2].text} · ${lines[4].text}`,
+		headTop: [{ text: "Time Out", from: 4, to: 5 }, { text: "Actual Shift", from: 6, to: 8 }],
+		head: ["S#", "Date", "Emp Code", "Time In", "Out Date", "Out Time", "Shift", "Shift Begin Time", "Shift End Time",
+			"Total Duration", "Break Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time",
+			"Day Status", "Remarks"],
+		rows: out,
+	};
+}

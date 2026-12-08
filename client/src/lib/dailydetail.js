@@ -244,6 +244,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				   midnight. */
 				period: inAt ? periodOf(inAt) : outAt && String(outAt).slice(0, 10) > iso ? "Night" : "",
 				out: outAt ? String(outAt).slice(11, 16) : "",
+				/* The whole stamps: a night's leaving is on the next day's date. */
+				inStamp: inAt || "",
+				outStamp: outAt || "",
 				/* The punch object, not the time — In Location opens it on a map. */
 				inAt: (byDay.get(e.name + "|" + iso) || [])
 					.filter((c) => c.log_type !== "OUT" && !Number(c.skip_auto_attendance))

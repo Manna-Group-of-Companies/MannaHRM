@@ -61,7 +61,11 @@ const CALIBRI = { name: "Calibri", size: 11 };
    (all bold) or `{text, bold}`; `lineCol` is the column they sit in (In / Out
    Activities puts them in C); `gap` the empty rows before the heading (two
    unless said); `borders` draws thin borders on the heading and the rows. A
-   `{text, hyperlink}` cell is a link. */
+   `{text, hyperlink}` cell is a link. `headTop` is `[{text, from, to}]`, a
+   heading over columns `from`..`to` (0-based): the heading is then two rows,
+   and every other column's spans both. A row that is `{band: [[col, text,
+   bold], ...]}` is a line across the table — Daily Attendance Detail's
+   "Employee Code: … Name: …" over each person's days. */
 function factohrSheet(ws, sh) {
 	const col = sh.lineCol || 1;
 	for (const line of sh.lines || []) {
@@ -73,15 +77,46 @@ function factohrSheet(ws, sh) {
 	for (let i = 0; i < (sh.gap ?? 2); i++) ws.addRow(i === 0 ? [""] : []);
 	const edge = { style: "thin" };
 	const box = { top: edge, left: edge, bottom: edge, right: edge };
+	const top = sh.headTop ? ws.addRow([]) : null;
 	const head = ws.addRow(sh.head);
-	head.eachCell((c) => {
-		c.font = { ...CALIBRI, bold: true };
-		c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-		if (sh.borders) c.border = box;
-		if (c.value instanceof Date && sh.headFormat) c.numFmt = sh.headFormat;
-	});
+	if (top) {
+		const under = new Set();
+		for (const g of sh.headTop) {
+			top.getCell(g.from + 1).value = g.text;
+			if (g.to > g.from) ws.mergeCells(top.number, g.from + 1, top.number, g.to + 1);
+			for (let i = g.from; i <= g.to; i++) under.add(i);
+		}
+		sh.head.forEach((h, i) => {
+			if (under.has(i)) return;
+			top.getCell(i + 1).value = h;
+			ws.mergeCells(top.number, i + 1, head.number, i + 1);
+		});
+	}
+	for (const row of top ? [top, head] : [head]) {
+		for (let i = 1; i <= sh.head.length; i++) {
+			const c = row.getCell(i);
+			if (!top && c.value == null) continue;
+			c.font = { ...CALIBRI, bold: true };
+			c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+			if (sh.borders) c.border = box;
+			if (c.value instanceof Date && sh.headFormat) c.numFmt = sh.headFormat;
+		}
+	}
 	ws.views = [{ state: "frozen", ySplit: head.number }];
 	for (const cells of sh.rows) {
+		if (cells.band) {
+			const r = ws.addRow([]);
+			for (const [col, text, bold] of cells.band) {
+				r.getCell(col).value = text;
+				r.getCell(col).font = { ...CALIBRI, bold: Boolean(bold) };
+			}
+			if (sh.borders) {
+				for (let i = 1; i <= sh.head.length; i++) {
+					r.getCell(i).border = { top: edge, bottom: edge, ...(i === 1 ? { left: edge } : {}), ...(i === sh.head.length ? { right: edge } : {}) };
+				}
+			}
+			continue;
+		}
 		ws.addRow(cells).eachCell({ includeEmpty: Boolean(sh.borders) }, (c, ci) => {
 			c.font = c.value && c.value.hyperlink ? { ...CALIBRI, underline: true, color: { argb: "FF0563C1" } } : CALIBRI;
 			if (sh.borders) c.border = box;
@@ -93,7 +128,7 @@ function factohrSheet(ws, sh) {
 	const len = (v) => (v instanceof Date ? 12 : v && v.text ? v.text.length : Math.max(...String(v ?? "").split("\n").map((s) => s.length)));
 	sh.head.forEach((h, i) => {
 		let w = h instanceof Date ? 14 : Math.min(String(h).length, 18);
-		for (const r of sh.rows) w = Math.max(w, len(r[i]));
+		for (const r of sh.rows) if (!r.band) w = Math.max(w, len(r[i]));
 		ws.getColumn(i + 1).width = Math.min(Math.max(w + 2, 9), 50);
 	});
 }
@@ -200,7 +235,10 @@ export async function sheetsPdf(sheets, name) {
 			startY: y + 6,
 			margin: { left: M, right: M, bottom: M + 10 },
 			head: [sh.head.map(pdfText)],
-			body: sh.rows.length ? sh.rows.map((r) => r.map(pdfText)) : [[{ content: "No rows.", colSpan: Math.max(sh.head.length, 1) }]],
+			/* A band row (lib/fhreport.js) is one bold line across the table. */
+			body: sh.rows.length ? sh.rows.map((r) => (r.band
+				? [{ content: pdfText(r.band.map((b) => b[1]).join("  ")), colSpan: sh.head.length, styles: { fontStyle: "bold" } }]
+				: r.map(pdfText))) : [[{ content: "No rows.", colSpan: Math.max(sh.head.length, 1) }]],
 			styles: { fontSize: sh.head.length > 10 ? 6.5 : 8, cellPadding: 3, overflow: "linebreak" },
 			headStyles: { fillColor: sh.color || rgbOf(sh.headFill) || [47, 84, 150], textColor: 255 },
 			alternateRowStyles: { fillColor: sh.tint || rgbOf(sh.zebra) || [245, 247, 250] },
