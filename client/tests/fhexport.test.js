@@ -6,7 +6,7 @@ vi.mock("../src/lib/csv.js", async (orig) => ({ ...(await orig()), save: (name, 
 
 import ExcelJS from "exceljs";
 import { sheetsXlsx } from "../src/lib/export.js";
-import { NIGHT_REMARK, dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
+import { dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
 import { dailyRows } from "../src/lib/dailydetail.js";
 
 /* Two people over Saturday 5 to Monday 7 December 2026, as the site would hand
@@ -105,7 +105,7 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(["2026-12-01 09:15:23.482913", "2026-12-01T18:30:05.000001"].map(fhClock)).toEqual(["09:15 AM", "06:30 PM"]);
 	});
 
-	it("Daily Attendance Detail: a night on a day shift has its hours, its leaving's date, and a remark saying it was read from two punches", () => {
+	it("Daily Attendance Detail: a night on a day shift has its hours on the day it began, and the morning is not shown twice", () => {
 		const { rows: days } = dailyRows({
 			people: [{ name: "E1", employee_number: "HRI-047", employee_name: "N", default_shift: "P12", company: "C" }],
 			from: "2026-12-01", to: "2026-12-02", today: "2026-12-08",
@@ -115,68 +115,50 @@ describe("a Factor HR style sheet in Excel", () => {
 			punches: [{ employee: "E1", time: "2026-12-01 20:21:00", device_id: "BIO-1" }, { employee: "E1", time: "2026-12-02 08:33:00", device_id: "BIO-1" }],
 			overtime: [], leave: [], holidaysOf: () => [],
 		});
+		expect(days[0].nightPaired).toBe(true);
 		const { rows } = dailyDetailSheet({ from: "2026-12-01", to: "2026-12-02", company: "C", rows: days });
-		expect(rows.slice(1).map((r) => [r[3], r[4], r[5], r[9], r[12]])).toEqual([
-			["08:21 PM", "02-Dec-26", "08:33 AM", "12:12", NIGHT_REMARK],
-			["", "", "", "", ""]]);
+		expect(rows.map((r) => [r[6], r[7], r[8]])).toEqual([["08:21 PM", "08:33 AM", "12:12"], ["", "", ""]]);
 	});
 
-	it("Daily Attendance Detail: a past day with one punch has no duration and says which punch is missing", () => {
+	it("Daily Attendance Detail: a past day with one punch has that punch and no duration", () => {
 		const at = (date, status, i, o) => ({ emp: { name: "E1", employee_number: "HPT-001" }, date, status, in: i, out: o,
 			inStamp: i ? `${date} ${i}:00` : "", outStamp: o ? `${date} ${o}:00` : "", ms: 0 });
-		const { rows } = dailyDetailSheet({ from: "2026-12-05", to: "2026-12-08", company: "C", rows: [
-			at("2026-12-05", "Present", "08:44", ""), at("2026-12-06", "Weekly Off", "", "08:26"),
-			at("2026-12-07", "Present", "08:30", "17:30"), at("2026-12-08", "In Only", "08:34", "")] });
-		expect(rows.slice(1).map((r) => [r[9], r[12]])).toEqual([
-			["", "Out punch missing"], ["", "In punch missing"], ["", ""], ["", ""]]);
+		const { rows } = dailyDetailSheet({ from: "2026-12-05", to: "2026-12-06", company: "C", rows: [
+			at("2026-12-05", "Present", "08:44", ""), at("2026-12-06", "Weekly Off", "", "08:26")] });
+		expect(rows.map((r) => [r[6], r[7], r[8]])).toEqual([["08:44 AM", "", ""], ["", "08:26 AM", ""]]);
 	});
 
-	it("Daily Attendance Detail: each person under a line of their own, days numbered from 1, by Emp Code", () => {
+	it("Daily Attendance Detail: one line a day in the columns HR asked for, a person's days together, by Emp Code", () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
-		expect(sh.rows[0].band.map((b) => b[1])).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);
-		expect(sh.rows[4].band[1][1]).toBe("HPT-002");
-		expect(sh.rows.filter((r) => !r.band).map((r) => r[0])).toEqual([1, 2, 3, 1, 2, 3]);
+		expect(sh.head).toEqual(["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
+			"Total Duration", "Over Time", "Day Status"]);
+		expect(sh.headTop).toBeUndefined();
+		expect(sh.rows.some((r) => r.band)).toBe(false);
+		expect(sh.rows.map((r) => r[1])).toEqual(["HPT-001", "HPT-001", "HPT-001", "HPT-002", "HPT-002", "HPT-002"]);
 		/* A processed day: the site's times and hours, the shift's own window,
 		   approved overtime, Factor HR's Full Day. */
-		expect(sh.rows[1]).toEqual([1, "Sat 05-Dec-26", "HPT-001", "08:27 AM", "05-Dec-26", "07:40 PM", "Day",
-			"08:30 AM", "04:30 PM", "11:13", "03:00", "Full Day", ""]);
-		/* No break, late or early columns: HR had them taken out. */
-		expect(sh.head.filter((h) => /break|late|early/i.test(h))).toEqual([]);
+		expect(sh.rows[0]).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Day", "08:30 AM", "04:30 PM",
+			"08:27 AM", "07:40 PM", "11:13", "03:00", "Full Day"]);
 	});
 
-	it("Daily Attendance Detail: a night's leaving is on the next day's date, a Sunday worked reads OT, an absence has no times", () => {
+	it("Daily Attendance Detail: a night's leaving is the next morning's clock, a Sunday worked reads OT, an absence has no times", () => {
 		const { rows } = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
-		expect(rows[5].slice(3, 6)).toEqual(["08:05 PM", "06-Dec-26", "08:02 AM"]);
-		expect(rows[2].slice(1, 6)).toEqual(["Sun 06-Dec-26", "HPT-001", "08:40 AM", "06-Dec-26", "04:35 PM"]);
-		expect(rows[2][11]).toBe("OT");
-		expect(rows[3].slice(3, 6)).toEqual(["", "", ""]);
-		expect(rows[3][11]).toBe("Absent");
+		expect(rows[3].slice(6, 8)).toEqual(["08:05 PM", "08:02 AM"]);
+		expect([rows[1][0], rows[1][6], rows[1][7], rows[1][10]]).toEqual(["Sun 06-Dec-26", "08:40 AM", "04:35 PM", "OT"]);
+		expect([rows[2][6], rows[2][7], rows[2][10]]).toEqual(["", "", "Absent"]);
 	});
 
-	it("Daily Attendance Detail in Excel: lines in column C, a two-row heading at 8 and 9, the person's line, bordered rows", async () => {
+	it("Daily Attendance Detail in Excel: one heading row frozen over bordered rows, eleven columns", async () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		await sheetsXlsx([sh], "dd.xlsx");
 		const wb = new ExcelJS.Workbook();
 		await wb.xlsx.load(saved.at(-1).buf);
 		const ws = wb.worksheets[0];
-		expect([1, 2, 3, 5].map((r) => ws.getCell(r, 3).value)).toEqual(["HI-TECH PRETREADS", "Daily Attendance Detail Report",
-			"Date From: 05-Dec-2026 - Date Till: 07-Dec-2026", "Punch Type: All"]);
-		expect(ws.getCell(1, 3).font.bold).toBe(true);
-		expect(ws.getCell(8, 1).value).toBe("S#");
-		expect(ws.getCell(8, 1).isMerged).toBe(true);
-		expect(ws.getCell(9, 1).master.address).toBe("A8");
-		expect(ws.getCell(8, 5).value).toBe("Time Out");
-		expect(ws.getCell(8, 6).master.address).toBe("E8");
-		expect([5, 6].map((c) => ws.getCell(9, c).value)).toEqual(["Out Date", "Out Time"]);
-		expect(ws.getCell(8, 7).value).toBe("Actual Shift");
-		expect([7, 8, 9].map((c) => ws.getCell(9, c).value)).toEqual(["Shift", "Shift Begin Time", "Shift End Time"]);
-		expect(ws.getCell(8, 13).value).toBe("Remarks");
-		expect(ws.getCell(8, 14).value).toBeNull();
-		expect(ws.views[0].ySplit).toBe(9);
-		expect([1, 3, 5, 6].map((c) => ws.getCell(10, c).value)).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);
-		expect(ws.getCell(10, 3).font.bold).toBe(true);
-		expect(ws.getCell(11, 1).value).toBe(1);
-		expect(ws.getCell(11, 12).value).toBe("Full Day");
-		expect(ws.getCell(11, 11).border.left.style).toBe("thin");
+		expect(ws.getCell(1, 1).value).toBe("HI-TECH PRETREADS");
+		const top = ws.views[0].ySplit;
+		expect([1, 2, 3, 8, 11, 12].map((c) => ws.getCell(top, c).value)).toEqual(["Date", "Emp Code", "Name", "Time Out", "Day Status", null]);
+		expect(ws.getCell(top, 1).isMerged).toBe(false);
+		expect([1, 2, 3, 11].map((c) => ws.getCell(top + 1, c).value)).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Full Day"]);
+		expect(ws.getCell(top + 1, 11).border.left.style).toBe("thin");
 	});
 });
