@@ -99,6 +99,22 @@ describe("a Factor HR style sheet in Excel", () => {
 			.toEqual(["08:28 AM", "08:30 AM", "08:40 PM", "12:05 AM", "12:00 PM", ""]);
 	});
 
+	it("reads the time of a phone punch, which the site stamps to the microsecond", () => {
+		/* 36 days of 1–8 December 2026 came out with their hours and no Time
+		   In or Out Time: every one a phone punch. */
+		expect(["2026-12-01 09:15:23.482913", "2026-12-01T18:30:05.000001"].map(fhClock)).toEqual(["09:15 AM", "06:30 PM"]);
+	});
+
+	it("Daily Attendance Detail: a past day with one punch has no duration and says which punch is missing", () => {
+		const at = (date, status, i, o) => ({ emp: { name: "E1", employee_number: "HPT-001" }, date, status, in: i, out: o,
+			inStamp: i ? `${date} ${i}:00` : "", outStamp: o ? `${date} ${o}:00` : "", ms: 0 });
+		const { rows } = dailyDetailSheet({ from: "2026-12-05", to: "2026-12-08", company: "C", rows: [
+			at("2026-12-05", "Present", "08:44", ""), at("2026-12-06", "Weekly Off", "", "08:26"),
+			at("2026-12-07", "Present", "08:30", "17:30"), at("2026-12-08", "In Only", "08:34", "")] });
+		expect(rows.slice(1).map((r) => [r[9], r[12]])).toEqual([
+			["", "Out punch missing"], ["", "In punch missing"], ["", ""], ["", ""]]);
+	});
+
 	it("Daily Attendance Detail: each person under a line of their own, days numbered from 1, by Emp Code", () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		expect(sh.rows[0].band.map((b) => b[1])).toEqual(["Employee Code:", "HPT-001", "Name:", "CHARLEYS JOSEPH"]);

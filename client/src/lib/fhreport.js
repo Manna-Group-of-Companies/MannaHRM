@@ -206,7 +206,11 @@ const weekDate = (iso) => (shortDate(iso) ? `${WD[dayDate(String(iso).slice(0, 1
 
 /** `08:28`, `8:30:00` or a whole stamp → `08:28 AM`, as Factor HR writes a time. */
 export const fhClock = (t) => {
-	const m = /(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(t || "").trim());
+	/* The first clock in the text, not one that ends it: a phone punch is
+	   stamped by the site to the microsecond, `08:28:11.482913`, and read
+	   from the end it had no time at all — the day kept its hours and lost
+	   its Time In and Out Time. */
+	const m = /(?:^|[ T])(\d{1,2}):(\d{2})/.exec(String(t || "").trim());
 	if (!m) return "";
 	const h = Number(m[1]);
 	return `${two(h % 12 || 12)}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
@@ -264,7 +268,11 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			fhSpan(Math.round((r.ms || 0) / 60000)),
 			fhSpan(r.otMin),
 			status === "—" ? "" : FH_STATUS[status] || status,
-			r.exceptions || "",
+			/* A past day with one punch has no Total Duration, and says why:
+			   the hours of half a pair are not guessed. Today's lone arrival
+			   is somebody still in, which Day Status already says. */
+			r.exceptions || (status === "In Only" || Boolean(r.in) === Boolean(r.out) ? ""
+				: r.in ? "Out punch missing" : "In punch missing"),
 		]);
 	}
 	const lines = [
