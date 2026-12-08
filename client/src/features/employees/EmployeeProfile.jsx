@@ -11,8 +11,9 @@ import { Fragment, useEffect, useState } from "react";
 
 import { Desk, Empty, Scroll } from "@/components/ui";
 import { saveEmployee, saveEmployeePhoto } from "@/api/employee";
+import { activatePatch, deactivateDateProblem, deactivatePatch } from "@/lib/deactivate";
 import {
-	CHOICES, LINK_LISTS, boxValue, changedCount, controlFor, patchFrom, whyNotEditable, withEdit,
+	CHOICES, LINK_LISTS, approverOptions, boxValue, changedCount, controlFor, patchFrom, reportsToOptions, whyNotEditable, withEdit,
 } from "@/lib/profedit";
 import { deskUrl } from "@/lib/desk";
 import People from "@/components/People";
@@ -170,14 +171,19 @@ function EditField({ doc, label, field, kind, edit }) {
 				{CHOICES[field].map((o) => <option key={o} value={o}>{o || "—"}</option>)}
 			</select>
 		);
-	} else if (kind === "employee") {
+	} else if (kind === "employee" || kind === "approver") {
 		/* A real select, because the value is a record id and the screen shows a
-		   name. A box that took the name would post the name. */
+		   name. A box that took the name would post the name. Only tagged
+		   managers in this person's company (lib/profedit.js), as on Create
+		   Employee; the company is the one being typed, if it is. */
+		const company = "company" in draft ? draft.company : doc.company;
+		const options = (kind === "approver" ? approverOptions : reportsToOptions)(
+			lists.allEmployees || lists.employees, company, doc.name, doc[field] || "");
 		control = (
 			<select {...box}>
 				<option value="">— nobody —</option>
-				{lists.employees.map((e) => (
-					<option key={e.name} value={e.name}>{e.employee_name || e.name}</option>
+				{options.map(([v, l]) => (
+					<option key={v} value={v}>{l}</option>
 				))}
 			</select>
 		);
@@ -967,6 +973,9 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 					<b>{doc.employee_name || doc.name}</b>
 					<small className="prosub">{[doc.employee_number, doc.designation].filter(Boolean).join(" · ") || "—"}</small>
 					<span className={`k-pill ${on ? "k-p-green" : "k-p-grey"}`}>{doc.status || "—"}</span>
+					{on && Number(doc.custom_is_manager) === 1 ? (
+						<span className="k-mgr" title="Tagged as a Manager: offered as Reporting Manager to new people in the same company.">★ Manager</span>
+					) : null}
 					<span className="proacts">
 						{/* The same edit mode the pencils open, reachable from the top —
 						    somebody who came here to change a phone number should not
@@ -984,7 +993,14 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 						    person's details going off every screen here. */}
 						{!editing && on && deact && (deact.ask ? (
 							<span className="prodeact" role="group" aria-label="Confirm deactivation">
-								<button className="k-btn k-btn-danger k-btn-sm" disabled={deact.busy} onClick={deact.onYes}>
+								{/* Which day it took effect — kept as the Leaving Date (18 Nov 2026). */}
+								<label className="prodeactdate">
+									<span>Deactivated from</span>
+									<input className="k-inp" type="date" required aria-label="Deactivated from" value={deact.date} disabled={deact.busy}
+										onChange={(e) => deact.onDate(e.target.value)} aria-invalid={Boolean(deact.bad)} />
+								</label>
+								<button className="k-btn k-btn-danger k-btn-sm" disabled={deact.busy || Boolean(deact.bad)} onClick={deact.onYes}
+									title={deact.bad || "Set the status to Inactive from this date"}>
 									{deact.busy ? "Deactivating…" : "Yes, deactivate"}
 								</button>
 								<button className="k-btn k-btn-line k-btn-sm" disabled={deact.busy} onClick={deact.onNo}>Cancel</button>
@@ -1074,11 +1090,18 @@ function NeedsDetails({ doc, busy, onDone }) {
  * site by anybody whose roles allow it — this page only stops drawing it.
  * Keeping it from a reader is a permission on the site (CLAUDE.md §5).
  *
- * Only Inactive offers Activate. Left and Suspended are set with dates and
- * reasons on the site, and undoing either is more than a status write.
+ * Every status that is not Active offers Activate (4 December 2026, asked for
+ * by HR: a Left employee could only be brought back on the site). It is the
+ * same write as for Inactive — status Active, the Leaving Date cleared — the
+ * one Employee Master's list already made for any status. Left and Suspended
+ * ask first: they were set on the site, often with an exit behind them, and
+ * the note says what Activate does not undo.
  */
 function NotActive({ doc, deskHref, deact }) {
 	const inactive = doc.status === "Inactive";
+	const [asking, setAsking] = useState(false);
+	const status = doc.status || "not Active";
+	const onActivate = () => (inactive ? deact.onActivate() : setAsking(true));
 	return (
 		<section className="prohead prooff" aria-label="This person is not active">
 			<Avatar className="ava" name={doc.employee_name || doc.name} image="" />
@@ -1086,8 +1109,8 @@ function NotActive({ doc, deskHref, deact }) {
 				<div className="proname">
 					<b>{doc.employee_name || doc.name}</b>
 					<span className="proacts">
-						{inactive && deact && (
-							<button className="embtn pri" disabled={deact.busy} onClick={deact.onActivate}
+						{deact && !asking && (
+							<button className="embtn pri" disabled={deact.busy} onClick={onActivate}
 								title="Set this person's status back to Active, and show their details again.">
 								{deact.busy ? "Activating…" : "Activate"}
 							</button>
@@ -1103,9 +1126,27 @@ function NotActive({ doc, deskHref, deact }) {
 				</div>
 				<p className="prooffnote">
 					{inactive
-						? "This person has been deactivated, so their details are hidden. Activate them to see their details again."
-						: `This person's status is ${doc.status || "not Active"}, so their details are hidden. It is changed on the site.`}
+						? `This person has been deactivated${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden. Activate them to see their details again.`
+						: `This person's status is ${status}${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden.${deact ? " Activate them to see their details again." : " It is changed on the site."}`}
 				</p>
+				{asking && deact && (
+					<div className="proneeds" role="alertdialog" aria-label={`Activate ${doc.employee_name || doc.name}?`}>
+						<div>
+							<b>Activate {doc.employee_name || doc.name}?</b>{" "}
+							Their status goes from {status} to Active and the Leaving Date is cleared, so attendance and
+							pay count again from their next punch. An exit already made on the site — an Employee
+							Separation or a Full and Final Statement — stays as it is. For somebody rejoining after a
+							gap, a new employee record with the new joining date is usually better.
+						</div>
+						<span className="proacts">
+							<button type="button" className="embtn pri" disabled={deact.busy}
+								onClick={() => { setAsking(false); deact.onActivate(); }}>
+								Yes, activate
+							</button>
+							<button type="button" className="embtn" onClick={() => setAsking(false)}>Cancel</button>
+						</span>
+					</div>
+				)}
 			</div>
 		</section>
 	);
@@ -1134,8 +1175,9 @@ function DetailHead({ name, chooser }) {
 export default function EmployeeProfile() {
 	const s = useApp();
 	/* The four company logins read a record and change nothing on it
-	   (16 October 2026): no Edit, no pencils, no Deactivate or Activate, no
-	   photograph. data/menus.js employeesLocked. */
+	   (16 October 2026): no Edit, no pencils, no Deactivate, no photograph.
+	   data/menus.js employeesLocked. Activate they may, since 4 December 2026:
+	   bringing somebody of their own company back, after the card asks. */
 	const readOnly = employeesLocked(s.user);
 
 	/* Apps & access is drawn for HR Manager and System Manager only; the site
@@ -1157,6 +1199,7 @@ export default function EmployeeProfile() {
 	const doc = picked ? s.empDoc[picked] : null;
 	const [deactAsk, setDeactAsk] = useState(false);
 	const [deactBusy, setDeactBusy] = useState(false);
+	const [deactDate, setDeactDate] = useState(todayIso());
 
 	const refresh = () => {
 		if (picked) forgetEmployeeDoc(picked);
@@ -1169,9 +1212,14 @@ export default function EmployeeProfile() {
 	   carrying it to the next person would put somebody's typing on somebody
 	   else's record — which is the one mistake on this page nothing downstream
 	   would catch, because both values are legal. */
+	/* `profFor` names the record the draft is on (30 November 2026), so coming
+	   back to that same record — after signing in again, or a reload that kept
+	   the draft (lib/drafts.js) — finds the typing still there. Nobody picked
+	   yet is the list still loading, not a different record. */
 	useEffect(() => {
+		if (!picked || getState().profFor === picked) return;
 		set({
-			profedit: false, profdraft: {}, profmsg: "", profsaving: false,
+			profedit: false, profdraft: {}, profmsg: "", profsaving: false, profFor: "",
 			profpic: { busy: false, msg: "", bad: false },
 		});
 		setDeactAsk(false);
@@ -1208,13 +1256,16 @@ export default function EmployeeProfile() {
 		if (getState().empSel !== who) return;
 		set({ profmsg: { ok: true, text: said } });
 	}
-	const setStatus = (status) => writeOne({ status }, status === "Active"
+	const setStatus = (status) => writeOne(status === "Active" ? activatePatch() : deactivatePatch(deactDate), status === "Active"
 		? "Activated. Their details are shown again."
-		: "Deactivated. Their details are hidden until they are activated again.");
+		: `Deactivated from ${dmy(deactDate)}. Their details are hidden until they are activated again.`);
 	const deact = {
 		ask: deactAsk,
 		busy: deactBusy,
-		onAsk: () => setDeactAsk(true),
+		date: deactDate,
+		bad: deactivateDateProblem(deactDate, doc && doc.date_of_joining),
+		onDate: setDeactDate,
+		onAsk: () => { setDeactDate(todayIso()); setDeactAsk(true); },
 		onNo: () => setDeactAsk(false),
 		onYes: () => void setStatus("Inactive"),
 		onActivate: () => void setStatus("Active"),
@@ -1256,7 +1307,7 @@ export default function EmployeeProfile() {
 		});
 	}
 
-	const startEdit = () => set({ profedit: true, profdraft: {}, profmsg: "" });
+	const startEdit = () => set({ profedit: true, profdraft: {}, profmsg: "", profFor: picked });
 	const cancelEdit = () => set({ profedit: false, profdraft: {}, profmsg: "" });
 
 	const onSet = (field, value) =>
@@ -1341,7 +1392,10 @@ export default function EmployeeProfile() {
 		return (
 			<>
 				<DetailHead name={doc.employee_name || doc.name} chooser={chooser} />
-				<NotActive doc={doc} deskHref={deskLink} deact={readOnly ? null : deact} />
+				{/* The company logins may Activate (4 December 2026, asked for), and
+				    nothing else here: the card is handed the button's half only. */}
+				<NotActive doc={doc} deskHref={deskLink}
+					deact={readOnly ? { busy: deact.busy, onActivate: deact.onActivate } : deact} />
 				{statusMsg}
 			</>
 		);
@@ -1364,6 +1418,9 @@ export default function EmployeeProfile() {
 			onSet,
 			lists: {
 				employees: people,
+				/* Every company's people, not the top bar's: a manager is looked
+				   for in the company of the person being edited. */
+				allEmployees: s.employees,
 				companies: s.companies,
 				departments: s.departments,
 				designations: s.designations,

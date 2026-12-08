@@ -56,7 +56,7 @@ String stateLabel(DayState s, {bool today = false}) => switch (s) {
       DayState.inOnly => today ? 'Still in' : 'No punch-out',
       DayState.onLeave => 'On leave',
       DayState.holiday => 'Holiday',
-      DayState.weekOff => 'Weekly off',
+      DayState.weekOff => 'Week off',
       DayState.leavePending => 'Leave not approved',
       DayState.absent => 'Absent',
       DayState.notYetIn => 'Not in yet',
@@ -287,8 +287,11 @@ class DayView {
 
   Iterable<PersonDay> where(Set<DayState> s) => people.where((p) => s.contains(p.state));
 
+  /// Everybody who punched — those who worked a Sunday too: their row says
+  /// Week off, and they are still people who came in (the Punches tab said
+  /// "Nobody punched" while forty were at work).
   List<PersonDay> get punched {
-    final l = people.where((p) => p.present).toList();
+    final l = people.where((p) => p.present || p.punches.isNotEmpty).toList();
     l.sort((a, b) => (a.firstIn.isEmpty ? '99' : a.firstIn).compareTo(b.firstIn.isEmpty ? '99' : b.firstIn));
     return l;
   }
@@ -339,12 +342,15 @@ class DayView {
       final pending = myLeave.where((l) => l.status == 'Open').firstOrNull;
       final list = person.holidayList.isNotEmpty ? person.holidayList : (companyCalendar[person.company] ?? '');
       final holiday = (calendars[list] ?? const <Holiday>[]).where((h) => h.date == date).firstOrNull;
+      final sundayOff = DateTime.tryParse(date)?.weekday == DateTime.sunday;
 
       if (mine.isNotEmpty) {
-        final (inAt, outAt) = pair(mine);
+        final (inAt, outAt) = pair(mine, running: isToday);
         out.add(PersonDay(
           person: person,
-          state: outAt.isEmpty ? DayState.inOnly : DayState.inOut,
+          // A Sunday stays the week off for somebody who worked it; the
+          // punches are on the row to be seen (HR, 26 Nov 2026).
+          state: sundayOff ? DayState.weekOff : (outAt.isEmpty ? DayState.inOnly : DayState.inOut),
           punches: mine,
           firstIn: inAt,
           lastOut: outAt,
@@ -357,8 +363,9 @@ class DayView {
       final DayState state;
       if (approved != null) {
         state = DayState.onLeave;
-      } else if (holiday != null) {
-        state = holiday.weeklyOff ? DayState.weekOff : DayState.holiday;
+      } else if (sundayOff || holiday != null) {
+        // Sunday is the week off, list or no list, and never a holiday (26 Nov 2026).
+        state = sundayOff || holiday!.weeklyOff ? DayState.weekOff : DayState.holiday;
       } else if (pending != null) {
         state = DayState.leavePending;
       } else {
@@ -411,6 +418,13 @@ List<Punch> placeByMachine(List<Punch> punches) {
 /// same minute, so the key is what tells them apart — checked against the punch
 /// before, and nothing is decided on two INs in a row. The one-direction
 /// machines ([kByMachine]) are left to [placeByMachine].
+///
+/// **A morning punch keyed IN is never the night's leaving** (2 December
+/// 2026): it is somebody arriving, and an arrival does not end last night —
+/// the website's own rule (`workDateOf` in `client/src/lib/roster.js`). A
+/// correction asked for 21:30 when 09:30 was meant, or a phone IN at 17:58,
+/// carried the next morning's 09:40 IN back onto the evening, and the day
+/// that IN started was left holding only its 18:43 OUT and read Absent.
 List<Punch> placeNights(List<Punch> punches) {
   final out = List<Punch>.of(punches);
   final mine = <String, List<int>>{};
@@ -423,6 +437,10 @@ List<Punch> placeNights(List<Punch> punches) {
       final cur = out[idx[j]];
       if (!nightArrival(cur, j > 0 ? out[idx[j - 1]] : null)) continue;
       final next = out[idx[j + 1]];
+      // Rounds towards two days of their own: a night leaving keyed IN by
+      // mistake then reads "No punch-out" on each side, flagged for a
+      // correction, where moving it cost a worked day its arrival.
+      if (next.logType == 'IN') continue;
       final day = cur.time.substring(0, 10);
       if (next.time.length < 13 || next.time.substring(0, 10).compareTo(day) <= 0) continue;
       if ((int.tryParse(next.time.substring(11, 13)) ?? 99) >= 12) continue;
@@ -457,12 +475,19 @@ bool nightArrival(Punch p, Punch? before) {
 /// a time, the correction is the day. A last punch within ten minutes of the
 /// first is one finger read twice, and the day stays in-only, as on the
 /// website (`lib/roster.js`).
-(String, String) pair(List<Punch> punches) {
+///
+/// **[running]: today, a last punch that says IN is not a leaving** (HR, 30
+/// November 2026). In at the gate at 08:55 and on the phone at 09:20, or back
+/// from lunch, is somebody at work, and paired first-to-last HR read them as
+/// gone at 09:20. Once the day is over the first/last pairing stands. A punch
+/// with no key says nothing and changes nothing.
+(String, String) pair(List<Punch> punches, {bool running = false}) {
   final live = punches.where((p) => !p.setAside).toList();
   final use = live.isNotEmpty ? live : punches;
   final first = use.first;
   final last = use.last;
   if (use.length < 2 || _minutesBetween(first.time, last.time) <= 10) return (first.clock, '');
+  if (running && last.logType == 'IN') return (first.clock, '');
   return (first.clock, last.clock);
 }
 

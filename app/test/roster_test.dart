@@ -12,6 +12,16 @@ void main() {
   Map<String, dynamic> punch(String time, String type) =>
       {'time': time, 'log_type': type};
 
+  RosterDay december(String iso, List<Map<String, dynamic>> punches, {String today = '2026-12-02'}) => monthRoster(
+        ym: '2026-12',
+        punches: punches,
+        leave: const [],
+        holidays: const [],
+        corrections: const [],
+        today: today,
+        now: DateTime.parse('$today 10:00:00'),
+      ).firstWhere((r) => r.iso == iso);
+
   group('where somebody stood on a day', () {
     test('a punch beats an approved leave record', () {
       // Somebody who cancelled their leave and came in must not be marked
@@ -28,20 +38,7 @@ void main() {
       );
     });
 
-    test('a punch in today with no punch out yet is still in, not a full day', () {
-      expect(
-        resolveDayStatus(
-          hasPunchIn: true,
-          hasPunchOut: false,
-          leaveStatus: '',
-          isHoliday: false,
-          isPastDay: false,
-        ),
-        DayStatus.onFloor,
-      );
-    });
-
-    test('a past day with only a punch in is absent, as on Factor HR', () {
+    test('a punch in with no punch out is still in, not a full day', () {
       expect(
         resolveDayStatus(
           hasPunchIn: true,
@@ -50,7 +47,7 @@ void main() {
           isHoliday: false,
           isPastDay: true,
         ),
-        DayStatus.absent,
+        DayStatus.onFloor,
       );
     });
 
@@ -155,10 +152,9 @@ void main() {
           DayStatus.holiday);
     });
 
-    test('a month read with no holiday list calls every Sunday absent', () {
-      // Not a bug — the finding. It is why the calendar says out loud that no
-      // holiday list is on the record, rather than drawing four red Sundays and
-      // letting somebody conclude they were marked absent.
+    test('every Sunday is a week off, even with no holiday list to say so', () {
+      // 26 Nov 2026: Sunday is the group's week off. With no list readable the
+      // app had drawn four red Sundays as absences (MRP-293's November).
       final rows = monthRoster(
         ym: '2026-09',
         punches: const [],
@@ -168,7 +164,40 @@ void main() {
         today: '2026-09-30',
       );
       expect(rows.firstWhere((r) => r.iso == '2026-09-06').status,
-          DayStatus.absent);
+          DayStatus.weeklyOff);
+      expect(rows.where((r) => isSunday(r.iso)).every((r) => r.status == DayStatus.weeklyOff), isTrue);
+      expect(rows.firstWhere((r) => r.iso == '2026-09-07').status, DayStatus.absent,
+          reason: 'a Monday with nobody there is still absent');
+    });
+
+    test('a festival typed in on a Sunday is still shown as the week off, never a holiday', () {
+      final rows = monthRoster(
+        ym: '2026-09',
+        punches: const [],
+        leave: const [],
+        holidays: const [
+          {'holiday_date': '2026-09-13', 'description': 'Some festival', 'weekly_off': 0},
+          {'holiday_date': '2026-09-15', 'description': 'Onam', 'weekly_off': 0},
+        ],
+        corrections: const [],
+        today: '2026-09-30',
+      );
+      expect(rows.firstWhere((r) => r.iso == '2026-09-13').status, DayStatus.weeklyOff);
+      expect(rows.firstWhere((r) => r.iso == '2026-09-15').status, DayStatus.holiday);
+    });
+
+    test('a Sunday with punches still reads Week off, and keeps its times', () {
+      final rows = monthRoster(
+        ym: '2026-09',
+        punches: [punch('2026-09-06 09:00:00', 'IN'), punch('2026-09-06 17:00:00', 'OUT')],
+        leave: const [],
+        holidays: const [],
+        corrections: const [],
+        today: '2026-09-30',
+      );
+      final sun = rows.firstWhere((r) => r.iso == '2026-09-06');
+      expect(sun.status, DayStatus.weeklyOff);
+      expect((sun.inAt.substring(11, 16), sun.outAt.substring(11, 16), sun.hours), ('09:00', '17:00', '08:00'));
     });
 
     test('the day carries its punches, its hours and its correction', () {
@@ -211,6 +240,44 @@ void main() {
           DayStatus.unmarked);
       expect(rows.firstWhere((r) => r.iso == '2026-09-08').status,
           DayStatus.absent);
+    });
+
+    // PAUL SUNNY (HR-EMP-00125), off the site, 2 Dec 2026: a correction for
+    // 30 Nov asked for an arrival at 21:30 (09:30 was meant, and asked for
+    // next), and the app drew 1 Dec — in on the phone at 09:40, out at 18:43 —
+    // as Absent. The night rule had carried the 09:40 IN back onto 30 Nov.
+    test('a past day with an in and an out punch is not absent after an evening punch-in the night before', () {
+      final d = december('2026-12-01', [
+        punch('2026-11-30 21:30:00', 'IN'),
+        punch('2026-12-01 09:40:24.704176', 'IN'),
+        punch('2026-12-01 18:43:53.327336', 'OUT'),
+        punch('2026-12-02 09:35:53.997530', 'IN'),
+      ]);
+      expect(d.status, DayStatus.present);
+      expect((d.inAt.substring(11, 16), d.outAt.substring(11, 16)), ('09:40', '18:43'));
+    });
+
+    test('a morning punch-in is an arrival, never the night before\'s leaving', () {
+      // RAJIV C S (HR-EMP-00140): in on the phone at 17:58 on 30 Nov, the
+      // same Absent on 1 Dec.
+      final d = december('2026-12-01', [
+        punch('2026-11-30 17:58:02', 'IN'),
+        punch('2026-12-01 09:10:27', 'IN'),
+        punch('2026-12-01 18:53:00', 'OUT'),
+      ]);
+      expect(d.status, DayStatus.present);
+      expect(d.inAt.substring(11, 16), '09:10');
+    });
+
+    test('a night punch-out the next morning still belongs to the evening it started', () {
+      final rows = [
+        punch('2026-12-01 20:24:31', 'IN'),
+        punch('2026-12-02 08:35:21', 'OUT'),
+      ];
+      final night = december('2026-12-01', rows, today: '2026-12-03');
+      expect(night.status, DayStatus.present);
+      expect((night.inAt.substring(11, 16), night.outAt.substring(11, 16)), ('20:24', '08:35'));
+      expect(december('2026-12-02', rows, today: '2026-12-03').punches, isEmpty);
     });
 
     test('every state on the key is counted, including the ones with none', () {

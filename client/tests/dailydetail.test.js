@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockOf, dailyRows, minutesOf, monthRollup } from "@/lib/dailydetail";
+import { clockOf, dailyRows, daySummary, minutesOf, monthRollup } from "@/lib/dailydetail";
 import { hhmm, shiftLabel } from "@/api/attendance";
 import { periodOf } from "@/lib/format";
 import { shiftPeriod } from "@/lib/monthlysummary";
@@ -24,6 +24,50 @@ describe("Daily Detail Attendance Report reads the whole range, not today's punc
 		expect(rows[0]).toMatchObject({ status: "Present", in: "08:42", out: "17:10", work: "8:28", late: "0:12", early: "0:20", source: "attendance" });
 	});
 
+	it("a day the attendance policy read shows the site's figures, not its own", () => {
+		// The policy's 10-minute grace made 08:42 count from 08:30 as 12 minutes
+		// late on the site, and its break took 30 minutes off: those are what
+		// payroll reads, so those are what the report shows.
+		const { rows } = dailyRows({ ...base, attendance: [{ employee: "E1", attendance_date: "2026-09-01", docstatus: 1,
+			status: "Half Day", in_time: "2026-09-01 08:42:00", out_time: "2026-09-01 17:10:00", working_hours: 8.47,
+			shift: "Office", custom_attendance_policy: "Factory", custom_punch_count: 2, custom_late_minutes: 12,
+			custom_early_minutes: 0, custom_net_hours: 7.97, custom_ot_minutes: 0, custom_exceptions: "Late, Penalty",
+			custom_policy_note: "Present → Half Day: 4th late this month, 3 forgiven" }] });
+		expect(rows[0]).toMatchObject({ status: "Half Day", late: "0:12", early: "", work: "7:58",
+			exceptions: "Late, Penalty", ot: "" });
+		expect(rows[0].policyNote).toContain("4th late");
+		expect(rows[0].otPendingMin).toBe(0);
+	});
+
+	it("under a policy, the site's overtime is the pending figure, not the dashboard's own rule", () => {
+		const { rows } = dailyRows({ ...base, attendance: [{ employee: "E1", attendance_date: "2026-09-01", docstatus: 1,
+			status: "Present", in_time: "2026-09-01 08:20:00", out_time: "2026-09-01 19:40:00", working_hours: 11.33,
+			shift: "Office", custom_attendance_policy: "Factory", custom_punch_count: 2, custom_net_hours: 10.83,
+			custom_ot_minutes: 90 }] });
+		expect(rows[0].otPendingMin).toBe(90);
+	});
+
+	it("an Absent the site marked over real punches shows the punches and is counted apart", () => {
+		const { rows } = dailyRows({ ...base,
+			attendance: [{ employee: "E1", attendance_date: "2026-09-01", docstatus: 1, status: "Absent" }],
+			punches: [{ employee: "E1", time: "2026-09-01 08:27:00" }, { employee: "E1", time: "2026-09-01 17:40:00" }] });
+		expect(rows[0]).toMatchObject({ status: "Absent", in: "08:27", out: "17:40", punchedAbsent: true });
+		expect(daySummary(rows).punchedAbsent).toBe(1);
+	});
+
+	it("a Present with no times on it takes them from the punches", () => {
+		const { rows } = dailyRows({ ...base,
+			attendance: [{ employee: "E1", attendance_date: "2026-09-01", docstatus: 1, status: "Present", working_hours: 0 }],
+			punches: [{ employee: "E1", time: "2026-09-01 08:27:00" }, { employee: "E1", time: "2026-09-01 17:40:00" }] });
+		expect(rows[0]).toMatchObject({ status: "Present", in: "08:27", out: "17:40", punchedAbsent: false });
+	});
+
+	it("draws every day when asked to: nothing capped", () => {
+		const people = Array.from({ length: 80 }, (_, i) => ({ ...E, name: "E" + i }));
+		const out = dailyRows({ ...base, people, from: "2026-09-01", to: "2026-09-30", limit: Infinity });
+		expect([out.rows.length, out.capped]).toEqual([2400, 0]);
+	});
+
 	it("an unprocessed day falls back to its punches, and says so", () => {
 		const { rows } = dailyRows({ ...base, punches: [
 			{ employee: "E1", time: "2026-09-02 08:20:00", log_type: "IN" },
@@ -38,17 +82,25 @@ describe("Daily Detail Attendance Report reads the whole range, not today's punc
 		expect(rows.map((r) => r.status)).toEqual(["Absent", "Weekly Off", "On Leave"]);
 	});
 
-	it("a worked Sunday prints OT, stays Present to every count, and adds no OT hours", () => {
-		/* 6 September 2026 is a Sunday. HR, 8 December 2026: a label only. */
+	it("a worked Sunday prints OT, stays the week off to every count, and adds no OT hours", () => {
+		/* 6 September 2026 is a Sunday. HR, 8 December 2026: a word only. */
 		const { rows } = dailyRows({ ...base, from: "2026-09-05", to: "2026-09-07", today: "2026-09-08",
 			attendance: [{ employee: "E1", attendance_date: "2026-09-05", docstatus: 1, status: "Present" }],
 			punches: [
 				{ employee: "E1", time: "2026-09-06 08:20:00", log_type: "IN" },
 				{ employee: "E1", time: "2026-09-06 17:30:00", log_type: "OUT" }] });
 		expect(rows.map((r) => r.statusText)).toEqual(["Present", "OT", "Absent"]);
-		expect(rows[1]).toMatchObject({ status: "Present", offWorked: true, ot: "", otMin: 0 });
+		expect(rows[1]).toMatchObject({ status: "Weekly Off", dayType: "weekoff", offWorked: true, ot: "", otMin: 0 });
 		expect(DDA_COLS.find((c) => c[0] === "Day Status")[1](rows[1])).toBe("OT *");
-		expect(monthRollup(rows)[0].present).toBe(2);
+		expect(monthRollup(rows)[0]).toMatchObject({ present: 1, off: 1 });
+	});
+
+	it("a Sunday the site wrote as Present prints OT and is still counted Present", () => {
+		const { rows } = dailyRows({ ...base, from: "2026-09-06", to: "2026-09-06", today: "2026-09-08",
+			attendance: [{ employee: "E1", attendance_date: "2026-09-06", docstatus: 1, status: "Present",
+				in_time: "2026-09-06 08:30:00", out_time: "2026-09-06 17:30:00" }] });
+		expect(rows[0]).toMatchObject({ status: "Present", statusText: "OT", offWorked: true });
+		expect(monthRollup(rows)[0].present).toBe(1);
 	});
 
 	it("a Sunday nobody worked is still the weekly off, and a half day on one is a half day", () => {

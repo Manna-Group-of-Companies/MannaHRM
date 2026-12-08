@@ -1,0 +1,167 @@
+# Build the Manna HR phone app (app/) for iOS on a hosted Mac, and hand back the .ipa.
+#
+# Asked for 30 November 2026: an iPhone build without anybody owning a Mac. The
+# field-sales app next door does the same (SALES_DASHBOARD/.github/workflows/
+# ios-testflight.yml), and this follows it: signing goes through the App Store
+# Connect API, so `fetch-signing-files --create` makes the certificate and the
+# profile when they do not exist and nothing has to be exported from a keychain.
+# The four secrets, and the one-time Apple setup, are in docs/IOS_BUILD.md. They
+# are never given to a pull request from a fork - this repository is public.
+#
+# The .ipa is kept on the run as an artifact (Actions -> the run -> Artifacts):
+#   app-store  installs only through TestFlight or the App Store, so it can also be
+#              uploaded to TestFlight in the same run;
+#   ad-hoc     installs directly on the iPhones registered in the Apple Developer
+#              account, by whatever tool installs an .ipa - no TestFlight.
+
+name: iOS build (.ipa)
+
+on:
+  # Manual: a build is ~15 minutes of hosted-Mac time, and a TestFlight upload is
+  # seen by every tester, so it runs when somebody means it - not on every push.
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: 'app-store (TestFlight / App Store) or ad-hoc (registered iPhones only)'
+        type: choice
+        options: [app-store, ad-hoc]
+        default: app-store
+      testflight:
+        description: 'Also upload to TestFlight (app-store only)'
+        type: boolean
+        default: false
+      notes:
+        description: 'What testers are told changed (TestFlight only)'
+        required: false
+        default: 'Internal build'
+
+# Two at once would race for the same build number.
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    env:
+      # Registered in the Apple Developer account by the run if it is missing. Not
+      # Android's com.mannagroup.manna_hr_app: iOS does not allow the underscores.
+      BUNDLE_ID: com.mannagroup.mannahr
+      APP_NAME: Manna HR
+      XCODE_PROJECT: app/ios/Runner.xcodeproj
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Flutter the iOS project was made with (app/.metadata), not "latest":
+      # an unrelated day's upgrade must not change what ships.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install the App Store Connect tooling
+        run: pip3 install --break-system-packages codemagic-cli-tools
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      # The same tests as on Windows (app/README.md). A build that fails them is
+      # not worth fifteen minutes of signing and upload.
+      - name: flutter test
+        working-directory: app
+        run: flutter test
+
+      - name: Check the choices
+        run: |
+          if [ "${{ inputs.testflight }}" = "true" ] && [ "${{ inputs.distribution }}" != "app-store" ]; then
+            echo "::error::TestFlight takes only an app-store build. Run again with distribution = app-store."
+            exit 1
+          fi
+
+      # ------------------------------------------------------------ signing --
+      # A throwaway keychain, made and destroyed inside this run.
+      - name: Set up signing
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APP_STORE_CONNECT_PRIVATE_KEY" ] || [ -z "$CERTIFICATE_PRIVATE_KEY" ]; then
+            echo "::error::The App Store Connect secrets are not set on this repository - see docs/IOS_BUILD.md."
+            exit 1
+          fi
+          keychain initialize
+          # The App ID first: fetch-signing-files makes certificates and profiles,
+          # not the identifier they are for.
+          if app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --platform IOS --json | grep -q "\"$BUNDLE_ID\""; then
+            echo "App ID $BUNDLE_ID is registered."
+          else
+            echo "Registering App ID $BUNDLE_ID."
+            app-store-connect bundle-ids create "$BUNDLE_ID" --name "$APP_NAME" --platform IOS
+          fi
+          if [ "${{ inputs.distribution }}" = "ad-hoc" ]; then TYPE=IOS_APP_ADHOC; else TYPE=IOS_APP_STORE; fi
+          # --create makes the distribution certificate and the profile when they
+          # do not exist. An ad-hoc profile is made with the iPhones registered at
+          # that moment: a phone added later needs that profile deleted in the
+          # developer portal so the next run makes a new one (docs/IOS_BUILD.md).
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type "$TYPE" --create
+          keychain add-certificates
+          # Writes the profiles into the project and ~/export_options.plist for the export.
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+
+      # ------------------------------------------------------------- version --
+      # The marketing version is pubspec's (2.1.6 ...). TestFlight refuses a build
+      # number it has seen, so the number is the run number: it only goes up.
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          NAME=$(grep '^version:' app/pubspec.yaml | sed 's/version: *//' | cut -d+ -f1)
+          NUMBER=${{ github.run_number }}
+          echo "name=$NAME"     >> "$GITHUB_OUTPUT"
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Building Manna HR $NAME ($NUMBER), ${{ inputs.distribution }}"
+
+      - name: Build the .ipa
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter build ipa --release \
+            --build-name "${{ steps.version.outputs.name }}" \
+            --build-number "${{ steps.version.outputs.number }}" \
+            --export-options-plist "$HOME/export_options.plist"
+          ls -l build/ios/ipa
+
+      - name: Upload to TestFlight
+        if: inputs.testflight && inputs.distribution == 'app-store'
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          LOC=$(python3 -c 'import json,os; print(json.dumps([{"locale": "en-GB", "whatsNew": os.environ["NOTES"]}]))')
+          app-store-connect publish --path "app/build/ios/ipa/*.ipa" --testflight --beta-build-localizations "$LOC"
+
+      # Kept whatever happens: a failed build's logs are worth more than a good one's.
+      - name: Keep the .ipa and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manna-hr-ios-${{ inputs.distribution }}-${{ steps.version.outputs.name }}-${{ steps.version.outputs.number }}
+          path: |
+            app/build/ios/ipa/*.ipa
+            app/build/ios/logs/**
+          retention-days: 30
+          if-no-files-found: ignore

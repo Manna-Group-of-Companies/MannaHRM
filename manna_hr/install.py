@@ -45,11 +45,26 @@ CUSTOM_FIELDS = {
 			"description": "How this person punches in: the fingerprint machine, the phone app, or both.",
 		},
 		{
+			# The Manna HR app's own login, for somebody whose `user_id` is their
+			# own login into other systems (HR, 28 Nov 2026). That login keeps its
+			# email and password; this one signs in with the Emp Code and the date
+			# of birth, and holds the Employee role alone, so a birthday opens the
+			# person's punches and nothing else. appaccess.phone_punch.
+			"fieldname": "custom_app_login",
+			"label": "App Login",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "custom_punch_method",
+			"read_only": 1,
+			"unique": 1,
+			"description": "The Manna HR app's own login: Emp Code and date of birth. Their User ID login is not changed.",
+		},
+		{
 			"fieldname": "custom_work_location",
 			"label": "Work Location",
 			"fieldtype": "Link",
 			"options": "Work Location",
-			"insert_after": "custom_punch_method",
+			"insert_after": "custom_app_login",
 			"description": "Where this person is expected to punch from. Blank means their punches are never measured.",
 		},
 		{
@@ -72,10 +87,22 @@ CUSTOM_FIELDS = {
 			"description": "Somebody others report to. Offered as Reporting Manager to new people in the same company.",
 		},
 		{
+			# Who gets Casual Leave (25 Nov 2026, for the move off Factor HR):
+			# ticked for the 77 Factor HR gives it to, and by HR for anybody
+			# after. The site refuses Casual Leave to anybody not ticked
+			# (manna_hr/casualleave.py); leavepolicy.CASUAL_LEAVE_FIELD.
+			"fieldname": "custom_casual_leave",
+			"label": "Casual Leave",
+			"fieldtype": "Check",
+			"insert_after": "custom_is_manager",
+			"in_standard_filter": 1,
+			"description": "Earns one Casual Leave a month, carried forward. Untick and the site refuses them any more Casual Leave.",
+		},
+		{
 			"fieldname": "custom_factor_hr_id",
 			"label": "Factor HR ID",
 			"fieldtype": "Data",
-			"insert_after": "custom_is_manager",
+			"insert_after": "custom_casual_leave",
 			"unique": 1,
 			"read_only": 1,
 			"description": "The id this person had in Factor HR. Kept for reconciliation during changeover.",
@@ -545,6 +572,39 @@ CUSTOM_FIELDS = {
 			"description": "A free-text note about this asset. Factor HR has one and ERPNext has none under any name, which is why both dashboard screens greyed the box.",
 		},
 	],
+	# What the attendance policy made of the day (manna_hr/attpolicy.py),
+	# written by the Attendance validate hook as hrms's shift job makes the row.
+	# Read-only: the punches decide them, and a rebuild writes them again.
+	"Attendance": [
+		{"fieldname": "custom_policy_section", "label": "Attendance Policy", "fieldtype": "Section Break",
+		 "insert_after": "out_time", "collapsible": 1},
+		{"fieldname": "custom_attendance_policy", "label": "Policy", "fieldtype": "Link",
+		 "options": "Manna Attendance Policy", "insert_after": "custom_policy_section", "read_only": 1},
+		{"fieldname": "custom_late_minutes", "label": "Late (Minutes)", "fieldtype": "Int",
+		 "insert_after": "custom_attendance_policy", "read_only": 1},
+		{"fieldname": "custom_early_minutes", "label": "Early (Minutes)", "fieldtype": "Int",
+		 "insert_after": "custom_late_minutes", "read_only": 1},
+		{"fieldname": "custom_net_hours", "label": "Net Hours", "fieldtype": "Float",
+		 "insert_after": "custom_early_minutes", "read_only": 1,
+		 "description": "Working hours less the policy's break."},
+		{"fieldname": "custom_ot_minutes", "label": "Overtime (Minutes)", "fieldtype": "Int",
+		 "insert_after": "custom_net_hours", "read_only": 1},
+		{"fieldname": "custom_policy_column", "fieldtype": "Column Break", "insert_after": "custom_ot_minutes"},
+		{"fieldname": "custom_punch_count", "label": "Punches", "fieldtype": "Int",
+		 "insert_after": "custom_policy_column", "read_only": 1},
+		{"fieldname": "custom_missed_punch", "label": "Missed Punch", "fieldtype": "Check",
+		 "insert_after": "custom_punch_count", "read_only": 1, "in_standard_filter": 1},
+		{"fieldname": "custom_late_counted", "label": "Late Counted", "fieldtype": "Check",
+		 "insert_after": "custom_missed_punch", "read_only": 1},
+		{"fieldname": "custom_early_counted", "label": "Early Counted", "fieldtype": "Check",
+		 "insert_after": "custom_late_counted", "read_only": 1},
+		{"fieldname": "custom_penalty", "label": "Penalty", "fieldtype": "Select", "options": "\nlate\nearly\nhours\nlate-limit\nearly-limit",
+		 "insert_after": "custom_early_counted", "read_only": 1},
+		{"fieldname": "custom_exceptions", "label": "Exceptions", "fieldtype": "Small Text",
+		 "insert_after": "custom_penalty", "read_only": 1},
+		{"fieldname": "custom_policy_note", "label": "What the Policy Changed", "fieldtype": "Small Text",
+		 "insert_after": "custom_exceptions", "read_only": 1},
+	],
 	# hrms' Shift Type belongs to nobody — one list for the whole group — while
 	# Factor HR's is per company, and the dashboard asks for the company when a
 	# shift is made. Optional, so every shift that already exists stays valid;
@@ -559,6 +619,18 @@ CUSTOM_FIELDS = {
 			"in_list_view": 1,
 			"in_standard_filter": 1,
 			"description": "The company this shift is for. Blank means any company in the group may use it.",
+		},
+		# The night this day shift alternates with, for people who work a week
+		# of each (manna_hr/rota.py). Read before the map in the code, so HR can
+		# pair a shift the code does not name — Hi-Tech's production shifts in
+		# November 2026 — without waiting for a release.
+		{
+			"fieldname": "custom_night_shift",
+			"label": "Alternates With Night Shift",
+			"fieldtype": "Link",
+			"options": "Shift Type",
+			"insert_after": "custom_company",
+			"description": "For a day shift people work a week of, then a week of nights: the night shift. An evening arrival after a rest then gives that person the night shift for the night.",
 		},
 	],
 	# What a position's resumes are scored against, out of ten — On Board ->

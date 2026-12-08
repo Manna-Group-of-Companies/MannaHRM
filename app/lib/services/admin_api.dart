@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:manna_hr_app/core/constants.dart';
 import 'package:manna_hr_app/core/day.dart';
 import 'package:manna_hr_app/core/errors.dart';
+import 'package:manna_hr_app/core/offline_punches.dart' show isNetworkFailure;
 import 'package:manna_hr_app/core/session.dart';
 
 /// HR's reads — and one write, a leave decision.
@@ -47,11 +48,16 @@ class AdminApi {
     }
   }
 
+  /// The long field list, then the short one — but the short one only when
+  /// the site *answered* that it lacks a field. After a dropped signal the
+  /// short list came back without the machines' direction, the set-aside
+  /// flag and the Emp Code, and the day was counted wrong and shown as real.
   static Future<List<Map<String, dynamic>>> _read(String doctype, List<String> long, List<String> short,
       {List<List<dynamic>>? filters, String orderBy = 'name asc', int? max}) async {
     try {
       return await _all(doctype, long, filters: filters, orderBy: orderBy, max: max);
-    } catch (_) {
+    } catch (e) {
+      if (isNetworkFailure(e)) rethrow;
       return _all(doctype, short, filters: filters, orderBy: orderBy, max: max);
     }
   }
@@ -87,25 +93,35 @@ class AdminApi {
     if (!fresh && _companyCalendar != null) return _companyCalendar!;
     try {
       final rows = await _all('Company', ['name', 'default_holiday_list']);
-      _companyCalendar = {for (final r in rows) '${r['name']}': '${r['default_holiday_list'] ?? ''}'};
-    } catch (_) {
-      _companyCalendar = {};
+      return _companyCalendar = {for (final r in rows) '${r['name']}': '${r['default_holiday_list'] ?? ''}'};
+    } catch (e) {
+      // No signal: the copy already held, or the day read fails and says so —
+      // never everybody judged without a calendar. A refusal (HR may not read
+      // Company) is an empty map, as before.
+      final held = _companyCalendar;
+      if (held != null) return held;
+      if (isNetworkFailure(e)) rethrow;
+      return const {};
     }
-    return _companyCalendar!;
   }
 
   /// One Holiday List's rows, kept for the session — a calendar changes a few
   /// times a year. A list that cannot be read is left out: those people are
   /// judged without one, which reads a Sunday as a working day rather than
   /// hiding an absence.
-  static Future<void> _calendar(String name) async {
-    if (name.isEmpty || _calendars.containsKey(name)) return;
+  static Future<void> _calendar(String name, {bool fresh = false}) async {
+    if (name.isEmpty || (!fresh && _calendars.containsKey(name))) return;
     try {
       final r = await Session.I.dio.get('${_res('Holiday List')}/${Uri.encodeComponent(name)}');
-      final rows = (r.data is Map) ? (r.data['data']?['holidays'] as List?) : null;
-      _calendars[name] = (rows ?? const []).cast<Map<String, dynamic>>().map(Holiday.fromJson).toList();
-    } catch (_) {
-      _calendars[name] = const [];
+      final data = (r.data is Map) ? r.data['data'] : null;
+      final rows = data is Map ? data['holidays'] : null;
+      if (rows is! List) return; // Not answered: asked again next time.
+      _calendars[name] = rows.whereType<Map>().map((h) => Holiday.fromJson(h.cast<String, dynamic>())).toList();
+    } catch (e) {
+      // No signal: the copy already held stays. With none, the day read fails
+      // with the no-signal banner — on a holiday everybody would otherwise read
+      // "Not in yet". A refusal leaves that list out, as before.
+      if (isNetworkFailure(e) && !_calendars.containsKey(name)) rethrow;
     }
   }
 
@@ -147,11 +163,12 @@ class AdminApi {
     ]);
     final who = results[0] as List<Person>;
     final coCal = results[1] as Map<String, String>;
-    if (fresh) _calendars.clear();
     final lists = {
       for (final p in who) p.holidayList.isNotEmpty ? p.holidayList : (coCal[p.company] ?? ''),
     }..remove('');
-    await Future.wait(lists.map(_calendar));
+    // Read again on a refresh, but never thrown away first: a list that fails
+    // to come back keeps the copy it had.
+    await Future.wait(lists.map((l) => _calendar(l, fresh: fresh)));
     return DayView.build(
       date: date,
       today: today,
@@ -217,12 +234,21 @@ class AdminApi {
 
   /// A month's salary slips for everybody, drafts included — HR's question is
   /// what has been made, not only what has been paid.
+  /// The month's real last day, `YYYY-MM-30` for November. The site turns a
+  /// Date filter into a date, and 31 November is not one: the Payroll Report
+  /// for every month without a 31st was refused.
+  static String _monthEnd(String ym) {
+    final y = int.tryParse(ym.length >= 4 ? ym.substring(0, 4) : '') ?? 2000;
+    final m = int.tryParse(ym.length >= 7 ? ym.substring(5, 7) : '') ?? 1;
+    return '$ym-${DateTime(y, m + 1, 0).day.toString().padLeft(2, '0')}';
+  }
+
   static Future<List<Map<String, dynamic>>> slips(String ym) => _read(
         'Salary Slip',
         ['name', 'employee', 'employee_name', 'company', 'department', 'start_date', 'gross_pay', 'total_deduction',
           'net_pay', 'docstatus', 'status'],
         ['name', 'employee', 'net_pay', 'docstatus'],
-        filters: [['start_date', '>=', '$ym-01'], ['start_date', '<=', '$ym-31'], ['docstatus', '<', 2]],
+        filters: [['start_date', '>=', '$ym-01'], ['start_date', '<=', _monthEnd(ym)], ['docstatus', '<', 2]],
         orderBy: 'employee_name asc',
       );
 

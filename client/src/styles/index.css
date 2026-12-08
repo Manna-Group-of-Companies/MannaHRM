@@ -1104,6 +1104,19 @@
   .ecard.ecard-off { @apply bg-wash shadow-none; }
   .ecard.ecard-off .ava { @apply opacity-60 grayscale; }
   .ecard .eoff { @apply text-fine text-ink-3 py-[.1rem]; }
+  /* A tagged Manager (26 November 2026, asked for by HR): the card in gold,
+     and a solid gold badge — not the pale gold of Needs details. */
+  .ecard.ecard-mgr {
+    border-color: rgb(var(--part));
+    box-shadow: 0 0 0 1px rgb(var(--part) / .35), 0 8px 22px -12px rgb(var(--part) / .55);
+    background-image: linear-gradient(135deg, rgb(var(--part) / .12), transparent 60%);
+  }
+  .ecard.ecard-mgr:hover { border-color: rgb(var(--part)); }
+  .ecard .emgr, .k-mgr {
+    margin-left: .4rem; padding: .05rem .5rem; border-radius: 9999px;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+    background: rgb(var(--part)); color: rgb(var(--card));
+  }
   .ecard .eneeds { @apply ml-[.4rem] px-[.45rem] py-[.05rem] rounded-full text-tiny font-semibold bg-part-wash text-part; }
   .empneeds {
     @apply flex flex-wrap items-center justify-between gap-[.6rem] px-[.9rem] py-[.6rem] rounded-md
@@ -3143,6 +3156,10 @@
   .pa .h { @apply text-tiny text-ink-3 font-body; }
   .pa .lab { @apply text-ink-3; }
   .pa .att { @apply text-ink font-semibold; }
+  /* A punch already on the site, beside the bold time a correction asks for
+     (IT, 4 December 2026) — plain, so the two never read as one. */
+  .pa .rec { @apply text-ink-2; }
+  .reqx .onrec { @apply mt-[.3rem] text-mini text-ink-3; }
   .hrs, .ask { @apply text-fine text-ink-2; }
   .hrs b, .ask b { @apply text-ink font-semibold font-body; }
   .hrs .link, div.act .link { @apply inline-block mt-[.3rem] text-mini text-accent underline cursor-help; }
@@ -3936,12 +3953,30 @@
   .daypop { @apply flex flex-col gap-[.7rem] text-read text-ink-2; }
   .daypop p { @apply m-0; }
   .daypop label { @apply flex flex-col gap-[.25rem] text-fine text-ink-2; }
-  .daypop .dpgrid { @apply grid gap-[.8rem]; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
   .daypop .rtime { @apply w-full text-read py-[.35rem]; }
   .daypop .dpfield { @apply relative; }
   .daypop .dpclear { @apply absolute top-0 right-0 text-fine text-accent bg-transparent border-0 p-0 cursor-pointer underline; }
   .daypop .dpclear:disabled { @apply text-ink-3 cursor-default no-underline; }
-  .daypop .dpreason input { @apply text-read bg-card border border-line rounded px-[.5rem] py-[.35rem] w-full; }
+  /* Factor HR's regularization form (4 December 2026): two columns, a small
+     capital label over every box, and the recorded times and the shift as
+     plain text above the boxes. One column on a phone. */
+  .daypop .dpform { @apply grid gap-x-[1.1rem] gap-y-[.9rem]; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .daypop .dpform > label > span:first-child,
+  .daypop .dpform .dpfield > label > span:first-child,
+  .daypop .dpshow > span { @apply text-mini font-semibold text-ink-2 uppercase tracking-[.04em]; }
+  .daypop .dpshow { @apply flex flex-col gap-[.25rem] min-w-0; }
+  .daypop .dpshow b { @apply text-read font-normal text-ink truncate; }
+  .daypop .dpform select,
+  .daypop .dpform input[type="text"],
+  .daypop .dpform input[type="date"] { @apply w-full text-read bg-card border border-line rounded px-[.5rem] py-[.35rem]; }
+  .daypop .dpform input[type="date"]:disabled { @apply bg-wash text-ink-2 cursor-not-allowed; }
+  .daypop .dpnext { @apply not-italic normal-case tracking-normal text-accent font-semibold ml-[.35rem]; }
+  /* A caution, not a refusal: Save stays on. */
+  .daypop .dpwarn { @apply text-ink-2 border-l-2 border-line pl-[.5rem]; }
+  .daypop .dpfile input[type="file"] { @apply w-full text-fine; }
+  @media (max-width: 26.25rem) {
+    .daypop .dpform { grid-template-columns: minmax(0, 1fr); }
+  }
   /* **The pencil pins to the right edge.** Eleven columns is wider than any
      window this is read in, so the one control on the row would otherwise sit
      off the end of a sideways scroll — findable only by somebody who already
@@ -4169,7 +4204,6 @@
   .wizbody > .fhtitle { @apply font-display text-norm tracking-normal normal-case pb-[.4rem]; }
   /* Under Reporting Manager when the company has no tagged Manager yet. */
   .wizmgr { @apply m-0 mt-[.5rem] text-fine text-ink-3; }
-  .wizlogin > .wizlognote { grid-column: 1 / -1; margin-top: 0; }
   .rcrescore { @apply mt-[.6rem] items-center; }
   .rcrescore .rseat { @apply m-0; }
 
@@ -4725,6 +4759,16 @@
   .ddamore:hover { @apply text-accent; }
 
   .ddaout  { @apply flex flex-col gap-[.6rem] mt-[.8rem]; }
+  /* Overtime on Daily Detail (18 Nov 2026): approved in the Overtime cell,
+     what the punches earned waiting in OT Pending, with the decision beside it. */
+  .otcell { @apply inline-flex items-center gap-[.25rem] whitespace-nowrap; }
+  .otcell .embtn { @apply px-[.35rem] py-0 text-fine font-semibold; min-height: 1.6rem; border-radius: 6px; }
+  .otwait { @apply text-part font-semibold; }
+  .otno   { @apply text-ink-3 text-fine; }
+  .otbar  { @apply flex flex-wrap items-center justify-between gap-[.6rem] px-[.9rem] py-[.6rem] rounded-md
+                   bg-part-wash border border-line text-fine text-ink-2; }
+  .otform { @apply flex flex-col gap-[.7rem]; }
+  .otform #ot-hours { @apply max-w-[10rem]; }
   .ddalogo { @apply flex items-center gap-[.8rem] bg-card border border-line rounded-md px-[.9rem] py-[.6rem] text-fine text-ink-2; }
   /* The rail's `.mark` is a fixed square for two letters; this one carries
      five, so the square and its fill are undone rather than inherited. */
@@ -4766,7 +4810,9 @@
   .proacts { @apply ml-auto flex flex-wrap gap-[.3rem]; }
   /* Deactivate's "are you sure", the two buttons held together so a wrap on a
      narrow header cannot put Cancel on a line of its own. */
-  .prodeact { @apply inline-flex gap-[.3rem]; }
+  .prodeact { @apply inline-flex flex-wrap items-center gap-[.3rem]; }
+  .prodeactdate { @apply inline-flex items-center gap-[.4rem] text-fine text-ink-2; }
+  .prodeactdate .k-inp { @apply w-auto py-[.2rem]; }
   /* Somebody who is not Active: the header alone, quieter than a live one. */
   .prohead.prooff { @apply bg-wash; }
   .prohead.prooff .ava { @apply opacity-60 grayscale; }

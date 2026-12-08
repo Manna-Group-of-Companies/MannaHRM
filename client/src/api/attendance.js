@@ -47,8 +47,11 @@ import { byMachine } from "@/lib/direction";
 const PUNCH_FIELDS = ["name", "employee", "time", "log_type", "device_id", "shift", "skip_auto_attendance"];
 const PUNCH_MIN = ["name", "employee", "time", "log_type"];
 
-/** Employee Overtime — one row per person per day HR granted overtime. */
-export const OT_FIELDS = ["name", "employee", "ot_date", "hours", "reason", "entered_by"];
+/** Employee Overtime — one row per person per day. The short list is a site
+    without the approval fields (18 November 2026); every row there counts as
+    approved, which is what it was when it was entered (lib/overtime.js). */
+export const OT_FIELDS_MIN = ["name", "employee", "ot_date", "hours", "reason", "entered_by"];
+export const OT_FIELDS = OT_FIELDS_MIN.concat(["status", "auto_hours", "approved_by", "approved_on"]);
 
 /** Shift Assignment — a shift for a person between two dates. */
 export const ASG_FIELDS = ["name", "employee", "shift_type", "start_date", "end_date", "status", "docstatus"];
@@ -129,7 +132,7 @@ export async function loadRegMonth(emp, ym, force) {
 			[["employee", "=", emp], ["attendance_date", ">=", from], ["attendance_date", "<=", to]]),
 
 		/* Overtime HR has granted — the only OT this app shows (16 Sep 2026). */
-		read("Employee Overtime", OT_FIELDS, OT_FIELDS,
+		read("Employee Overtime", OT_FIELDS, OT_FIELDS_MIN,
 			[["employee", "=", emp], ["ot_date", ">=", from], ["ot_date", "<=", to]]),
 
 		/* Dated shifts that touch the month: submitted, active, started by its end. */
@@ -197,7 +200,7 @@ export async function loadRegGrid(ym, force) {
 			[["from_date", "<=", to], ["to_date", ">=", from]]),
 		read(doctype, AR_FIELDS, AR_MIN,
 			[["attendance_date", ">=", from], ["attendance_date", "<=", to]]),
-		read("Employee Overtime", OT_FIELDS, OT_FIELDS,
+		read("Employee Overtime", OT_FIELDS, OT_FIELDS_MIN,
 			[["ot_date", ">=", from], ["ot_date", "<=", to]]),
 	]);
 
@@ -280,6 +283,11 @@ export function shiftLabel(name, windows) {
 const DDA_ATT_FIELDS = ["name", "employee", "attendance_date", "status", "in_time", "out_time",
 	"working_hours", "late_entry", "early_exit", "shift", "docstatus"];
 const DDA_ATT_MIN = ["name", "employee", "attendance_date", "status", "docstatus"];
+/* What the attendance policy wrote on the day (manna_hr/attpolicy_site.py).
+   Asked for first; a site without the fields yet answers the list above. */
+const DDA_ATT_POLICY = DDA_ATT_FIELDS.concat(["custom_attendance_policy", "custom_late_minutes",
+	"custom_early_minutes", "custom_net_hours", "custom_ot_minutes", "custom_punch_count",
+	"custom_missed_punch", "custom_penalty", "custom_exceptions", "custom_policy_note"]);
 
 export async function loadDda(from, to, emp, force) {
 	if (!from || !to || to < from) return;
@@ -295,13 +303,15 @@ export async function loadDda(from, to, emp, force) {
 			.catch(() => null);
 
 	const [attendance, punches, leave, overtime] = await Promise.all([
-		read("Attendance", DDA_ATT_FIELDS, DDA_ATT_MIN,
-			who.concat([["attendance_date", ">=", from], ["attendance_date", "<=", to], ["docstatus", "=", 1]])),
+		listAll("Attendance", DDA_ATT_POLICY,
+			who.concat([["attendance_date", ">=", from], ["attendance_date", "<=", to], ["docstatus", "=", 1]]), 1000)
+			.catch(() => read("Attendance", DDA_ATT_FIELDS, DDA_ATT_MIN,
+				who.concat([["attendance_date", ">=", from], ["attendance_date", "<=", to], ["docstatus", "=", 1]]))),
 		read("Employee Checkin", PUNCH_MIN.concat(["skip_auto_attendance", "device_id", "latitude", "longitude"]), PUNCH_MIN,
 			who.concat([["time", ">=", punchesFrom(from)], ["time", "<=", punchesTill(to)]])).then(byMachine),
 		read("Leave Application", LEAVE_FIELDS, LEAVE_MIN,
 			who.concat([["from_date", "<=", to], ["to_date", ">=", from]])),
-		read("Employee Overtime", OT_FIELDS, OT_FIELDS,
+		read("Employee Overtime", OT_FIELDS, OT_FIELDS_MIN,
 			who.concat([["ot_date", ">=", from], ["ot_date", "<=", to]])),
 	]);
 
@@ -312,7 +322,8 @@ export async function loadDda(from, to, emp, force) {
 		ddaData: {
 			key, state: "ok",
 			err: refused.length ? `The site would not answer for ${refused.join(", ")}.` : "",
-			attendance: attendance || [], punches: punches || [], leave: leave || [], overtime: overtime || [],
+			attendance: attendance || [], punches: punches || [], leave: leave || [],
+			overtime: overtime || [],
 		},
 	});
 }

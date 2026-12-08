@@ -20,6 +20,7 @@ lib/core/roster.dart        one person's month — the status priority order
 lib/core/day.dart           one day, for everybody — HR's side (was admin/lib/core/day.dart)
 lib/core/landing.dart       which side a login opens on
 lib/core/leave_rules.dart   a leave request, and the balance
+lib/core/wishes.dart        the birthday and festival wish on the home screen
 lib/core/money.dart         rupees, Indian grouping
 lib/core/geo.dart           haversine, ported from manna_hr/geo.py
 lib/core/server_clock.dart  the site's clock, learned off every response's Date header
@@ -33,12 +34,12 @@ lib/screens/admin/          HR shell · home · day · employees · leave reques
 
 ```bash
 flutter pub get
-flutter test          # 118 tests, no site and no phone needed
+flutter test          # 229 tests, no site and no phone needed
 flutter run           # a device or an emulator
 flutter build apk --release
 ```
 
-The APK is `com.mannagroup.manna_hr_app`, version 2.0.0, so it installs over
+The APK is `com.mannagroup.manna_hr_app`, version 2.1.12, so it installs over
 the employee app already on people's phones. **Uninstall Manna HR Admin**
 (`com.mannagroup.manna_hr_admin`) from HR's phones; nothing replaces it but
 this.
@@ -49,6 +50,18 @@ The Manna orange: `#C2410C` and `#9A3412`, the two shades white text clears AA
 on (the logo's own `#EF6C29` does not). A **day** is never drawn in the brand
 colour — the month and HR's day use the dashboard's status key, so the phone and
 the website agree about what green means.
+
+## Wishes
+
+Home wishes the signed-in person on **their own birthday** (`Employee.date_of_birth`)
+and on **every named day on their own Holiday List**, so HR chooses the
+festivals by keeping the list. New Year's Day is wished too, list or not
+(2 December 2026). A Sunday is not an occasion; a festival that falls on one
+still is. When the list cannot be read, a short built-in list of fixed dates
+stands in (`kBuiltInFestivals`). The card sits under the Today card, so it never
+moves the punch button, and once closed it stays closed for that day and that
+login. Nobody sees anybody else's birthday, HR included. See `lib/core/wishes.dart`
+and `lib/screens/wish_card.dart`.
 
 ## HR's side only reads
 
@@ -77,6 +90,11 @@ the employee's side, as the person they are for. HR's side writes nothing.
 | `Employee Checkin` | the punch |
 | `Employee Attendance Regularization` | a *request* for a punch that is missing |
 | `Leave Application` | a *request* for leave — an Open draft, never submitted |
+
+A correction's **Reason** is picked from Factor HR's twelve (`lib/core/correction_reasons.dart`,
+2 December 2026), with optional **Remarks** under it. The site keeps one free-text `reason`,
+so it holds "Forgot to Punch — gate machine did not read"; nothing on the site or the
+dashboard changed to take it.
 
 Settings → Change Password changes the login's own password through Frappe's
 `update_password`, and keeps the new one for the silent re-login.
@@ -167,4 +185,8 @@ costs a flag on a report a human reads. So:
   Open draft to `kLeaveApprover`; approving it is on the dashboard.
 - **A payslip is read, not downloaded.** The screen shows the submitted slip's
   own figures; the PDF is on the website.
-- **Android only.** iOS was not set up, matching the field-sales app next door.
+- **iOS is built on GitHub, not on a Mac** (30 November 2026). `ios/` holds the
+  project (bundle ID `com.mannagroup.mannahr`, camera and location texts in
+  `Info.plist`), and Actions → *iOS build (.ipa)* makes the signed .ipa on a
+  hosted Mac, and can send it to TestFlight. The Apple setup and the four secrets
+  are in `docs/IOS_BUILD.md`.

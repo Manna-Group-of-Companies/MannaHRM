@@ -255,6 +255,64 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 		return rows;
 	}
 
+	/** manna_hr/appaccess.py NO_APP_EMAIL. */
+	const NO_APP_EMAIL = "No email on the record. The Manna HR app signs in with an email and password: "
+		+ "put a Company Email or Personal Email on the record, or type an App email on Create Employee.";
+
+	/** manna_hr/appaccess.py phone_punch, as far as the practice site needs. */
+	function practicePhone(emp) {
+		const method = norm(emp.custom_punch_method);
+		const code = norm(emp.employee_number).trim();
+		const login = norm(emp.user_id);
+		const held = login ? table("User").get(login) : null;
+		const own = [emp.company_email, emp.personal_email, emp.prefered_email].map((v) => norm(v).trim().toLowerCase()).find((v) => v.includes("@")) || "";
+		const standIn = code ? `${code.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}@phone.manna.invalid` : "";
+		const email = own || standIn;
+		const dob = /^\d{4}-\d{2}-\d{2}/.test(norm(emp.date_of_birth));
+		const appLogin = norm(emp.custom_app_login);
+		const phoneMethod = ["Mobile App", "Both"].includes(method);
+		const out = { method, on: false, login: "", link_field: "", link: false, own_login: "", own_sign_in_as: "", make_login: false,
+			make_app_login: false, free_username: "", sign_in_as: "", password: "", problems: [], warnings: [], stand_in: !own && !login };
+		if ((emp.status || "Active") !== "Active") out.problems.push("This employee is not Active.");
+		/* As manna_hr/appaccess.py phone_punch: an existing login is never
+		   changed; somebody with their own gets a second login for the app. */
+		if (appLogin) {
+			Object.assign(out, { login: appLogin, on: phoneMethod, stand_in: true, own_login: login, link_field: "custom_app_login",
+				sign_in_as: table("User").get(appLogin)?.username || appLogin, password: "date of birth, DDMMYYYY" });
+		} else if (login && login.endsWith("@phone.manna.invalid")) {
+			Object.assign(out, { login, on: phoneMethod, stand_in: true, link_field: "user_id", sign_in_as: held?.username || login, password: "date of birth, DDMMYYYY" });
+		} else if (login) {
+			if (!code) out.problems.push("No Emp Code on the record. It is the user name they sign in with.");
+			if (!dob) out.problems.push("No date of birth on the record. It is the app login's password.");
+			Object.assign(out, { login: standIn, own_login: login, own_sign_in_as: held?.username || login, on: phoneMethod,
+				stand_in: true, make_app_login: true, link_field: "custom_app_login", link: true, sign_in_as: code, password: "date of birth, DDMMYYYY" });
+		} else {
+			if (!own && standIn) out.problems.push(NO_APP_EMAIL);
+			if (!code) out.problems.push("No Emp Code on the record. It is the user name they sign in with.");
+			if (!dob) out.problems.push("No date of birth on the record. It is their first password.");
+			Object.assign(out, { login: email, make_login: true, link_field: "user_id", link: true, sign_in_as: code, password: "date of birth, DDMMYYYY" });
+		}
+		if (!emp.default_shift) out.warnings.push("No default shift: the punches will land, but will not become attendance until a shift is set.");
+		return out;
+	}
+
+	function practiceAccess(employee) {
+		const emp = table("Employee").get(norm(employee));
+		const phone = emp ? practicePhone(emp) : null;
+		const login = norm(emp?.user_id);
+		/* appaccess.app_login_of: the App Login beside theirs, else User ID. */
+		const app = norm(emp?.custom_app_login) || login;
+		const appPart = { app_login: app && table("User").get(app) ? app : "", app_why: "" };
+		if (!login) return { login: "", why: "This employee has no login.", apps: [], phone, ...appPart };
+		return {
+			login, why: "", phone, ...appPart,
+			apps: [
+				{ key: "login", label: "Login (every app)", kind: "enabled", on: true, value: "", options: [] },
+				{ key: "hr_app", label: "Manna HR app", kind: "follows_login", on: true, value: "", options: [] },
+			],
+		};
+	}
+
 	function method(name, req, user) {
 		const q = { ...(req.query || {}), ...(req.body || {}) };
 		switch (name) {
@@ -304,6 +362,54 @@ export function createSite(seed, { now = () => new Date() } = {}) {
 			return json(200, { message: { name: "PRACTICE-COMMENT" } });
 		case "upload_file":
 			return fail(417, "ValidationError", "Files are not kept on the practice site.");
+		/* Apps & access, and its Phone punch (manna_hr/appaccess_site.py), as
+		   far as practising the button needs: the practice login is a manager,
+		   and a login made here is a row in a pretend User table. */
+		case "manna_hr.appaccess_site.can_manage":
+			return json(200, { message: true });
+		case "manna_hr.appaccess_site.get_access":
+			return json(200, { message: practiceAccess(q.employee) });
+		case "manna_hr.appaccess_site.set_app_password": {
+			const emp = table("Employee").get(norm(q.employee));
+			if (!emp || !practiceAccess(emp.name).app_login) return fail(417, "ValidationError", "This employee has no login.");
+			if (norm(q.password).length < 6) return fail(417, "ValidationError", "The app password needs at least 6 characters.");
+			return json(200, { message: practiceAccess(emp.name) });
+		}
+		case "manna_hr.appaccess_site.change_app_email": {
+			/* A rename: every link to the login follows it, as rename_doc does. */
+			const emp = table("Employee").get(norm(q.employee));
+			const old = emp ? practiceAccess(emp.name).app_login : "";
+			const next = norm(q.email).trim().toLowerCase();
+			if (!old) return fail(417, "ValidationError", "This employee has no login.");
+			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) || next.endsWith(".invalid")) return fail(417, "ValidationError", `${next} is not an email address.`);
+			if (table("User").get(next)) return fail(417, "ValidationError", `${next} is already somebody's login.`);
+			const u = table("User").get(old);
+			table("User").delete(old);
+			table("User").set(next, { ...u, name: next, email: next });
+			for (const f of ["user_id", "custom_app_login"]) if (norm(emp[f]) === old) emp[f] = next;
+			emp.modified = stamp();
+			return json(200, { message: practiceAccess(emp.name) });
+		}
+		case "manna_hr.appaccess_site.allow_phone_punch": {
+			const emp = table("Employee").get(norm(q.employee));
+			if (!emp) return fail(404, "DoesNotExistError", `Employee ${q.employee} not found`);
+			const phone = practicePhone(emp);
+			/* As appaccess_site.allow_phone_punch: an App email typed on Create
+			   Employee names the new login, and lifts the no-email refusal. */
+			const typed = norm(q.email).trim().toLowerCase();
+			if (typed && (phone.make_login || phone.make_app_login)) {
+				Object.assign(phone, { login: typed, stand_in: false, problems: phone.problems.filter((p) => p !== NO_APP_EMAIL) });
+			}
+			if (phone.problems.length) return fail(417, "ValidationError", phone.problems.join("<br>"));
+			if (phone.make_login || phone.make_app_login) {
+				table("User").set(phone.login, { name: phone.login, email: phone.login, username: phone.sign_in_as, enabled: 1, roles: ["Employee"] });
+			}
+			if (phone.make_app_login) emp.custom_app_login = phone.login;
+			else emp.user_id = phone.login;
+			if (emp.custom_punch_method !== "Mobile App") emp.custom_punch_method = "Both";
+			emp.modified = stamp();
+			return json(200, { message: practiceAccess(emp.name) });
+		}
 		case "manna_hr.adms_site.new_on_machine": {
 			/* Two people punching whom no Employee carries — one on a machine
 			   with a company, one on a machine without — for Onboarding's New on

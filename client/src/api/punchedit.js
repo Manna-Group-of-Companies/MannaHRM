@@ -1,7 +1,8 @@
-import { apiCreate, apiDelete, apiWrite, listAll } from "@/api/client";
+import { apiCreate, apiUpload, apiWrite, listAll } from "@/api/client";
 import { REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
-import { dmy } from "@/lib/format";
+import { dmy, nowStamp } from "@/lib/format";
+import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
 import { editPlan } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { correctionSummary, localStamp, writeCorrection } from "@/features/approvals/decide";
@@ -24,7 +25,11 @@ import { correctionSummary, localStamp, writeCorrection } from "@/features/appro
    **Clearing a time** (22 October 2026, asked for by HR) sets that side's
    punches aside the same way and writes none. A correction carries times, not
    the absence of one — the site refuses one with neither — so a cleared side
-   leaves its trail as a comment on each punch it set aside: who, when, why. */
+   leaves its trail as a comment on each punch it set aside: who, when, why.
+
+   **An attachment goes on the correction** (4 December 2026, Factor HR's form
+   has one): uploaded after the correction is saved, private, as a file on that
+   record — the doctype has no field for it, and needs none. */
 
 const REG_FIELDS = ["name", "status", "owner"];
 
@@ -33,7 +38,8 @@ const REG_FIELDS = ["name", "status", "owner"];
  *
  * @param {object} emp  the Employee row
  * @param {string} day  `YYYY-MM-DD`
- * @param {{in: string, out: string, reason: string}} next
+ * @param {{in: string, out: string, outDay?: string, reason: string, file?: File|null}} next
+ *        `outDay` is the Punch Out Date (lib/punchedit.js); `file` is put on the correction
  * @returns {Promise<{ok: boolean, msg: string}>}
  */
 export async function saveDayEdit(emp, day, next) {
@@ -63,14 +69,38 @@ export async function saveDayEdit(emp, day, next) {
 
 	const plan = editPlan(day, punches, next);
 	if (!plan.ok) return { ok: false, msg: plan.why };
+	const times = Boolean(plan.requestedIn || plan.requestedOut);
+	/* Refused before anything is written: a clear alone makes no correction,
+	   so there would be nothing to put the file on. */
+	if (next.file && !times) {
+		return { ok: false, msg: "An attachment goes on a correction, so it needs a Punch In or a Punch Out time." };
+	}
 	const said = [];
-	if (plan.requestedIn || plan.requestedOut) {
+	if (times) {
 		const r = await saveTimes(emp, day, plan, reason, open, dt, user);
 		if (!r.ok) return r;
 		said.push(r.msg);
+		if (next.file) said.push(await attachFile(next.file, r.regName, dt));
 	}
 	if (plan.cleared.in || plan.cleared.out) said.push(await clearSides(emp, day, plan, reason, user));
 	return { ok: true, msg: said.join(" ") };
+}
+
+/**
+ * One file onto one correction. A refusal does not undo the time: the
+ * correction and its punches are right, and the sentence says the file is
+ * not on it — opening the day again and choosing the file adds it then.
+ *
+ * @returns {Promise<string>} what happened, as the page says it
+ */
+export async function attachFile(file, regName, dt = getState().regDoctype || REG_DOCTYPE) {
+	if (!regName) return "The attachment was not added: the correction has no name.";
+	try {
+		await apiUpload(file, { doctype: dt, name: regName });
+		return `${file.name || "The file"} is attached to ${regName}.`;
+	} catch (e) {
+		return `The attachment was not added to ${regName} (${e.message}) — open the day again and choose the file.`;
+	}
 }
 
 /** The punches of each cleared side, set aside and each given a comment.
@@ -158,10 +188,13 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
 		set({ approvals: { ...cur, attendance: (cur.attendance || []).filter((r) => r.name !== regName) } });
 	}
 
-	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}`]
+	/* A next-morning out says its date, or "Out 06:00" reads as that morning's. */
+	const outOn = plan.requestedOut && plan.requestedOut.slice(0, 10) !== day ? ` on ${dmy(plan.requestedOut)}` : "";
+	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}${outOn}`]
 		.filter(Boolean).join(", ");
 	return {
 		ok: true,
+		regName,
 		msg: `${dmy(day)} saved${said ? ` (${said})` : ""}${regName ? ` — ${regName}` : ""}. ${correctionSummary(w, day)}`,
 	};
 }
@@ -173,7 +206,12 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
    per person per day: the day's existing row is read first and changed rather
    than a second one added (the doctype's controller refuses a second once the
    app is installed; until then this read is what stops a day being paid twice).
-   Zero hours removes the row.
+
+   Since 18 November 2026 OT needs approval (lib/overtime.js), and HR typing
+   hours here is that approval — so the row is written Approved, with who and
+   when. Zero hours on a day that has a row rejects it rather than deleting it:
+   a deleted row would bring the punches' OT straight back as pending on Daily
+   Detail.
    --------------------------------------------------------------------------- */
 export async function saveOvertime(emp, day, hours, reason) {
 	/* Six places: the OT clock has seconds, and two places is 36 of them. */
@@ -187,12 +225,17 @@ export async function saveOvertime(emp, day, hours, reason) {
 	}
 	const cur = rows[0];
 	try {
+		if (!h && !cur) return { ok: true, msg: "" };
+		const user = getState().user || null;
+		const doc = {
+			hours: h, reason: String(reason || "").trim() || null, entered_by: user,
+			status: h ? OT_APPROVED : OT_REJECTED, approved_by: user, approved_on: nowStamp() + ":00",
+		};
 		if (!h) {
-			if (!cur) return { ok: true, msg: "" };
-			await apiDelete("Employee Overtime", cur.name);
+			const r = await apiWrite("Employee Overtime", cur.name, doc);
+			if (!r.ok) return { ok: false, msg: `The site refused the OT change: ${r.error}` };
 			return { ok: true, msg: `OT for ${dmy(day)} removed.` };
 		}
-		const doc = { hours: h, reason: String(reason || "").trim() || null, entered_by: getState().user || null };
 		if (cur) {
 			const r = await apiWrite("Employee Overtime", cur.name, doc);
 			if (!r.ok) return { ok: false, msg: `The site refused the OT change: ${r.error}` };

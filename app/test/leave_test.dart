@@ -21,16 +21,25 @@ void main() {
     });
 
     test('a half day is one day, never a span', () {
-      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-21', halfDay: true, reason: 'x'),
+      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-21', halfDay: true, reason: 'x', half: kFirstHalf),
           contains('half day is one day'));
-      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20', halfDay: true, reason: 'x'),
+      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20', halfDay: true, reason: 'x', half: kFirstHalf),
           isNull);
+    });
+
+    test('a half day is not sent until the person says which half', () {
+      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20', halfDay: true, reason: 'x'),
+          'Choose the first or the second half.');
+      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20', halfDay: true, reason: 'x', half: kSecondHalf),
+          isNull);
+      // a whole day asks for no half
+      expect(leaveProblem(type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20', halfDay: false, reason: 'x'), isNull);
     });
 
     test('goes to the site as an Open draft for the administrator, never submitted', () {
       final doc = leaveDoc(
         employee: 'HR-EMP-1', company: 'Manna Treads', type: 'Casual Leave',
-        from: '2026-10-20', to: '2026-10-20', halfDay: true, reason: ' Doctor ', today: '2026-10-19',
+        from: '2026-10-20', to: '2026-10-20', halfDay: true, half: kFirstHalf, reason: ' Doctor ', today: '2026-10-19',
       );
       expect(doc['status'], kLeaveOpen);
       expect(doc['leave_approver'], kLeaveApprover);
@@ -38,7 +47,16 @@ void main() {
       expect(doc.containsKey('docstatus'), isFalse);
       expect(doc['half_day'], 1);
       expect(doc['half_day_date'], '2026-10-20');
-      expect(doc['description'], 'Doctor');
+      expect(doc['description'], 'Doctor\nHalf day on 20-Oct-2026: first half.');
+    });
+
+    test('which half is said on the description in the dashboard\'s own words', () {
+      expect(halfNote('2026-09-14', kSecondHalf), 'Half day on 14-Sep-2026: second half.');
+      final whole = leaveDoc(
+        employee: 'E', company: '', type: 'Casual Leave', from: '2026-10-20', to: '2026-10-20',
+        halfDay: false, half: kFirstHalf, reason: 'Doctor', today: '2026-10-19',
+      );
+      expect(whole['description'], 'Doctor');
     });
 
     test('reads to the person who asked as waiting, approved, refused or cancelled', () {
@@ -123,5 +141,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose the first and the last day.'), findsOneWidget);
     expect(tester.widget<FilledButton>(send).onPressed, isNull);
+  });
+
+  testWidgets('a half day offers First half and Second half, and waits until one is chosen', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () => openApplyLeave(ctx, kinds: const [LeaveKind('Casual Leave', 2)]),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Casual Leave (2 left)').last);
+    await tester.pumpAndSettle();
+
+    // one day: the first day sets the last
+    await tester.tap(find.text('First day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Doctor');
+    await tester.pumpAndSettle();
+
+    expect(find.text('First half'), findsNothing);
+    await tester.tap(find.text('Half day'));
+    await tester.pumpAndSettle();
+    expect(find.text('First half'), findsOneWidget);
+    expect(find.text('Second half'), findsOneWidget);
+    expect(find.text('Choose the first or the second half.'), findsOneWidget);
+    final send = find.widgetWithText(FilledButton, 'Send to HR');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+
+    await tester.tap(find.text('Second half'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose the first or the second half.'), findsNothing);
+    expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+
+    // un-ticking half day forgets the half
+    await tester.tap(find.text('Half day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Second half'), findsNothing);
   });
 }

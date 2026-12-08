@@ -218,6 +218,20 @@ void main() {
       expect((d.firstIn, d.lastOut), ('08:27', '20:32'));
     });
 
+    test('a morning IN after an evening IN starts a day of its own, not the night\'s leaving', () {
+      // PAUL SUNNY (HR-EMP-00125), 30 Nov–1 Dec 2026: a correction's 21:30 IN,
+      // then in at 09:40 and out at 18:43 on the phone.
+      final punches = [
+        _punch('125', '2026-09-15 21:30:00', 'IN'),
+        _punch('125', '$_past 09:40:24', 'IN'),
+        _punch('125', '$_past 18:43:53', 'OUT'),
+      ];
+      final d = _only(_day(_past, [_p('125')], punches: punches));
+      expect((d.state, d.firstIn, d.lastOut), (DayState.inOut, '09:40', '18:43'));
+      expect(_only(_day('2026-09-15', [_p('125')], punches: punches)).lastOut, '',
+          reason: 'the evening keeps its own IN and nothing more');
+    });
+
     test('an evening IN straight after a morning IN decides nothing', () {
       expect(nightArrival(_punch('845', '$_past 20:32:32', 'IN'), _punch('845', '$_past 08:27:33', 'IN')), isFalse);
       expect(nightArrival(_punch('845', '$_past 20:32:32', 'IN'), _punch('845', '$_past 08:35:00', 'OUT')), isTrue);

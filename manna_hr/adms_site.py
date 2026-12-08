@@ -27,10 +27,11 @@ is why every machine punch names its machine, and why the register is kept.
 """
 
 import frappe
-from frappe.utils import add_to_date, get_datetime, now_datetime
+from frappe.utils import add_to_date, get_datetime, getdate, now_datetime, today
 from werkzeug.wrappers import Response
 
-from manna_hr import adms, rota, rota_site
+from manna_hr import adms, appaccess, rota
+from manna_hr.checkin import DuplicatePunchError
 
 ROOT = "iclock"
 
@@ -97,7 +98,19 @@ def handle(endpoint, request):
 			if stamp:
 				frappe.db.set_global(_stamp_key(serial), stamp)
 			frappe.db.commit()
-			deliver_pending(serial)
+			# Answered first, delivered after. Delivering a backlog inside the
+			# request made a slow post time out at the machine, which sent it
+			# again while the first delivery was still running — two
+			# deliveries of one punch (19 Nov 2026). The store above is what
+			# the reply promises; delivery can wait a few seconds for a worker.
+			frappe.enqueue(
+				"manna_hr.adms_site.deliver_pending",
+				serial=serial,
+				queue="short",
+				job_id="adms-deliver-{0}".format(serial),
+				deduplicate=True,
+				enqueue_after_commit=True,
+			)
 			return "OK: {0}".format(count)
 		if table in ("OPERLOG", "USERINFO"):
 			record_users(serial, device, adms.parse_users(body))
@@ -245,6 +258,13 @@ def retry_waiting():
 def _deliver(row):
 	frappe.db.savepoint("adms_deliver")
 	try:
+		# Whoever holds this row delivers it; anybody else waits, then finds
+		# it Delivered. Two deliveries of one post (a retried post, the hourly
+		# retry, a saved Employee) used to both find no checkin and both
+		# insert one.
+		state = frappe.db.get_value("Attendance Device Punch", row.name, "state", for_update=True)
+		if state == "Delivered":
+			return
 		employee, reason = _employee_for(row)
 		if not employee:
 			return _wait(row, reason)
@@ -258,9 +278,9 @@ def _deliver(row):
 			# pairing alternates IN/OUT from nothing and cannot recover from a
 			# confident wrong one (CLAUDE.md §5).
 			report = frappe.db.get_value("Attendance Device", {"serial_number": row.serial_number}, "report_direction")
+			# Day or night is decided as the checkin is saved
+			# (checkin._day_or_night), for the bridge's punches as well.
 			log_type = rota.log_type_for(row.status_code, report)
-			if log_type:
-				_day_or_night(employee, row.punched_at, log_type)
 			doc = frappe.get_doc(
 				{
 					"doctype": "Employee Checkin",
@@ -275,24 +295,19 @@ def _deliver(row):
 			{"state": "Delivered", "employee": employee, "employee_checkin": checkin, "reason": None},
 			update_modified=False,
 		)
+	except DuplicatePunchError:
+		# The same punch, already on the site by another road (the bridge, a
+		# correction at that second): it is delivered.
+		frappe.db.rollback(save_point="adms_deliver")
+		twin = frappe.db.get_value("Employee Checkin", {"employee": employee, "time": row.punched_at}, "name")
+		row.db_set(
+			{"state": "Delivered", "employee": employee, "employee_checkin": twin, "reason": None},
+			update_modified=False,
+		)
 	except Exception as exc:
 		frappe.db.rollback(save_point="adms_deliver")
 		# Stored either way: the punch waits with what went wrong on it.
 		_wait(row, "Not delivered: {0}".format(exc)[:500])
-
-
-def _day_or_night(employee, punched_at, log_type):
-	"""The shift this punch starts, given before the checkin is inserted.
-
-	**Never holds up the punch.** The punch is the pay; its shift can be put
-	right after. A failure is rolled back on its own and logged.
-	"""
-	frappe.db.savepoint("adms_rota")
-	try:
-		rota_site.before_deliver(employee, punched_at, log_type)
-	except Exception:
-		frappe.db.rollback(save_point="adms_rota")
-		frappe.log_error(title="ADMS: day or night not decided for {0} at {1}".format(employee, punched_at))
 
 
 def _wait(row, reason):
@@ -316,14 +331,58 @@ def _employee_for(row):
 		fields=["name", "status", "company"],
 	)
 	employee, reason = adms.choose_employee(rows, device.company)
-	if employee or reason:
-		return employee, reason
+	if employee:
+		return employee, None
+	if reason:
+		gone = adms.gone_carrier(rows)
+		if gone:
+			_tell_hr_gone(row, device, gone["name"])
+		return None, reason
 	_ask_hr(row, device)
 	return None, adms.NEW_ON_MACHINE
 
 
 #: Who is told that somebody new punched. Both may make an Employee.
 HR_ROLES = ("HR Manager", "HR User")
+
+
+def hr_users():
+	"""Every login holding an HR role, which is who these notifications are for."""
+	users = frappe.get_all(
+		"Has Role", filters={"role": ["in", HR_ROLES], "parenttype": "User"}, pluck="parent"
+	)
+	return sorted(set(users) - {"Administrator", "Guest"})
+
+
+def _tell_hr_gone(row, device, employee):
+	"""Tell HR, once a day per person, that somebody marked gone is punching.
+
+	Before 27 November 2026 only a pin with no Employee at all asked HR anything.
+	A pin whose Employee was Inactive waited in silence: SURENDRA ORAON's 47
+	November punches did. Every hourly retry passes through here, so a person
+	nobody has looked at is named again each day until HR acts.
+	"""
+	if frappe.db.exists("Notification Log", {
+		"document_type": "Employee", "document_name": employee,
+		"subject": ["like", "%{0}%".format(adms.GONE_PUNCHING)],
+		"creation": [">=", getdate(today())],
+	}):
+		return
+	emp = frappe.db.get_value("Employee", employee, ["employee_name", "employee_number"], as_dict=True) or {}
+	subject = adms.gone_subject(
+		emp.get("employee_name"), emp.get("employee_number") or employee,
+		frappe.db.get_value("Attendance Device", device.name, "device_name") or device.device_id,
+		row.device_user_id, row.punched_at,
+	)
+	for user in hr_users():
+		frappe.get_doc({
+			"doctype": "Notification Log",
+			"for_user": user,
+			"type": "Alert",
+			"subject": subject,
+			"document_type": "Employee",
+			"document_name": employee,
+		}).insert(ignore_permissions=True)
 
 
 def _ask_hr(row, device):
@@ -356,10 +415,7 @@ def _ask_hr(row, device):
 		name or "no name on the machine",
 		row.device_user_id,
 	)
-	users = frappe.get_all(
-		"Has Role", filters={"role": ["in", HR_ROLES], "parenttype": "User"}, pluck="parent"
-	)
-	for user in sorted(set(users) - {"Administrator", "Guest"}):
+	for user in hr_users():
 		frappe.get_doc({
 			"doctype": "Notification Log",
 			"for_user": user,
@@ -479,4 +535,77 @@ def advance_shifts():
 		if up_to:
 			frappe.db.set_value("Shift Type", shift.name, "last_sync_of_checkin", up_to,
 			                    update_modified=False)
+	frappe.db.commit()
+
+
+def guard_last_sync(doc, method=None):
+	"""Shift Type · validate. A save may not move `last_sync_of_checkin` past the
+	shift's own newest punch — the rule and the reason are `adms.sync_limit`.
+
+	`advance_shifts` writes with `db.set_value` and is not judged here; it holds
+	itself at the quietest machine, which is stricter still.
+	"""
+	if doc.is_new() or not doc.get("last_sync_of_checkin"):
+		return
+	before = doc.get_doc_before_save()
+	current = before.get("last_sync_of_checkin") if before else None
+	if str(current or "")[:19] == str(doc.last_sync_of_checkin)[:19]:
+		return
+	newest = frappe.db.sql(
+		"select max(time) from `tabEmployee Checkin` where shift = %s and time <= %s",
+		(doc.name, now_datetime()),
+	)[0][0]
+	allowed = adms.sync_limit(current, doc.last_sync_of_checkin, newest)
+	if str(allowed or "")[:19] == str(doc.last_sync_of_checkin)[:19]:
+		return
+	asked = str(doc.last_sync_of_checkin)[:19]
+	doc.last_sync_of_checkin = allowed
+	frappe.msgprint(
+		"Last Sync of Checkin on {0} kept at {1}, not {2}: no punch on this shift is that late yet, "
+		"and moving it further would close days whose punches may still be on a machine.".format(
+			doc.name, str(allowed or "")[:19] or "(not set)", asked),
+		alert=True,
+	)
+
+
+def keep_auto_attendance(doc, method=None):
+	"""Shift Type · before_validate. Auto attendance is never off — `adms.keep_auto_attendance`.
+
+	before_validate, so hrms's own validation already sees the box ticked and
+	the date it then requires.
+	"""
+	fix = adms.keep_auto_attendance(
+		doc.get("enable_auto_attendance"), doc.get("process_attendance_after"), getdate(today()),
+	)
+	if not fix:
+		return
+	doc.update(fix)
+	if "enable_auto_attendance" in fix and not doc.is_new():
+		frappe.msgprint(
+			"Auto attendance stays on for {0}: without it this shift's punches never become attendance.".format(doc.name),
+			alert=True,
+		)
+
+
+def warn_cannot_punch():
+	"""Daily. HR is told who has no way to punch at all — `appaccess.cannot_punch`."""
+	from manna_hr import applogin_site
+
+	fields = ["name", "employee_name", "employee_number", "status", "attendance_device_id", "user_id"]
+	if applogin_site.has_field():
+		fields.append(applogin_site.FIELD)
+	rows = frappe.get_all("Employee", filters={"status": "Active"}, fields=fields, limit_page_length=0)
+	who = sorted(appaccess.cannot_punch(rows), key=lambda p: str(p.get("employee_number") or p["name"]))
+	if not who:
+		return
+	subject = appaccess.cannot_punch_subject(who)
+	for user in hr_users():
+		frappe.get_doc({
+			"doctype": "Notification Log",
+			"for_user": user,
+			"type": "Alert",
+			"subject": subject,
+			"document_type": "Employee",
+			"document_name": who[0]["name"],
+		}).insert(ignore_permissions=True)
 	frappe.db.commit()

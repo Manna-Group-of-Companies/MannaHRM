@@ -2,14 +2,16 @@ import { patch, useApp } from "@/store";
 import { load } from "@/api/load";
 import { scoped } from "@/lib/scope";
 import { useEffect, useRef, useState } from "react";
-import { saveDayEdit, saveOvertime } from "@/api/punchedit";
+import { attachFile, saveDayEdit, saveOvertime } from "@/api/punchedit";
 import { addShiftForDates, removeShiftForDates, setWorkingTime } from "@/api/shiftassign";
 import { isSupervisor, shiftOptions } from "@/lib/worktime";
 import { spliceShift, spliceText } from "@/lib/shiftsplice";
 import { MON, clock, dayOf, dmy, fmt, thisMonth, tidyDept, todayIso } from "@/lib/format";
 import { OT_STATE, REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, monthRoster, registerCode, spanHours, stateOf } from "@/lib/roster";
 import { loadRegGrid, loadRegMonth, loadShiftWindows, shiftLabel } from "@/api/attendance";
-import { editPlan, nextDay } from "@/lib/punchedit";
+import { decideOvertime } from "@/api/overtime";
+import { editPlan, endsNextDay, nextDay, outDayFor, spanMinutes } from "@/lib/punchedit";
+import { CORRECTION_REASONS, PICK_REASON, correctionReason } from "@/lib/correctionreasons";
 import { Desk, Modal, Note, Scroll } from "@/components/ui";
 import { deskUrl } from "@/lib/desk";
 import DownloadReport from "@/features/attendance/DownloadReport";
@@ -202,7 +204,7 @@ function RosterCounts({ counts }) {
 					<b>{fmt(counts[st.key] || 0)}</b>
 				</span>
 			))}
-			{/* Counted inside Fullday as well — a worked Sunday is still a full day. */}
+			{/* Counted inside Weekoff as well — a worked Sunday is still the week off. */}
 			<span className={counts.offWorked ? "" : "off"}>
 				<i className={"rdot " + OT_STATE.key} aria-hidden="true" />
 				{OT_STATE.label}
@@ -220,9 +222,37 @@ function RosterCounts({ counts }) {
     the reason and Save together, rather than boxes and a button spread across
     a table wider than the screen. Save changes the time at once — see
     api/punchedit.js, and lib/punchedit.js for why it has to be that shape. A day that has not happened yet is not offered. */
-function RosterRow({ r, label, onOpen }) {
+/** Pending overtime on one day: its figure, Approve at it, Reject. The site
+    decides who may (a company login only writes its own people's rows). */
+function OtPending({ emp, r, onDone, onEdit }) {
+	const [busy, setBusy] = useState(false);
+	const decide = async (minutes) => {
+		setBusy(true);
+		const res = await decideOvertime(emp, r.iso, { minutes, autoMin: r.otAutoMin });
+		setBusy(false);
+		if (!res.ok) { window.alert(res.msg); return; }
+		onDone();
+	};
+	return (
+		<span className="otpend">
+			<span className="rtflag" title="Overtime from the punches, waiting for approval. Not paid until approved.">
+				{minutesText(r.otPendingMin)} pending
+			</span>{" "}
+			<button type="button" className="embtn" disabled={busy} aria-label={`Approve OT on ${dmy(r.iso)}`}
+				onClick={() => void decide(r.otPendingMin)}>Approve</button>{" "}
+			<button type="button" className="embtn" disabled={busy} aria-label={`Reject OT on ${dmy(r.iso)}`}
+				onClick={() => void decide(0)}>Reject</button>{" "}
+			{onEdit ? (
+				<button type="button" className="embtn" disabled={busy} aria-label={`Edit OT on ${dmy(r.iso)}`}
+					title="Change the hours, then save: saved hours are approved" onClick={onEdit}>Edit</button>
+			) : null}
+		</span>
+	);
+}
+
+function RosterRow({ r, label, onOpen, emp, onOtDone }) {
 	const st = stateOf(r);
-	const time =(field, text, name) => (onOpen ? (
+	const time = (field, text, name) => (onOpen ? (
 		<button type="button" className="rtbtn" aria-label={`${name}, ${dmy(r.iso)}`}
 			title={`Change ${name} for ${dmy(r.iso)}`} onClick={() => onOpen(field)}>
 			{text || "—"}
@@ -249,6 +279,17 @@ function RosterRow({ r, label, onOpen }) {
 			<td className="mono">{time("in", clock(r.inAt).replace("—", ""), "Time In")}</td>
 			<td className="mono">{time("out", clock(r.outAt).replace("—", ""), "Time Out")}</td>
 			<td className="mono">{r.hours}</td>
+			<td className="mono">
+				{!r.otSec && r.otPendingMin > 0 && emp
+					? <OtPending emp={emp} r={r} onDone={onOtDone} onEdit={onOpen ? () => onOpen("ot") : null} />
+					: !r.otSec && r.otExtraMin > 0
+						? (onOpen ? (
+							<button type="button" className="rtbtn muted" aria-label={`OT hours, ${dmy(r.iso)}`}
+								title="Worked past the shift, under the 30 minutes that make overtime. Click to give it as OT."
+								onClick={() => onOpen("ot")}>{minutesText(r.otExtraMin)}</button>
+						) : <span className="muted">{minutesText(r.otExtraMin)}</span>)
+						: time("ot", otText(r.otSec), "OT hours")}
+			</td>
 			{/* Coloured as the register's corners are — red for late coming, blue
 			    for early going — asked for on 29 September 2026, so the two
 			    columns are found down thirty rows without reading every one. */}
@@ -258,7 +299,6 @@ function RosterRow({ r, label, onOpen }) {
 			<td className="mono">
 				{r.earlyMin ? <span className="rtflag early" title={`Left ${minutesText(r.earlyMin)} early`}>{minutesText(r.earlyMin)}</span> : null}
 			</td>
-			<td className="mono">{time("ot", otText(r.otSec), "OT hours")}</td>
 			{/* Their four AR columns. Empty on a day nobody asked about, which is
 			    most of them — a dash on thirty rows reads as data. */}
 			<td className="mono">{r.ar ? clock(r.ar.requested_in).replace("—", "") : ""}</td>
@@ -319,7 +359,10 @@ const GRID_TOTALS = [
 	["½", "Partial — a punch-in with no punch-out", (c) => fmt(c.partial)],
 	["A", "Absent", (c) => fmt(c.absent)],
 	["L", "Approved leave", (c) => fmt(c.leave)],
-	["Off", "Holiday and weekly off", (c) => fmt(c.holiday + c.weekoff)],
+	/* Week off and holiday apart (26 November 2026, asked for by HR): a Sunday
+	   is never a holiday, so the two are never added together. */
+	["WO", "Week off", (c) => fmt(c.weekoff)],
+	["H", "Holiday", (c) => fmt(c.holiday)],
 	/* Time, asked for on 16 September 2026: hours worked, overtime past the
 	   shift's end, and the days that started late. Blank for somebody with no
 	   shift window — there is nothing to measure them against. */
@@ -366,26 +409,65 @@ const otSeconds = (v) => {
 };
 
 /** What an edited day needs saving: its times, its OT, both or neither.
-    A reason is optional for both (17 September 2026) — see api/punchedit.js. */
+    A reason is optional for both (17 September 2026) — see api/punchedit.js.
+    A Punch Out Date moved with no time typed is a change of time too: the
+    same 06:00 is another punch on another morning. */
 function dayChanges(f, base) {
-	const times = f.in !== base.in || f.out !== base.out;
+	const times = f.in !== base.in || f.out !== base.out || (Boolean(f.out) && f.outDay !== base.outDay);
 	const ot = otSeconds(f.ot) !== otSeconds(base.ot);
 	return { times, ot, any: times || ot };
 }
 
 const otBadText = (v) => !(otSeconds(v) >= 0 && otSeconds(v) <= 16 * 3600);
 
-/** Save an edited day: the punches first (they may be refused), then the OT. */
-async function saveDay(emp, iso, f, base) {
+/** Frappe's own ceiling on an upload unless the site raises it. Said before
+    anything is saved, rather than after the time went in without the file. */
+const MAX_ATTACH_MB = 10;
+
+/** Factor HR's way of writing the day in the form's title: `01-DEC-26 TUE`. */
+const fhDay = (iso) => `${iso.slice(8, 10)}-${(MON[+iso.slice(5, 7) - 1] || "").toUpperCase()}-${iso.slice(2, 4)} `
+	+ dayOf(iso).slice(0, 3).toUpperCase();
+
+/** A recorded punch for the form's top row: `08:05`, `06:10 (02-Dec)` when it
+    is the next morning's, or Factor HR's `--` for none. */
+function recordedText(time, stamp, iso) {
+	if (!time) return "--";
+	const d = String(stamp || "").slice(0, 10);
+	return d && d !== iso ? `${time} (${dmy(d).slice(0, 6)})` : time;
+}
+
+/**
+ * Where the form starts: the recorded times, and the Punch Out Date the rule
+ * gives them (lib/punchedit.js `outDayFor`). A recorded next-morning out the
+ * rule would not have put there — a 24-hour worker with no shift on the
+ * record — keeps its own date, as if picked by hand, so typing a new time
+ * does not pull it back to the day.
+ */
+function startForm(pick) {
+	const rule = outDayFor(pick.iso, pick.in, pick.out, pick.window);
+	const was = pick.out ? String(pick.outAt || "").slice(0, 10) : "";
+	const outDay = was === pick.iso || was === nextDay(pick.iso) ? was : rule;
+	return { in: pick.in, out: pick.out, outDay, byHand: outDay !== rule, ot: pick.ot, reason: "", remarks: "", file: null };
+}
+
+/**
+ * Save an edited day: the punches first (they may be refused), then the OT.
+ * The attachment goes on the correction the times make, or — with no time
+ * changed — on the one the day already has (`attachTo`).
+ */
+async function saveDay(emp, iso, f, base, attachTo) {
 	const c = dayChanges(f, base);
+	const reason = correctionReason(f.reason, f.remarks);
+	const makes = c.times && Boolean(f.in || f.out);
 	const said = [];
 	if (c.times) {
-		const r = await saveDayEdit(emp, iso, f);
+		const r = await saveDayEdit(emp, iso, { ...f, reason, file: makes ? f.file : null });
 		if (!r.ok) return r;
 		said.push(r.msg);
 	}
+	if (f.file && !makes && attachTo) said.push(await attachFile(f.file, attachTo));
 	if (c.ot) {
-		const r = await saveOvertime(emp, iso, otSeconds(f.ot) / 3600, f.reason);
+		const r = await saveOvertime(emp, iso, otSeconds(f.ot) / 3600, reason);
 		if (!r.ok) return { ok: false, msg: said.concat(r.msg).join(" ") };
 		said.push(r.msg);
 	}
@@ -395,21 +477,51 @@ async function saveDay(emp, iso, f, base) {
 }
 
 /* One person's day in a popup, opened by clicking a time on their month or a
-   cell on the register (17 September 2026). Time In, Time Out, OT, the reason
-   and Save in one box, saved through api/punchedit.js. */
+   cell on the register (17 September 2026), saved through api/punchedit.js.
+
+   **Laid out as Factor HR's regularization form** (4 December 2026, asked for
+   with a screenshot of theirs): the title `MRP-293 - Mr PAUL SUNNY
+   (01-DEC-26 TUE)`; the recorded Punch In and Punch Out, and the Roster
+   Shift; then Punch In Date and Time, Punch Out Date and Time, Reason picked
+   from their list, Remarks, and an Attachment. Two things are ours: Total
+   Hours, worked out as the times are typed, and OT hours (HR grants overtime
+   here, 16 September 2026).
+
+   **The Punch Out Date moves by itself** — to the next morning for a night
+   shift, a 24-hour shift, or any out before the in (`outDayFor`). Picking the
+   date by hand keeps it; emptying the date box hands it back to the rule.
+   The Punch In Date is the day being corrected and does not move: a shift
+   belongs to the day it started (CLAUDE.md §5). */
 function DayPopup({ pick, onClose, onDone }) {
-	const [f, setF] = useState({ in: pick.in, out: pick.out, ot: pick.ot, reason: "" });
+	const [base] = useState(() => startForm(pick));
+	const [f, setF] = useState(base);
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState("");
 	const clicked = useRef(null);
-	const c = dayChanges(f, pick);
-	const dirty = c.any;
+	const fileBox = useRef(null);
+	const iso = pick.iso;
+	const c = dayChanges(f, base);
 	/* Only the shape is checked here — whether the times make a day. The punches
 	   themselves are read again on Save. */
-	const shape = c.times ? editPlan(pick.iso, [], f) : null;
+	const shape = c.times ? editPlan(iso, [], f) : null;
 	const why = shape ? shape.why : "";
 	const otBad = otBadText(f.ot);
 	const focus = pick.focus || "in";
+
+	/* An attachment needs a correction to sit on: the one these times make, or
+	   the one the day already has. */
+	const attachTo = (pick.ar && pick.ar.name) || "";
+	const fileHome = (c.times && Boolean(f.in || f.out)) || Boolean(attachTo);
+	const fileBad = Boolean(f.file) && !fileHome;
+	const tooBig = Boolean(f.file) && f.file.size > MAX_ATTACH_MB * 1048576;
+	const dirty = c.any || (Boolean(f.file) && fileHome);
+
+	const span = spanMinutes(iso, f.in, f.outDay, f.out);
+	const nextMorning = Boolean(f.out) && f.outDay > iso;
+	/* A next-morning out only comes back to this day on a shift that runs past
+	   midnight (`endsNextDay`). Said when the day's shift is known not to, or
+	   there is none — not while its hours are still being read. */
+	const strayOut = nextMorning && (pick.window ? !endsNextDay(pick.window) : !pick.shift);
 
 	/* The click that opened the popup still counts as the person's gesture, so
 	   the clock on the time they clicked can open straight away. */
@@ -423,68 +535,141 @@ function DayPopup({ pick, onClose, onDone }) {
 	async function save() {
 		setBusy(true);
 		setMsg("");
-		const res = await saveDay(pick.emp, pick.iso, f, pick);
+		const res = await saveDay(pick.emp, iso, f, base, attachTo);
 		setBusy(false);
 		if (res.ok) onDone(res.msg);
 		else setMsg(res.msg);
 	}
 
-	/* Clear, beside Time In and Time Out (22 October 2026): an emptied time box
-	   reads 00:00 in some browsers, which is a time and not a clear. */
+	/* A time typed moves the Punch Out Date with it, until HR picks the date. */
+	const setTime = (key, v) => setF((cur) => {
+		const next = { ...cur, [key]: v };
+		if (!next.byHand && key !== "ot") next.outDay = outDayFor(iso, next.in, next.out, pick.window);
+		return next;
+	});
+
+	/* Clear, beside Punch In Time and Punch Out Time (22 October 2026): an
+	   emptied time box reads 00:00 in some browsers, which is a time and not a
+	   clear. */
 	const field = (key, label, extra = {}, clear = false) => (
 		<div className="dpfield">
 			<label>
 				<span>{label}</span>
 				<input type="time" className="rtime" aria-label={label} value={f[key]} disabled={busy}
 					ref={focus === key ? clicked : null} onClick={openClock}
-					onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
+					onChange={(e) => setTime(key, e.target.value)} {...extra} />
 			</label>
 			{/* Outside the label, or the label would name the button, not the box. */}
 			{clear && f[key] ? (
 				<button type="button" className="dpclear" disabled={busy} aria-label={`Clear ${label}`}
-					onClick={() => setF({ ...f, [key]: "" })}>Clear</button>
+					onClick={() => setTime(key, "")}>Clear</button>
 			) : null}
 		</div>
 	);
 
+	const shown = (label, value, title) => (
+		<div className="dpshow">
+			<span>{label}</span>
+			<b title={title}>{value}</b>
+		</div>
+	);
+
+	const emp = pick.emp;
+	const who = [emp.salutation, emp.employee_name].filter(Boolean).join(" ");
 	return (
 		<Modal
-			title={`Change time — ${pick.emp.employee_name}`}
+			title={`${emp.employee_number || emp.name} - ${who} (${fhDay(iso)})`}
 			onClose={() => { if (!busy) onClose(); }}
 			extra={
-				<div className="daypop" role="group" aria-label={`Edit ${pick.emp.employee_name}, ${dmy(pick.iso)}`}>
-					<p>
-						<b className="mono">{dmy(pick.iso)} {dayOf(pick.iso).slice(0, 3).toUpperCase()}</b>{" "}
-						<span className="mono muted">{pick.emp.employee_number || pick.emp.name}</span>{" "}
-						<span className="muted">{pick.emp.company}</span>
-					</p>
-					<p className="muted">
-						Recorded: In {pick.in || "—"} · Out {pick.out || "—"}
-						{pick.ar ? ` · correction ${pick.ar.status}` : ""}
-					</p>
-					<div className="dpgrid">
-						{field("in", "Time In", {}, true)}
-						{field("out", "Time Out", {}, true)}
+				<div className="daypop" role="group" aria-label={`Edit ${emp.employee_name}, ${dmy(iso)}`}>
+					<div className="dpform">
+						{shown("Punch In", recordedText(pick.in, pick.inAt, iso))}
+						{shown("Punch Out", recordedText(pick.out, pick.outAt, iso))}
+						{shown("Roster Shift", pick.shift || "No shift on the record", pick.shift || undefined)}
+						{shown("Total Hours", span > 0 ? minutesText(span) : "--",
+							"From Punch In to Punch Out, with the Punch Out Date — a night shift's next morning counted")}
+
+						<div className="dpfield">
+							<label>
+								<span>Punch In Date</span>
+								{/* Fixed: a shift belongs to the day it started, and this is that day. */}
+								<input type="date" aria-label="Punch In Date" value={iso} disabled
+									title="The day being corrected. A night shift's punch-out moves to the next morning instead." />
+							</label>
+						</div>
+						{field("in", "Punch In Time", {}, true)}
+
+						<div className="dpfield">
+							<label>
+								<span>Punch Out Date {nextMorning ? <em className="dpnext">next day</em> : null}</span>
+								<input type="date" aria-label="Punch Out Date" value={f.outDay} min={iso} max={nextDay(iso)}
+									disabled={busy}
+									title="Set by itself from the times and the shift. Pick it to change it; empty it to let it be worked out again."
+									onChange={(e) => {
+										const v = e.target.value;
+										setF((cur) => (v
+											? { ...cur, outDay: v, byHand: true }
+											: { ...cur, outDay: outDayFor(iso, cur.in, cur.out, pick.window), byHand: false }));
+									}} />
+							</label>
+						</div>
+						{field("out", "Punch Out Time", {}, true)}
+
+						<label>
+							<span>Reason</span>
+							<select aria-label="Reason" value={f.reason} disabled={busy}
+								onChange={(e) => setF({ ...f, reason: e.target.value })}>
+								<option value="">{PICK_REASON}</option>
+								{CORRECTION_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+							</select>
+						</label>
+						<label>
+							<span>Remarks</span>
+							<input type="text" aria-label="Remarks" value={f.remarks} disabled={busy}
+								onChange={(e) => setF({ ...f, remarks: e.target.value })} />
+						</label>
+
+						<div className="dpfield dpfile">
+							<label>
+								<span>Attachment</span>
+								<input type="file" ref={fileBox} aria-label="Attachment" accept="image/*,.pdf" disabled={busy}
+									onChange={(e) => setF({ ...f, file: (e.target.files && e.target.files[0]) || null })} />
+							</label>
+							{f.file ? (
+								<button type="button" className="dpclear" disabled={busy} aria-label="Remove attachment"
+									onClick={() => {
+										if (fileBox.current) fileBox.current.value = "";
+										setF({ ...f, file: null });
+									}}>Remove</button>
+							) : null}
+						</div>
 						{/* Overtime HR grants for this day — the only OT the reports show. */}
 						{field("ot", "OT hours", { className: "rtime rot", step: "1", title: "OT as hours:minutes:seconds, up to 16:00:00" })}
 					</div>
-					<label className="dpreason">
-						<span>Reason (optional)</span>
-						<input type="text" aria-label="Reason" placeholder="Why the time is being changed"
-							value={f.reason} disabled={busy} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-					</label>
+
 					{/* Whenever Save is grey, the popup says why. A grey button with no
 					    sentence beside it read as "Save does nothing" (17 September 2026). */}
 					{!dirty && !busy ? <p className="rnote" role="status">Pick a new time to turn Save on.</p> : null}
 					{why && why !== "Nothing changed." ? <p className="rnote bad">{why}</p> : null}
-					{shape && shape.overnight ? <p className="rnote" role="status">Time Out {f.out} is on {dmy(nextDay(pick.iso))}.</p> : null}
+					{shape && shape.ok && nextMorning
+						? <p className="rnote" role="status">Punch Out {f.out} is on {dmy(f.outDay)}, the next morning.</p>
+						: null}
+					{strayOut ? (
+						<p className="rnote dpwarn">
+							{pick.shift ? `${pick.shift} ends the same day` : "There is no shift on the record"}, so a punch-out
+							on {dmy(f.outDay)} counts on that day, not on {dmy(iso)}. For a night’s work, give {dmy(iso)} a
+							night shift — Shift, on {emp.employee_name}’s month — and the day is rebuilt with it.
+						</p>
+					) : null}
+					{fileBad ? <p className="rnote bad">An attachment goes on a correction — change Punch In or Punch Out to save it with one.</p> : null}
+					{tooBig ? <p className="rnote bad">The attachment is over {MAX_ATTACH_MB} MB, which the site refuses.</p> : null}
 					{otBad ? <p className="rnote bad">OT is hours, minutes and seconds up to 16:00:00, e.g. 01:30:00.</p> : null}
 					{msg ? <p className="rnote bad" role="alert">{msg}</p> : null}
 				</div>
 			}
 			foot={
 				<button type="button" className="btn tpl" onClick={save}
-					disabled={busy || !dirty || otBad || Boolean(why && why !== "Nothing changed.")}>
+					disabled={busy || !dirty || otBad || fileBad || tooBig || Boolean(why && why !== "Nothing changed.")}>
 					{busy ? "Saving…" : "Save"}
 				</button>
 			}
@@ -613,6 +798,11 @@ function RegGrid({ s, cyc, onPick }) {
 																	emp, iso: d.iso, focus: "in", ar: d.ar,
 																	in: clock(d.inAt).replace("—", ""),
 																	out: clock(d.outAt).replace("—", ""),
+																	inAt: d.inAt, outAt: d.outAt,
+																	/* The register reads no dated shifts, so the
+																	   working time is the day's shift here. */
+																	shift: shiftLabel(emp.default_shift, s.shiftWindows),
+																	window: (s.shiftWindows || {})[emp.default_shift] || null,
 																	ot: otText(d.otSec),
 																})}>
 																{registerCode(d) || "·"}
@@ -777,19 +967,26 @@ function RegMonth({ s, emp, cyc, onPick }) {
 					<thead>
 						<tr>
 							<th>Date</th><th>Status</th><th>Shift</th>
-							<th>Time In</th><th>Time Out</th><th>Total Hrs</th>
-							<th>Late By</th><th>Early Out</th><th>OT</th>
+							<th>Time In</th><th>Time Out</th><th>Total Hrs</th><th>OT</th>
+							<th>Late By</th><th>Early Out</th>
 							<th>AR In</th><th>AR Date</th><th>AR Out</th><th>AR Hrs</th><th>AR Status</th>
 						</tr>
 					</thead>
 					<tbody>
 						{rows.map((r) => (
 							<RosterRow key={r.iso} r={r} label={r.assigned ? shiftLabel(r.shift, s.shiftWindows) : label}
+								emp={emp} onOtDone={() => void loadRegMonth(emp.name, cyc, "quiet")}
 								onOpen={r.iso <= todayIso() ? (focus) => onPick({
 									emp, iso: r.iso, focus, ar: r.ar,
 									in: clock(r.inAt).replace("—", ""),
 									out: clock(r.outAt).replace("—", ""),
-									ot: otText(r.otSec),
+									inAt: r.inAt, outAt: r.outAt,
+									/* The day's own shift — a dated one where it has one. */
+									shift: shiftLabel(r.shift, s.shiftWindows),
+									window: (s.shiftWindows || {})[r.shift] || null,
+									/* The figure the cell shows: approved, else pending, else
+									   the minutes past the shift — edited from there. */
+									ot: otText(r.otSec || (r.otPendingMin || r.otExtraMin || 0) * 60),
 								}) : null} />
 						))}
 					</tbody>
@@ -799,7 +996,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 			<div className="regfoot">
 				<span className="cnt">
 					{fmt(rows.length)} days · {fmt(inCycle(mine.punches, cyc))} punches ·{" "}
-					{counts.workMin ? `${minutesText(counts.workMin)} hrs worked · ` : ""}
+					{counts.workMin ? `${minutesText(counts.workMin)} worked · ` : ""}
 					{counts.otMin ? `${minutesText(counts.otMin)} OT · ` : ""}
 					{counts.lateDays ? `${fmt(counts.lateDays)} late (${minutesText(counts.lateMin)}) · ` : ""}
 					{counts.earlyDays ? `${fmt(counts.earlyDays)} early (${minutesText(counts.earlyMin)}) · ` : ""}

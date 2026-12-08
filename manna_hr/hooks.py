@@ -40,6 +40,13 @@ page_renderer = ["manna_hr.adms_site.AdmsRenderer"]
 # ---------------------------------------------------------------- documents ---
 
 doc_events = {
+	# Sunday is the group's week off and never a holiday (asked for by HR,
+	# 26 November 2026): a Sunday row saved on any Holiday List is marked
+	# weekly off, so the website, the app, hrms's shift job and payroll all
+	# read it as one. See manna_hr/weekoff.py.
+	"Holiday List": {
+		"validate": "manna_hr.weekoff.sundays_off",
+	},
 	# Settings → Security → Employee fields: a field HR has locked for a login
 	# is refused from Desk and the API too, not only left off the dashboard's
 	# two forms. See manna_hr/fieldaccess.py.
@@ -47,7 +54,30 @@ doc_events = {
 		"validate": "manna_hr.fieldaccess.validate_employee",
 		# Somebody new on a machine: their punches wait until HR makes them,
 		# and are theirs the moment the Employee is saved. See adms_site.py.
-		"on_update": "manna_hr.adms_site.on_employee_update",
+		"on_update": [
+			"manna_hr.adms_site.on_employee_update",
+			# A shift set or changed: the punches saved with no shift get one,
+			# and the Absents hrms marked under them are rebuilt (19 Nov 2026:
+			# ~650 of them, from one afternoon of default shifts). reprocess.py.
+			"manna_hr.reprocess_site.on_employee_update",
+			# Somebody who leaves: their Manna HR app login goes off with the
+			# User ID one ERPNext turns off. applogin_site.py.
+			"manna_hr.applogin_site.on_employee_update",
+		],
+	},
+	# ERPNext takes the Employee role off any login no Employee names in
+	# user_id, which is every App Login (28 Nov 2026); this puts it back, and
+	# runs after ERPNext's because manna_hr is installed after it.
+	"User": {
+		"validate": "manna_hr.applogin_site.keep_app_login_role",
+	},
+	# A Shift Assignment names dates: the days in them are rebuilt on the shift
+	# it now says. hrms gives a punch its shift once, when it is saved, and
+	# never looks again.
+	"Shift Assignment": {
+		"on_submit": "manna_hr.reprocess_site.on_shift_assignment",
+		"on_update_after_submit": "manna_hr.reprocess_site.on_shift_assignment",
+		"on_cancel": "manna_hr.reprocess_site.on_shift_assignment",
 	},
 	"Employee Checkin": {
 		# `before_validate`, not `validate`: the server clock overwrites
@@ -60,6 +90,20 @@ doc_events = {
 		# A punch in a submitted month is kept, and the day it would have made
 		# is what `freeze.guard_attendance` refuses. See manna_hr/freeze.py.
 		"before_validate": "manna_hr.checkin.validate",
+		# A punch for a day the shift job has already made rebuilds that day.
+		# Without it hrms sets the punch aside, and the day — and the
+		# dashboard — never show it (26 Nov 2026: 64 punches). latepunch.py.
+		"after_insert": "manna_hr.latepunch_site.on_checkin_insert",
+	},
+	# No save may close a shift past its own newest punch: an old bridge moved
+	# every shift in the group at once and closed other plants' days before
+	# their machines had sent the evening (26 Nov 2026). adms.sync_limit.
+	# And no shift is ever saved with auto attendance off: eight were, and the
+	# punches of the 31 people on them made no day for all of November 2026.
+	# adms.keep_auto_attendance.
+	"Shift Type": {
+		"before_validate": "manna_hr.adms_site.keep_auto_attendance",
+		"validate": "manna_hr.adms_site.guard_last_sync",
 	},
 	"Employee Attendance Regularization": {
 		# Raising one for a submitted month is allowed; approving it is not.
@@ -72,10 +116,20 @@ doc_events = {
 	# `DuplicateAttendanceError`: anything else would stop hrms's shift job for
 	# the whole group.
 	"Attendance": {
-		"validate": "manna_hr.freeze.guard_attendance",
+		"validate": [
+			"manna_hr.freeze.guard_attendance",
+			# The attendance policy reads the day hrms is making from the
+			# punches: late, early, net hours, OT, missed punch and the status
+			# the policy gives. Never raises — attpolicy_site.py.
+			"manna_hr.attpolicy_site.on_attendance_validate",
+		],
+		"on_submit": "manna_hr.attpolicy_site.on_attendance_submit",
 		"before_cancel": "manna_hr.freeze.guard_attendance_cancel",
 	},
 	"Leave Application": {
+		# A half day with under half a day left goes in as Leave Without Pay
+		# rather than being refused (HR, 1 December 2026). manna_hr/halfday.py.
+		"before_validate": "manna_hr.halfday_site.before_validate",
 		"before_submit": "manna_hr.freeze.guard_leave",
 		"before_cancel": "manna_hr.freeze.guard_leave",
 		# Sandwich Leave — Manna HR Settings.enable_sandwich_leave. Sweeps in the
@@ -159,9 +213,11 @@ fixtures = [
 					"Employee-custom_needs_details",
 					"Employee-custom_hr_section",
 					"Employee-custom_punch_method",
+					"Employee-custom_app_login",
 					"Employee-custom_work_location",
 					"Employee-custom_allow_remote_punch",
 					"Employee-custom_is_manager",
+					"Employee-custom_casual_leave",
 					"Employee-custom_factor_hr_id",
 					"Employee-custom_personal_section",
 					"Employee-custom_nationality",
@@ -229,7 +285,22 @@ fixtures = [
 					# seven are fields on the `Asset Assignment` doctype instead.
 					"Asset-custom_detail",
 					# Which company a shift is for — see CUSTOM_FIELDS in install.py.
+					"Attendance-custom_policy_section",
+					"Attendance-custom_attendance_policy",
+					"Attendance-custom_late_minutes",
+					"Attendance-custom_early_minutes",
+					"Attendance-custom_net_hours",
+					"Attendance-custom_ot_minutes",
+					"Attendance-custom_policy_column",
+					"Attendance-custom_punch_count",
+					"Attendance-custom_missed_punch",
+					"Attendance-custom_late_counted",
+					"Attendance-custom_early_counted",
+					"Attendance-custom_penalty",
+					"Attendance-custom_exceptions",
+					"Attendance-custom_policy_note",
 					"Shift Type-custom_company",
+					"Shift Type-custom_night_shift",
 					# Resume scoring — see CUSTOM_FIELDS in install.py.
 					"Job Opening-custom_scoring_section",
 					"Job Opening-custom_must_have",
@@ -269,6 +340,9 @@ scheduler_events = {
 			# passes it. The bridge moved it; machines now push here, so the site
 			# does — held at the quietest machine on the shift. adms.sync_point.
 			"manna_hr.adms_site.advance_shifts",
+			# A punch hrms set aside because its day was already made is
+			# released and the day made again with it. latepunch.py.
+			"manna_hr.latepunch_site.sweep",
 		],
 	},
 	"hourly": [
@@ -302,6 +376,18 @@ scheduler_events = {
 		# quietly, and a silent bridge is indistinguishable from a workforce
 		# that stopped coming in until payroll runs.
 		"manna_hr.tasks.alert_on_silent_devices",
+		# Next year's Holiday List, 60 days before this one ends, assigned to
+		# every company ahead of time and switched to on its first day — so the
+		# calendar, weekly offs and leave carry on into the new year by
+		# themselves (18 Nov 2026). manna_hr/holidayroll.py.
+		"manna_hr.holidayroll.run",
+		# The attendance policy's month: penalties counted again after any
+		# correction, and taken from Casual Leave first where the policy says.
+		"manna_hr.attpolicy_site.settle",
+		# Somebody Active with no machine number and no phone login cannot
+		# punch at all, and every day of theirs reads Absent: five people on
+		# 27 November 2026. HR is told each day until it is fixed.
+		"manna_hr.adms_site.warn_cannot_punch",
 	],
 }
 

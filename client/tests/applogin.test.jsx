@@ -5,7 +5,9 @@ import { Provider } from "react-redux";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appLoginDefault, appLoginProblem, appUserDoc, dobPassword, employeeDoc, makesAppLogin } from "@/lib/newemp";
+import {
+	appEmailProblem, appLoginDefault, appLoginProblem, appUserDoc, dobPassword, employeeDoc, makesAppLogin, recordEmail,
+} from "@/lib/newemp";
 import { NEW_EMP_STEPS } from "@/data/employees";
 
 /* ---------------------------------------------------------------------------
@@ -127,51 +129,73 @@ describe("Create Employee asks for the login beside Punch Method", () => {
 		await act(async () => { render(<Provider store={store}><CreateEmployee /></Provider>); });
 	};
 
-	it("shows the Emp Code as the app login and the date of birth as DDMMYYYY as the password", async () => {
-		await draw({ custom_punch_method: "Mobile App", company_email: "anu@manna.in",
-			employee_number: "MRP861", date_of_birth: "2005-03-24" });
-		expect(screen.getByLabelText("App login").value).toBe("MRP861");
-		expect(screen.getByLabelText("App login").readOnly).toBe(true);
-		expect(screen.getByLabelText("App password").value).toBe("24032005");
-		expect(screen.getByLabelText("App password").type).toBe("text");
-		expect(screen.getByLabelText("Login email").value).toBe("anu@manna.in");
+	it("offers the Emp Code and the date of birth until HR types its own user name, email or password", async () => {
+		await draw({ custom_punch_method: "Mobile App", employee_number: "MRP861", date_of_birth: "2005-03-24" });
+		expect(screen.getByLabelText("App user name").placeholder).toBe("MRP861");
+		expect(screen.getByLabelText("App password").placeholder).toBe("24032005");
+		expect(screen.getByLabelText("App email").value).toBe("");
+		// Typable since 28 Nov 2026: HR may name the login.
+		expect(screen.getByLabelText("App user name").readOnly).toBe(false);
+		expect(screen.getByLabelText("App password").readOnly).toBe(false);
 	});
 
-	it("fills both as the Emp Code and Date Of Birth are typed, and keeps a password HR typed over it", async () => {
-		await draw({ custom_punch_method: "Mobile App", company_email: "anu@manna.in" });
-		expect(screen.getByLabelText("App login").value).toBe("");
-		expect(screen.getByLabelText("App password").value).toBe("");
+	it("follows the Emp Code and Date Of Birth as they are typed", async () => {
+		await draw({ custom_punch_method: "Mobile App" });
 		expect(screen.getByLabelText("App password").placeholder).toBe("Date of birth, DDMMYYYY");
 		act(() => set({ newemp: { ...getState().newemp, f: { ...getState().newemp.f, employee_number: "MRP900", date_of_birth: "1996-06-03" } } }));
-		expect(screen.getByLabelText("App login").value).toBe("MRP900");
-		expect(screen.getByLabelText("App password").value).toBe("03061996");
-		fireEvent.change(screen.getByLabelText("App password"), { target: { value: "mypass123" } });
-		act(() => set({ newemp: { ...getState().newemp, f: { ...getState().newemp.f, date_of_birth: "1996-06-04" } } }));
-		expect(screen.getByLabelText("App password").value).toBe("mypass123");
+		expect(screen.getByLabelText("App user name").placeholder).toBe("MRP900");
+		expect(screen.getByLabelText("App password").placeholder).toBe("03061996");
 	});
 
-	it("goes back to the date of birth when HR clears the password", async () => {
-		await draw({ custom_punch_method: "Mobile App", company_email: "anu@manna.in", date_of_birth: "2009-06-09" });
-		fireEvent.change(screen.getByLabelText("App password"), { target: { value: "mypass123" } });
-		fireEvent.change(screen.getByLabelText("App password"), { target: { value: "" } });
-		expect(screen.getByLabelText("App password").value).toBe("09062009");
+	it("wants a password typed, or a date of birth, for somebody on the phone", async () => {
+		await draw({ custom_punch_method: "Both", employee_number: "MRP900", company_email: "x@manna.in" });
+		expect(screen.getByText(/Type an app password, or fill Date Of Birth/)).toBeTruthy();
+	});
+
+	it("refuses a short password and a user name with an @", async () => {
+		await draw({ custom_punch_method: "Both", employee_number: "MRP900", company_email: "x@manna.in", app_password: "123" });
+		expect(screen.getByText(/at least 6 characters/)).toBeTruthy();
+		await draw({ custom_punch_method: "Both", employee_number: "MRP900", company_email: "x@manna.in", app_password: "secret12", app_username: "a@b" });
+		expect(screen.getAllByText(/cannot have an @ or a space/).length).toBeGreaterThan(0);
+	});
+
+	it("wants an App email for somebody with no email on the record, since the app signs in with one", async () => {
+		await draw({ custom_punch_method: "Mobile App", employee_number: "MRP900", date_of_birth: "2005-03-24" });
+		expect(screen.getByLabelText("App email").placeholder).toBe("Required");
+		expect(screen.getByText(/Type an App email/)).toBeTruthy();
+		expect(screen.queryByText(/no email is needed/)).toBeNull();
+	});
+
+	it("offers the record's email as the App email", async () => {
+		await draw({ custom_punch_method: "Mobile App", employee_number: "MRP900", date_of_birth: "2005-03-24", personal_email: "Anu@Gmail.com" });
+		expect(screen.getByLabelText("App email").placeholder).toBe("anu@gmail.com");
+		expect(screen.queryByText(/Type an App email/)).toBeNull();
 	});
 
 	it("draws neither for somebody on the fingerprint machine", async () => {
 		await draw({ custom_punch_method: "Fingerprint Machine" });
-		expect(screen.queryByLabelText("App login")).toBeNull();
+		expect(screen.queryByLabelText("App user name")).toBeNull();
 		expect(screen.queryByLabelText("App password")).toBeNull();
 	});
+});
 
-	it("keeps the password out of the store", async () => {
-		await draw({ custom_punch_method: "Mobile App", company_email: "anu@manna.in" });
-		fireEvent.change(screen.getByLabelText("App password"), { target: { value: "secret123" } });
-		expect(JSON.stringify(getState())).not.toContain("secret123");
+describe("the app login's email (28 November 2026: app 2.1.5 signs in with an email only)", () => {
+	it("takes the App email typed, else the record's", () => {
+		expect(appEmailProblem({ app_email: "anu@manna.in" })).toBe("");
+		expect(appEmailProblem({ company_email: "anu@manna.in" })).toBe("");
+		expect(appEmailProblem({ prefered_email: "anu@manna.in" })).toBe("");
+		expect(recordEmail({ company_email: "nope", personal_email: " A@Gmail.com " })).toBe("a@gmail.com");
 	});
 
-	it("says a short password before Create is pressed", async () => {
-		await draw({ custom_punch_method: "Mobile App", company_email: "anu@manna.in" });
-		fireEvent.change(screen.getByLabelText("App password"), { target: { value: "short" } });
-		expect(screen.getByText("The app password needs at least 8 characters.")).toBeTruthy();
+	it("refuses no email at all, a malformed one, and one that never receives mail", () => {
+		expect(appEmailProblem({})).toMatch(/Type an App email/);
+		expect(appEmailProblem({ app_email: "anu" })).toMatch(/not an email address/);
+		expect(appEmailProblem({ app_email: "mrp-293@phone.manna.invalid" })).toMatch(/never receives mail/);
+	});
+
+	it("is the site's rule too: no login is made without one", () => {
+		const py = fs.readFileSync(path.resolve(__dirname, "../../manna_hr/appaccess.py"), "utf8");
+		expect(py).toContain("out[\"problems\"].append(NO_APP_EMAIL)");
+		expect(py).toContain("does not sign in with it");
 	});
 });

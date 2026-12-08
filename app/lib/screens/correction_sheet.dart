@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:manna_hr_app/core/correction_reasons.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/punch_rules.dart';
 import 'package:manna_hr_app/services/api.dart';
@@ -72,6 +73,11 @@ class _CorrectionForm extends StatefulWidget {
 }
 
 class _CorrectionFormState extends State<_CorrectionForm> {
+  /// Picked from [kCorrectionReasons]; null until something is.
+  String? _picked;
+
+  /// Typed under the reason — and, when the form opened by itself, the site's
+  /// own words about the punch it refused.
   final _reason = TextEditingController();
   TimeOfDay? _in;
   TimeOfDay? _out;
@@ -113,9 +119,7 @@ class _CorrectionFormState extends State<_CorrectionForm> {
             'it started, and this screen cannot yet say so — ask HR for that one.';
       }
     }
-    if (_reason.text.trim().isEmpty) {
-      return 'Say why. It is what the approver reads.';
-    }
+    if (_picked == null) return 'Pick a reason.';
     return null;
   }
 
@@ -145,13 +149,22 @@ class _CorrectionFormState extends State<_CorrectionForm> {
       _error = '';
     });
     try {
-      await Api.createCorrection(
+      final sent = await Api.createCorrection(
         iso: widget.iso,
         inAt: _in == null ? null : _hm(_in!),
         outAt: _out == null ? null : _hm(_out!),
-        reason: _reason.text,
+        reason: correctionReason(_picked!, _reason.text),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (!sent) {
+        // No signal: kept on the phone and sent by itself (services/request_queue.dart).
+        // Not "Sent for approval" — the caller says that on true, and it is not true yet.
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(kKeptOffline),
+          duration: Duration(seconds: 5),
+        ));
+      }
+      Navigator.of(context).pop(sent);
     } catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     } finally {
@@ -191,15 +204,32 @@ class _CorrectionFormState extends State<_CorrectionForm> {
                   fontSize: 12, color: kInk2),
             ),
             const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _picked,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Reason',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String>(value: null, child: Text(kPickReason)),
+                for (final r in kCorrectionReasons) DropdownMenuItem(value: r, child: Text(r)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                        _picked = v;
+                        _error = '';
+                      }),
+            ),
+            const SizedBox(height: 14),
             TextField(
               controller: _reason,
               minLines: 2,
               maxLines: 4,
               onChanged: (_) => setState(() => _error = ''),
               decoration: const InputDecoration(
-                labelText: 'Reason',
-                hintText: 'What happened — the machine did not read, on site, '
-                    'power cut…',
+                labelText: 'Remarks',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -244,7 +274,9 @@ class _CorrectionFormState extends State<_CorrectionForm> {
 
   Widget _timeField(String label, TimeOfDay? value, VoidCallback onTap) {
     return InkWell(
-      onTap: onTap,
+      // Not while sending: a picker opened then would take the sheet's closing
+      // pop, and the error it threw read as the request failing.
+      onTap: _busy ? null : onTap,
       borderRadius: BorderRadius.circular(8),
       child: InputDecorator(
         decoration: InputDecoration(
@@ -254,7 +286,9 @@ class _CorrectionFormState extends State<_CorrectionForm> {
               ? const Icon(Icons.schedule)
               : IconButton(
                   icon: const Icon(Icons.clear),
-                  onPressed: () => setState(() {
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
                     if (label == 'Punch in') {
                       _in = null;
                     } else {

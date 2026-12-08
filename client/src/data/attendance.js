@@ -174,7 +174,10 @@ export const DDA_COLS = [
   /* Against the shift's own window, read off Shift Type. */
   ["Late Coming By", r => r.late||"—",                 "mono"],
   ["Early Going By", r => r.early||"—",                "mono"],
+  /* Approved OT only — the figure payroll reads (18 Nov 2026). */
   ["Overtime",       r => r.ot||"—",                   "mono"],
+  /* Pending OT is not shown here (21 Nov 2026): reports show approved OT only,
+     and approving is on Employee Attendance Regularization. */
   ["Day Status",     r => (r.statusText || r.status) + (r.source === "punches" ? " *" : ""), ""],
 ];
 

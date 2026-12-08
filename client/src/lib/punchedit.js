@@ -33,10 +33,16 @@
    left empty is **cleared**: its punches are set aside, as above, and none is
    written; api/punchedit.js leaves a comment on each saying who and why.
 
+   **The punch-out has a date of its own** (4 December 2026, Factor HR's form:
+   Punch In Date and Punch Out Date beside the two times). It is worked out
+   from the times and the day's shift by `outDayFor`, and HR may still pick
+   it; `editPlan` takes it as `next.outDay`. Without one, the old reading
+   above stands.
+
    Everything here is pure, so the plan can be tested without a site.
    --------------------------------------------------------------------------- */
 
-import { dayPunches } from "./roster.js";
+import { clockMinutes, dayPunches } from "./roster.js";
 
 const hhmm = (t) => String(t || "").slice(11, 16);
 const at = (day, v) => `${day} ${v}:00`;
@@ -49,12 +55,83 @@ export function nextDay(day) {
 }
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** How near the shift's start an arrival has to be to have come for that
+    shift. Four hours either side: a late or an early one, never the morning
+    of a night worker who came in for a day's work instead. */
+const CAME_FOR_SHIFT_MIN = 4 * 60;
+
+/**
+ * The date a punch-out time falls on — the day itself, or the next morning.
+ *
+ * Factor HR works this out as the times are typed, and so does this (asked
+ * for 4 December 2026: "if the punch-out is the next morning, calculate it").
+ * Two readings move it to the next morning:
+ *
+ *   · **an out at or before the in.** Nobody leaves before they arrive, so it
+ *     is a night shift's leaving, or a day that ran past midnight;
+ *   · **a morning out on a shift that ends the next day** — a night shift, or
+ *     Manna Tyre Retreads' 24-hour 09:00–08:59 (lib/direction.js). That worker
+ *     is in at 09:00 and out at 09:10 the next morning: an out *after* the in
+ *     on the clock, and still the next day. It counts when the in came for that
+ *     shift, or there is no in to say otherwise. Before noon, the same line
+ *     `workDateOf` (lib/roster.js) draws for a machine's punch.
+ *
+ * Anything else is the day itself. HR can still change the date on the form;
+ * this is only where it starts.
+ *
+ * @param {string} day      `YYYY-MM-DD`, the day being corrected
+ * @param {string} inTime   `HH:MM`, or "" for no punch-in
+ * @param {string} outTime  `HH:MM`, or "" for no punch-out
+ * @param {{start_time: string, end_time: string}|null} window  the day's shift, if known
+ * @returns {string} `YYYY-MM-DD`
+ */
+export function outDayFor(day, inTime, outTime, window) {
+	const o = TIME.test(String(outTime || "")) ? clockMinutes(outTime) : null;
+	if (o == null) return day;
+	const i = TIME.test(String(inTime || "")) ? clockMinutes(inTime) : null;
+	if (i != null && o <= i) return nextDay(day);
+
+	if (!endsNextDay(window) || o >= 12 * 60) return day;
+	if (i == null) return nextDay(day);
+	const gap = Math.abs(i - clockMinutes(window.start_time));
+	return Math.min(gap, 1440 - gap) <= CAME_FOR_SHIFT_MIN ? nextDay(day) : day;
+}
+
+/**
+ * Whether a shift runs past midnight — a night shift, or a 24-hour one.
+ *
+ * Only such a shift takes a next-morning punch back to the day it started:
+ * the site's shift job matches a punch to the shift whose hours hold it, and
+ * so does the month here (`workDateOf`, lib/roster.js). A next-morning out on
+ * a day shift counts on the next day, which is why the form says so. Since
+ * 1 December 2026 HR gives every night shift by hand (rota.NIGHT_FROM_PUNCH
+ * on the site), so nothing gives it for them.
+ */
+export function endsNextDay(window) {
+	const s = clockMinutes(window && window.start_time);
+	const e = clockMinutes(window && window.end_time);
+	return s != null && e != null && e <= s;
+}
+
+/**
+ * Minutes from a punch-in on `day` to a punch-out on `outDay`, or null when
+ * either time is missing. Negative when the out is before the in — the form
+ * says so rather than showing a figure.
+ */
+export function spanMinutes(day, inTime, outDay, outTime) {
+	if (!TIME.test(String(inTime || "")) || !TIME.test(String(outTime || ""))) return null;
+	const a = Date.parse(`${day}T${inTime}:00Z`);
+	const b = Date.parse(`${outDay || day}T${outTime}:00Z`);
+	return isFinite(a) && isFinite(b) ? Math.round((b - a) / 60000) : null;
+}
+
 /**
  * What saving one row would write.
  *
  * @param {string} day   `YYYY-MM-DD`
  * @param {object[]} punches  the day's punches as read (`name`, `time`, `log_type`, `skip_auto_attendance`)
- * @param {{in: string, out: string}} next  `HH:MM`, or "" to clear that side
+ * @param {{in: string, out: string, outDay?: string}} next  `HH:MM`, or "" to clear that side;
+ *        `outDay` is the Punch Out Date — the day itself or the next — when the form gives one
  * @returns {{ok: boolean, why: string, add: {log_type, time}[], skip: {name, time, log_type}[], requestedIn: string, requestedOut: string, changed: boolean, overnight: boolean, cleared: {in: boolean, out: boolean}}}
  */
 export function editPlan(day, punches, next) {
@@ -73,13 +150,21 @@ export function editPlan(day, punches, next) {
 	const wantOut = String(next.out || "").trim();
 	const out = { ok: false, why: "", add: [], skip: [], requestedIn: "", requestedOut: "", changed: false, overnight: false, cleared: { in: false, out: false } };
 
-	if (wantIn && !TIME.test(wantIn)) return { ...out, why: "Time In is not a time." };
-	if (wantOut && !TIME.test(wantOut)) return { ...out, why: "Time Out is not a time." };
-	/* An out at or before the in is the next morning: the one reading of it that
-	   is a shift. A day already ending past midnight is read the same way, so
-	   saving it again unchanged writes nothing. */
-	const overnight = Boolean(wantIn && wantOut && wantOut <= wantIn);
-	const outDay = overnight ? nextDay(day) : day;
+	if (wantIn && !TIME.test(wantIn)) return { ...out, why: "Punch In Time is not a time." };
+	if (wantOut && !TIME.test(wantOut)) return { ...out, why: "Punch Out Time is not a time." };
+	/* The out's date: the form's Punch Out Date where it gives one, otherwise
+	   the next morning for an out at or before the in — the one reading of it
+	   that is a shift. A day already ending past midnight is read the same way,
+	   so saving it again unchanged writes nothing. */
+	const given = String(next.outDay || "").slice(0, 10);
+	if (wantOut && given && given !== day && given !== nextDay(day)) {
+		return { ...out, why: "Punch Out Date is the day itself or the next morning." };
+	}
+	const outDay = !wantOut ? day : given || (wantIn && wantOut <= wantIn ? nextDay(day) : day);
+	if (wantIn && wantOut && at(outDay, wantOut) <= at(day, wantIn)) {
+		return { ...out, why: "Punch Out is not after Punch In — for a night shift, the Punch Out Date is the next day." };
+	}
+	const overnight = outDay > day;
 
 	/* A side left on its own keeps only its key to go on (`dayPunches`): a lone
 	   IN reads as an arrival and a lone OUT as a leaving. So a lone side whose

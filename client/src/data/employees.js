@@ -4,6 +4,7 @@ export const EICON = {
   role:  "M12 3a3.6 3.6 0 1 0 0 7.2A3.6 3.6 0 0 0 12 3M5 21v-1.2A5.4 5.4 0 0 1 10.4 14h3.2A5.4 5.4 0 0 1 19 19.8V21",
   dept:  "M3 21h18M5 21V4h9v17M14 10h5v11M8 8h3M8 12h3M8 16h3",
   where: "M12 21s6.5-5.7 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.3 12 21 12 21M12 12.5a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4",
+  mgr:   "M15 19v-1.2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19M9 11.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4M17 8l1.7 1.7L22 6.4",
   dev:   "M8 11a4 4 0 0 1 8 0v1.5M12 11v3.5M8.5 15.5c.6-1 .9-2 .9-3.2M15.5 15.2c-.4 1.4-1 2.6-1.8 3.6M5.6 8.2a7.5 7.5 0 0 1 12.8 0M6.4 14.5c.4-.9.6-1.9.6-2.9",
 };
 
@@ -262,10 +263,10 @@ export const NEW_EMP_STEPS = [
 		["Role and reporting", [
 			["designation",    "Designation",       "select", 0, "designation", 8],
 			["reports_to",     "Reporting Manager", "select", 0, "reports_to",  8],
-			["leave_approver", "Approving Manager", "text",   0, "",            8],
+			["leave_approver", "Approving Manager", "select", 0, "approver",    8],
 			/* Asked for by HR, 9 November 2026: a manager is tagged when they
 			   are created, and Reporting Manager above offers only the tagged
-			   managers of the company being typed in (managerChoices in
+			   managers of the company being typed in, and nobody else (managerChoices in
 			   lib/newemp.js). */
 			["custom_is_manager", "Manager", "check", 0, "", 24],
 		]],
@@ -389,8 +390,8 @@ export const NEW_EMP_HINT = {
 		+ "HR's value in a second one, custom_confirmation_date, and that column is history — this "
 		+ "form leaves it alone.",
 	"Reporting Manager": "Approvals route on this. Left empty, this person's requests reach nobody.",
-	"Approving Manager": "ERPNext holds this as a User rather than an Employee, so it is a login — "
-		+ "usually an email address — and not the name in the box beside it.",
+	"Approving Manager": "The managers of this company who have a login. ERPNext holds this as a "
+		+ "User rather than an Employee, so a manager with no login cannot be chosen here.",
 	"Default Shift": "What decides whether a punch is late, and which day a night shift belongs to. "
 		+ "Left empty, nothing generates attendance for this person.",
 	"Work Location": "The gate a phone punch is measured against. Left empty, a mobile punch is "

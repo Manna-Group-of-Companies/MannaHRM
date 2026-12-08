@@ -19,9 +19,10 @@
    Pure: no store, no network, so every number here can be argued in a test.
    --------------------------------------------------------------------------- */
 
-import { resolveDayStatus, workedOffDay, OT_DAY, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { placeLateOuts, workDateOf, workDayPunches } from "./roster.js";
+import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
+import { OT_DAY, isSunday, minutesText, placeLateOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
+import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
 const two = (n) => String(n).padStart(2, "0");
 const ymdOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -43,8 +44,18 @@ export const clockOf = (t) => {
 	return m == null ? "" : `${two(Math.floor(m / 60))}:${two(m % 60)}`;
 };
 
-/** Minutes as `H:MM`, or "" for none. */
+/** Minutes as `H:MM`, or "" for none. What the rows carry, because the Excel
+    and PDF export are Factor HR's layout and a spreadsheet sums `H:MM`. */
 export const hm = (mins) => (mins > 0 ? `${Math.floor(mins / 60)}:${two(Math.round(mins % 60))}` : "");
+
+/** The columns that hold a duration, not a time of day. */
+export const DURATION_HEADS = new Set(["Work Duration", "Late Coming By", "Early Going By", "Overtime"]);
+
+/** A duration cell as the screen says it (HR, 30 November 2026): every `H:MM`
+    in it as `4h 30m`, `18m` or `2h`, so minutes and hours cannot be misread.
+    `1:20 (3 days)` is `1h 20m (3 days)`; a dash stays a dash. */
+export const durationWords = (text) =>
+	String(text).replace(/\b(\d+):(\d{2})\b/g, (all, h, m) => minutesText(Number(h) * 60 + Number(m)) || "0m");
 
 /** Minutes between two `YYYY-MM-DD HH:MM:SS` stamps; null when out is not after in.
     A part-minute counts as a whole one, as on Factor HR and `spanHours`. */
@@ -91,7 +102,8 @@ const byEmp = (rows) => {
  * @param {number} [a.limit]
  */
 export function dailyRows({ people, from, to, attendance, punches, leave, holidaysOf, windows, today, dow = [], punch = "", limit = 1500, overtime }) {
-	/* Overtime is HR's Employee Overtime rows only (16 Sep 2026). */
+	/* Overtime (18 Nov 2026): the punches' OT is shown as pending, and only an
+	   approved Employee Overtime row is paid — see lib/overtime.js. */
 	const otRow = new Map((overtime || []).map((r) => [r.employee + "|" + String(r.ot_date).slice(0, 10), r]));
 	if (!from || !to || to < from) return { rows: [], capped: 0, bad: true };
 	const att = new Map();
@@ -123,8 +135,16 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 	let capped = 0;
 	for (const e of people || []) {
 		const hol = new Map((holidaysOf ? holidaysOf(e) : []).map((h) => [String(h.holiday_date).slice(0, 10), h]));
+		const joined = String(e.date_of_joining || "").slice(0, 10);
+		const left = String(e.relieving_date || "").slice(0, 10);
 		for (const d = new Date(from + "T00:00:00"); ymdOf(d) <= to; d.setDate(d.getDate() + 1)) {
 			const iso = ymdOf(d);
+			/* Only the days somebody worked here (18 Nov 2026): not before they
+			   joined, and not after the date they were deactivated or left. A
+			   day outside those was being drawn as Absent, which is what payroll
+			   is read off. */
+			if (joined && iso < joined) continue;
+			if (left && iso > left) continue;
 			const h = hol.get(iso);
 			if (dow.length && !dow.includes(d.getDay())) continue;
 			if (punch === "req" && h) continue;
@@ -142,12 +162,25 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			let status;
 			let source;
 			let lateFlag = false;
+			let punchedAbsent = false;
 			if (a) {
 				inAt = a.in_time || "";
 				outAt = a.out_time || "";
 				status = a.status || "—";
 				source = "attendance";
 				lateFlag = Boolean(Number(a.late_entry));
+				/* The site's row says nothing about a time it has not got — an
+				   Absent marked before the person's punches had a shift (17 Nov
+				   2026), or a 0-hour Present off a Strict shift — so the punches
+				   fill what it left blank (21 Nov 2026). The status stays the
+				   site's, which is what payroll reads; an Absent with punches
+				   under it is counted apart, as a day to rebuild. */
+				if (!inAt || !outAt) {
+					const p = workDayPunches(byDay.get(e.name + "|" + iso) || [], iso);
+					if (!inAt) inAt = p.inAt;
+					if (!outAt) outAt = p.outAt;
+					punchedAbsent = status === "Absent" && Boolean(p.inAt || p.outAt);
+				}
 			} else {
 				const p = workDayPunches(byDay.get(e.name + "|" + iso) || [], iso);
 				inAt = p.inAt;
@@ -157,7 +190,10 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 					hasPunchIn: Boolean(inAt), hasPunchOut: Boolean(outAt),
 					leaveStatus: l ? l.status : "", isHoliday: Boolean(h), isPastDay: iso < today,
 				});
-				status = st === HOLIDAY ? (h.weekly_off ? "Weekly Off" : h.description || "Holiday") : STATUS_WORD[st];
+				/* Sunday is the week off — list or no list, punched or not (HR, 26
+				   November 2026); the punches stay on the row as In and Out. */
+				const weekOff = (h && h.weekly_off) || isSunday(iso);
+				status = weekOff ? "Weekly Off" : st === HOLIDAY ? h.description || "Holiday" : STATUS_WORD[st];
 				/* An OUT with no IN is still somebody who was there. */
 				if (!inAt && outAt && status === "Absent") status = "Out Only";
 				source = inAt || outAt ? "punches" : "";
@@ -172,13 +208,29 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 
 			const inM = stampMinutes(inAt);
 			const outM = stampMinutes(outAt);
-			const late = startM != null && inM != null && inM > startM && inM - startM < 360 ? inM - startM : 0;
-			const early = endM != null && outM != null && !crossed && outM < endM && endM - outM < 360 ? endM - outM : 0;
+			/* A day the attendance policy read on the site (19 Nov 2026) carries
+			   its own figures, and those are the ones payroll is paid from — so
+			   they are shown, not worked out again here. A day made before the
+			   policy existed has no punch count on it and is worked out as before. */
+			const judged = Boolean(a) && Number(a.custom_punch_count) > 0;
+			const late = judged ? Number(a.custom_late_minutes) || 0
+				: startM != null && inM != null && inM > startM && inM - startM < 360 ? inM - startM : 0;
+			const early = judged ? Number(a.custom_early_minutes) || 0
+				: endM != null && outM != null && !crossed && outM < endM && endM - outM < 360 ? endM - outM : 0;
+			if (judged && Number(a.custom_net_hours) > 0) mins = Math.round(Number(a.custom_net_hours) * 60);
 			const otR = otRow.get(e.name + "|" + iso);
-			const ot = otR ? Math.round(Number(otR.hours || 0) * 60) : 0;
-			/* A worked Sunday reads OT. `status` stays Present: every count and
-			   Payable read it, and the label changes neither — `workedOffDay`. */
-			const offWorked = workedOffDay(iso, h, status === "Present" || status === "Work From Home");
+			/* A pair with no duration earns no automatic OT: its hours are not
+			   known, and OT off a guess is pay off a guess. Under a policy the
+			   site's own figure is the one, nought included. */
+			const auto = judged && a.custom_attendance_policy ? Number(a.custom_ot_minutes) || 0
+				: crossed ? 0 : autoOtMinutes(mins || 0, shiftMinutes(w));
+			const od = otDay(otR, auto);
+			const ot = od.paidMin;
+			/* A Sunday worked reads OT (HR, 8 December 2026). `status` is not
+			   touched — the site's where it wrote the day, Weekly Off where it
+			   did not — so no count and no pay moves with the word. */
+			const offWorked = workedOffDay(iso, h,
+				a ? status === "Present" || status === "Work From Home" : Boolean(inAt && outAt) && !crossed);
 
 			rows.push({
 				emp: e,
@@ -205,13 +257,23 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				ot: hm(ot),
 				otMin: ot,
 				otEntry: otR || null,
+				/* Waiting for approval — shown, never paid. */
+				otPending: hm(od.pendingMin),
+				otPendingMin: od.pendingMin,
+				otAutoMin: od.autoMin,
+				otState: od.state,
 				crossed,
 				status,
 				offWorked,
 				/* What a screen prints for the day. */
 				statusText: offWorked ? OT_DAY : status,
-				dayType: h ? (h.weekly_off ? "weekoff" : "holiday") : "",
+				dayType: (h && h.weekly_off) || isSunday(iso) ? "weekoff" : h ? "holiday" : "",
 				source,
+				punchedAbsent,
+				/* The policy's own words for the day, when it read it. */
+				exceptions: judged ? a.custom_exceptions || "" : "",
+				policyNote: judged ? a.custom_policy_note || "" : "",
+				missedPunch: judged ? Number(a.custom_missed_punch) === 1 : false,
 			});
 		}
 	}
@@ -224,7 +286,7 @@ export function monthRollup(rows) {
 	for (const r of rows) {
 		const key = r.emp.name + "|" + r.date.slice(0, 7);
 		const g = m.get(key) || { emp: r.emp, month: r.date.slice(0, 7), days: 0, off: 0, hol: 0, punched: 0,
-			present: 0, absent: 0, leave: 0, half: 0, ms: 0, lateMin: 0, earlyMin: 0, otMin: 0, lateDays: 0 };
+			present: 0, absent: 0, leave: 0, half: 0, ms: 0, lateMin: 0, earlyMin: 0, otMin: 0, otPendingMin: 0, lateDays: 0 };
 		g.days++;
 		if (r.dayType === "weekoff") g.off++;
 		else if (r.dayType === "holiday") g.hol++;
@@ -238,6 +300,7 @@ export function monthRollup(rows) {
 		g.lateMin += r.lateMin || 0;
 		g.earlyMin += r.earlyMin || 0;
 		g.otMin += r.otMin || 0;
+		g.otPendingMin += r.otPendingMin || 0;
 		m.set(key, g);
 	}
 	return [...m.values()].map((g) => ({
@@ -247,6 +310,7 @@ export function monthRollup(rows) {
 		late: g.lateMin ? `${hm(g.lateMin)} (${g.lateDays} days)` : "",
 		early: hm(g.earlyMin),
 		ot: hm(g.otMin),
+		otPending: hm(g.otPendingMin),
 	}));
 }
 
@@ -254,7 +318,7 @@ export function monthRollup(rows) {
     is counted as a missed punch — In Only or Out Only — not as an absence; leave
     applied for counts as leave, as Monthly Basic's tile counts it. */
 export function daySummary(rows) {
-	const n = { people: new Set(), days: rows.length, present: 0, absent: 0, half: 0, leave: 0, late: 0, missed: 0, off: 0 };
+	const n = { people: new Set(), days: rows.length, present: 0, absent: 0, half: 0, leave: 0, late: 0, missed: 0, off: 0, punchedAbsent: 0 };
 	for (const r of rows) {
 		n.people.add(r.emp.name);
 		if (r.status === "Present" || r.status === "Work From Home") n.present++;
@@ -262,6 +326,7 @@ export function daySummary(rows) {
 		else if (r.status === "Half Day") n.half++;
 		else if (r.status === "On Leave" || r.status === "Leave Applied") n.leave++;
 		else if (r.status === "In Only" || r.status === "Out Only") n.missed++;
+		if (r.punchedAbsent) n.punchedAbsent++;
 		if (r.dayType) n.off++;
 		if (r.lateMin || r.late === "late") n.late++;
 	}

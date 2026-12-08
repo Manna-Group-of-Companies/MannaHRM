@@ -5,8 +5,31 @@ import 'package:manna_hr_app/core/auth_store.dart';
 import 'package:manna_hr_app/core/constants.dart';
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/landing.dart';
+import 'package:manna_hr_app/core/session.dart' show isStandIn;
 import 'package:manna_hr_app/services/api.dart';
 import 'package:manna_hr_app/ui/brand.dart';
+
+/// What the sign-in form says to something typed in the Email box that is not
+/// an email HR could have given — or null when it is one.
+///
+/// **Email and password only** (HR, 28 November 2026): HR creates both when
+/// they create the employee, they are kept on the site, and only they sign in
+/// to the app. No Emp Code, no user name, no date of birth: exactly one `@`,
+/// something before it, and a domain with a dot after it. The made-up address
+/// the site names a login by when it has no email (`…@phone.manna.invalid`) is
+/// not one HR gives anybody.
+String? emailProblem(String typed) {
+  final t = typed.trim();
+  const ask = 'Sign in with the email HR gave you.';
+  if (t.isEmpty || t.contains(RegExp(r'\s'))) return ask;
+  final parts = t.split('@');
+  if (parts.length != 2) return ask;
+  final (name, domain) = (parts[0], parts[1]);
+  if (name.isEmpty || domain.isEmpty) return ask;
+  if (!domain.contains('.') || domain.startsWith('.') || domain.endsWith('.') || domain.contains('..')) return ask;
+  if (isStandIn(t) || domain.toLowerCase().endsWith('.invalid')) return ask;
+  return null;
+}
 
 /// Signing in — one form for everybody.
 ///
@@ -24,24 +47,20 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _site = TextEditingController(text: kDefaultSiteUrl);
   bool _busy = false;
   bool _showPassword = false;
-  bool _showSite = false;
   String _error = '';
   String _said = '';
 
   @override
   void initState() {
     super.initState();
-    // The email and the site come back filled in. A bench address typed once
-    // should not have to be typed again, and neither is a secret.
+    // The email comes back filled in; it is not a secret. An Emp Code kept by
+    // an older version is not put back: only an email signs in now. The site
+    // is never asked for or shown (core/constants.dart kDefaultSiteUrl).
     AuthStore.load().then((c) {
       if (!mounted) return;
-      setState(() {
-        if (c.email.isNotEmpty) _email.text = c.email;
-        if (c.siteUrl.isNotEmpty) _site.text = c.siteUrl;
-      });
+      if (emailProblem(c.email) == null) setState(() => _email.text = c.email.trim());
     });
   }
 
@@ -49,15 +68,19 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _site.dispose();
     super.dispose();
   }
 
-  String get _siteUrl => _site.text.trim().replaceAll(RegExp(r'/+$'), '');
-
   Future<void> _signIn() async {
     if (_email.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Type your Emp Code (or email) and password.');
+      setState(() => _error = 'Type your email and password.');
+      return;
+    }
+    // Refused here, before the site is asked: the site would take an Emp Code
+    // or a user name for a login too, and only the email HR gave signs in.
+    final problem = emailProblem(_email.text);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     setState(() {
@@ -66,14 +89,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _said = '';
     });
     try {
-      await Api.login(siteUrl: _siteUrl, email: _email.text.trim(), password: _password.text);
+      await Api.login(email: _email.text.trim(), password: _password.text);
       final admin = await Api.isAdmin();
-      final first = await Api.onFirstPassword();
       if (!mounted) return;
-      goTo(
-        context,
-        landingFor(signedIn: true, isAdmin: admin, firstPassword: first),
-      );
+      goTo(context, landingFor(signedIn: true, isAdmin: admin));
     } catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     } finally {
@@ -81,17 +100,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _forgot() async {
+  /// No emailed reset link: HR sets the password, and HR resets it.
+  void _forgot() {
     setState(() {
       _error = '';
-      _said = '';
+      _said = 'Ask HR to reset it.';
     });
-    try {
-      await Api.resetPassword(siteUrl: _siteUrl, user: _email.text);
-      if (mounted) setState(() => _said = 'The site has emailed a link to reset your password.');
-    } catch (e) {
-      if (mounted) setState(() => _error = humanError(e));
-    }
   }
 
   @override
@@ -116,36 +130,35 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 76,
                         height: 76,
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: kCardLine)),
                         child: Image.asset('assets/manna_logo.png', fit: BoxFit.contain),
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text('Manna HR',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kInk)),
+                    Text('Manna HR', textAlign: TextAlign.center, style: serif(30)),
                     const SizedBox(height: 4),
                     const Text('People • Attendance • Payroll',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kInk2)),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kAccent)),
                     const SizedBox(height: 24),
                     Panel(
                       padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        const Text('Sign in to your account',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kInk)),
+                        Text('Sign in to your account', textAlign: TextAlign.center, style: serif(20)),
                         const SizedBox(height: 20),
-                        const FieldLabel('Emp Code or email'),
+                        const FieldLabel('Email'),
                         TextField(
                           controller: _email,
-                          // Not an email keyboard: most people sign in with their
-                          // Emp Code, which is letters and digits.
-                          keyboardType: TextInputType.visiblePassword,
+                          keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
-                          autofillHints: const [AutofillHints.username],
+                          enableSuggestions: false,
+                          autofillHints: const [AutofillHints.email],
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(prefixIcon: Icon(Icons.person_rounded)),
+                          decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.alternate_email_rounded), hintText: 'name@company.com'),
                         ),
                         const SizedBox(height: 16),
                         const FieldLabel('Password'),
@@ -164,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text('First time? Your password is your date of birth, DDMMYYYY.',
+                        const Text('The email and password HR gave you.',
                             style: TextStyle(fontSize: 12.5, color: kInk2)),
                         const SizedBox(height: 18),
                         if (_error.isNotEmpty) Note(_error),
@@ -180,33 +193,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
                       ]),
                     ),
-                    const SizedBox(height: 10),
-                    // Folded away rather than absent: nobody in the factory
-                    // needs it, and whoever is testing against a bench cannot
-                    // do without it.
-                    InkWell(
-                      onTap: () => setState(() => _showSite = !_showSite),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kCardLine))),
-                        child: Row(children: [
-                          const Expanded(
-                            child: Text('Site address',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk)),
-                          ),
-                          Icon(_showSite ? Icons.remove_rounded : Icons.add_rounded, color: kInk),
-                        ]),
-                      ),
-                    ),
-                    if (_showSite) ...[
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _site,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        decoration: const InputDecoration(labelText: 'Site URL', prefixIcon: Icon(Icons.dns_outlined)),
-                      ),
-                    ],
                     const SizedBox(height: 40),
                     const Text('v$kAppVersion',
                         textAlign: TextAlign.center,

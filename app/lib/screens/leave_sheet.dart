@@ -43,8 +43,15 @@ class _LeaveFormState extends State<_LeaveForm> {
   DateTime? _from;
   DateTime? _to;
   bool _half = false;
+
+  /// [kFirstHalf] or [kSecondHalf]; empty until chosen.
+  String _which = '';
   bool _busy = false;
   String _error = '';
+
+  /// The kinds of leave could not be read. Kept apart from [_error], which
+  /// typing clears: this stays until the kinds are read.
+  String _kindsError = '';
 
   @override
   void initState() {
@@ -58,11 +65,17 @@ class _LeaveFormState extends State<_LeaveForm> {
   }
 
   Future<void> _loadKinds() async {
+    if (mounted) {
+      setState(() {
+        _loadingKinds = true;
+        _kindsError = '';
+      });
+    }
     try {
       final k = await Api.leaveKinds();
       if (mounted) setState(() => _kinds = k);
     } catch (e) {
-      if (mounted) setState(() => _error = humanError(e));
+      if (mounted) setState(() => _kindsError = humanError(e));
     } finally {
       if (mounted) setState(() => _loadingKinds = false);
     }
@@ -83,6 +96,7 @@ class _LeaveFormState extends State<_LeaveForm> {
         from: _iso(_from),
         to: _iso(_to),
         halfDay: _half,
+        half: _which,
         reason: _reason.text,
       );
 
@@ -103,7 +117,10 @@ class _LeaveFormState extends State<_LeaveForm> {
       } else {
         _to = d;
       }
-      if (_iso(_from) != _iso(_to)) _half = false;
+      if (_iso(_from) != _iso(_to)) {
+        _half = false;
+        _which = '';
+      }
       _error = '';
     });
   }
@@ -114,14 +131,24 @@ class _LeaveFormState extends State<_LeaveForm> {
       _error = '';
     });
     try {
-      await Api.applyLeave(
+      final sent = await Api.applyLeave(
         type: _type,
         from: _iso(_from),
         to: _iso(_to),
         halfDay: _half,
+        half: _which,
         reason: _reason.text,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (!sent) {
+        // No signal: kept on the phone and sent by itself (services/request_queue.dart).
+        // Not "Sent for approval" — the caller says that on true, and it is not true yet.
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(kKeptOffline),
+          duration: Duration(seconds: 5),
+        ));
+      }
+      Navigator.of(context).pop(sent);
     } catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     } finally {
@@ -156,7 +183,18 @@ class _LeaveFormState extends State<_LeaveForm> {
                     .toList(),
                 onChanged: _busy ? null : (v) => setState(() => _type = v ?? ''),
               ),
-            if (!_loadingKinds && _kinds.isEmpty)
+            if (!_loadingKinds && _kindsError.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Note(_kindsError),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _loadKinds,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Try again'),
+                ),
+              ),
+            ] else if (!_loadingKinds && _kinds.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text('You have no leave to ask for yet. Ask HR.',
@@ -178,9 +216,30 @@ class _LeaveFormState extends State<_LeaveForm> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _half,
-                onChanged: _busy ? null : (v) => setState(() => _half = v ?? false),
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                          _half = v ?? false;
+                          if (!_half) _which = '';
+                        }),
                 title: const Text('Half day'),
                 controlAffinity: ListTileControlAffinity.leading,
+              ),
+            if (oneDay && _half)
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: kFirstHalf, label: Text('First half')),
+                  ButtonSegment(value: kSecondHalf, label: Text('Second half')),
+                ],
+                selected: {if (_which.isNotEmpty) _which},
+                emptySelectionAllowed: true,
+                showSelectedIcon: false,
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) => setState(() {
+                          _which = s.isEmpty ? '' : s.first;
+                          _error = '';
+                        }),
               ),
             const SizedBox(height: 8),
             TextField(

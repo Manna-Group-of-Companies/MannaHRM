@@ -17,10 +17,6 @@ vi.mock("@/features/approvals/decide", async (importOriginal) => ({
 		return Promise.resolve({ ok: true, persisted: true, msg: `${r.name} ${action.toLowerCase()}d.` });
 	},
 }));
-vi.mock("@/data/approver", () => ({
-	ATTENDANCE_APPROVER: "admin@example.invalid",
-	isAttendanceApprover: (u) => u === "admin@example.invalid",
-}));
 vi.mock("@/api/attendance", async (importOriginal) => ({
 	...(await importOriginal()),
 	loadRegGrid: () => Promise.resolve(),

@@ -10,6 +10,7 @@
 /// Pure. No widgets, no network — see `test/roster_test.dart`.
 library;
 
+import 'package:manna_hr_app/core/day.dart' show Punch, kByMachine, placeByMachine, placeNights;
 import 'package:manna_hr_app/core/punch_rules.dart';
 
 /// Where somebody stood on one day. The names are `rules.py`'s, so a value read
@@ -33,7 +34,7 @@ const Map<DayStatus, String> kDayLabels = {
   DayStatus.onLeave: 'On leave',
   DayStatus.leavePending: 'Leave not granted',
   DayStatus.holiday: 'Holiday',
-  DayStatus.weeklyOff: 'Weekly off',
+  DayStatus.weeklyOff: 'Week off',
   DayStatus.unmarked: 'Not marked',
   DayStatus.absent: 'Absent',
 };
@@ -49,10 +50,8 @@ const List<String> kUndecidedLeave = ['Open', 'Applied'];
 ///
 ///   1. **A punch beats everything.** Somebody who turned up worked, whatever
 ///      leave record exists.
-///   2. **Both punches, or they are still in — today only.** A day counts as
-///      worked only with a punch in *and* out. A past day with only a punch-in
-///      is explained like a day with no punch, and is absent if nothing else
-///      explains it (HR, 17 November 2026, as Factor HR does).
+///   2. **Both punches, or they are still in.** A day counts as worked only
+///      with a punch in *and* out.
 ///   3. **Granted leave, then requested leave.** A request nobody has decided
 ///      is not time off, and treating it as such would let unapproved absence
 ///      disappear into the leave column.
@@ -67,8 +66,7 @@ DayStatus resolveDayStatus({
   required bool isHoliday,
   required bool isPastDay,
 }) {
-  if (hasPunchIn && hasPunchOut) return DayStatus.present;
-  if (hasPunchIn && !isPastDay) return DayStatus.onFloor;
+  if (hasPunchIn) return hasPunchOut ? DayStatus.present : DayStatus.onFloor;
   if (leaveStatus == 'Approved') return DayStatus.onLeave;
   // A rejected request is decided, and the answer was no — so it explains
   // nothing and must not sit in the pending column.
@@ -90,7 +88,12 @@ class RosterDay {
     required this.holiday,
     required this.leave,
     required this.correction,
+    this.past = false,
   });
+
+  /// A day before today. A day like that with a punch-in and no punch-out is
+  /// over: it reads "No punch-out", as HR's day view says, never "Still in".
+  final bool past;
 
   final String iso;
   final DayStatus status;
@@ -111,7 +114,7 @@ class RosterDay {
   /// as much of an answer to "what happened to my 19th" as a granted one.
   final Map<String, dynamic>? correction;
 
-  String get label => kDayLabels[status] ?? '';
+  String get label => status == DayStatus.onFloor && past ? 'No punch-out' : (kDayLabels[status] ?? '');
   bool get isAbsent => status == DayStatus.absent;
 }
 
@@ -174,13 +177,9 @@ List<RosterDay> monthRoster({
   required List<Map<String, dynamic>> holidays,
   required List<Map<String, dynamic>> corrections,
   required String today,
+  DateTime? now,
 }) {
-  final byDay = <String, List<Map<String, dynamic>>>{};
-  for (final c in punches) {
-    final t = '${c['time'] ?? ''}';
-    if (t.length < 10) continue;
-    byDay.putIfAbsent(t.substring(0, 10), () => []).add(c);
-  }
+  final byDay = byWorkDay(punches);
 
   final hol = <String, Map<String, dynamic>>{};
   for (final h in holidays) {
@@ -196,15 +195,21 @@ List<RosterDay> monthRoster({
 
   return daysOfMonth(ym).map((iso) {
     final mine = byDay[iso] ?? const <Map<String, dynamic>>[];
-    final pair = dayPunches(mine);
+    // Today, or last night's shift still going: not over, so no false leaving.
+    final running = iso == today || (iso.compareTo(today) < 0 && stillOnNight(mine, now));
+    final paired = dayPunches(mine);
+    final pair = running && paired.outAt.isNotEmpty && lastSaysIn(mine) ? (inAt: paired.inAt, outAt: '') : paired;
     final h = hol[iso];
     final lv = leaveOn(iso, leave);
+    // Sunday is a week off, whatever the list says or whether there is one
+    // (asked for by HR, 26 November 2026): never a holiday, never an absence.
+    final sunday = isSunday(iso);
 
     var status = resolveDayStatus(
       hasPunchIn: pair.inAt.isNotEmpty,
       hasPunchOut: pair.outAt.isNotEmpty,
       leaveStatus: '${lv?['status'] ?? ''}',
-      isHoliday: h != null,
+      isHoliday: h != null || sunday,
       isPastDay: iso.compareTo(today) < 0,
     );
 
@@ -212,9 +217,13 @@ List<RosterDay> monthRoster({
     // so the split happens here rather than in `resolveDayStatus` — that
     // function decides whether somebody is absent, and a Sunday and Diwali are
     // the same answer to that question.
-    if (status == DayStatus.holiday && '${h?['weekly_off'] ?? 0}' == '1') {
+    if (status == DayStatus.holiday && (sunday || '${h?['weekly_off'] ?? 0}' == '1')) {
       status = DayStatus.weeklyOff;
     }
+    // A Sunday is the week off even for somebody who punched on it — two or
+    // three companies work Sundays (HR, 26 Nov 2026). The day reads Week off,
+    // and its punches, times and hours stay on it to be seen.
+    if (sunday) status = DayStatus.weeklyOff;
 
     return RosterDay(
       iso: iso,
@@ -223,11 +232,100 @@ List<RosterDay> monthRoster({
       outAt: pair.outAt,
       hours: spanHours(pair.inAt, pair.outAt),
       punches: mine,
-      holiday: '${h?['description'] ?? ''}',
+      holiday: sunday ? 'Sunday' : '${h?['description'] ?? ''}',
       leave: lv,
       correction: ar[iso],
+      // Last night's shift, still running after midnight, is not over.
+      past: iso.compareTo(today) < 0 && !stillOnNight(mine, now),
     );
   }).toList();
+}
+
+/// An evening punch-in this late or later starts a night shift (the site's
+/// own rota rule), and its punch-out the next morning ends that same shift.
+const int kNightFromHour = 17;
+
+/// How long a night shift can run: a punch-out further from its evening
+/// punch-in than this is a day of its own.
+const Duration kNightLongest = Duration(hours: 16);
+
+/// The punches of a month, by the day each one's shift began — placed the way
+/// HR's day view places them (core/day.dart), so the two screens agree.
+///
+/// **A night is one day, not two halves.** In at 20:30 on Monday and out at
+/// 08:30 on Tuesday is Monday's shift. Grouped by the calendar, Monday read
+/// "Still in" and was never counted as present, and Tuesday paired that
+/// morning's out with that evening's in — two different nights.
+///
+/// **The one-direction machines say which way a punch goes**, not the key
+/// pressed ([kByMachine]): Manna Tyre Retreads' 24-hour shift is in on 692 at
+/// nine and out on 688 at nine the next morning, and 692 sometimes stores an
+/// arrival keyed OUT. Read by the key, worked days showed "No punch-out" or
+/// Absent. Each row comes back with the direction the machine gives it.
+Map<String, List<Map<String, dynamic>>> byWorkDay(List<Map<String, dynamic>> punches) {
+  final rows = [
+    for (final p in punches)
+      if ('${p['time'] ?? ''}'.length >= 16) p,
+  ];
+  final placed = placeNights(placeByMachine([for (final r in rows) Punch.fromJson(r)]));
+  final out = <String, List<Map<String, dynamic>>>{};
+  for (var i = 0; i < rows.length; i++) {
+    final p = placed[i];
+    final keyed = '${rows[i]['log_type'] ?? ''}'.toUpperCase();
+    final row = p.logType.isNotEmpty && p.logType != keyed ? {...rows[i], 'log_type': p.logType} : rows[i];
+    out.putIfAbsent(p.workDay, () => []).add(row);
+  }
+  for (final l in out.values) {
+    l.sort((a, b) => '${a['time']}'.compareTo('${b['time']}'));
+  }
+  return out;
+}
+
+/// How long an arrival on a one-direction IN machine keeps somebody in:
+/// Manna Tyre Retreads' production shift is 24 hours, in on 692 at nine and
+/// out on 688 at nine the next morning ([kByMachine]), and an hour more for
+/// the person who leaves late.
+const Duration kMachineShiftLongest = Duration(hours: 25);
+
+/// Which way a punch goes: a one-direction machine's own direction
+/// ([kByMachine]), else the key pressed. The card and the month read the same
+/// answer HR's day view does — before 30 November 2026 the card read the key,
+/// and an arrival on 692 keyed OUT told the person they had punched out.
+String directionOf(Map<String, dynamic> p) =>
+    kByMachine['${p['device_id'] ?? ''}'] ?? '${p['log_type'] ?? ''}'.toUpperCase();
+
+/// [rows] with each one-direction machine's punch keyed the way the machine
+/// says. A row that already says so is passed through untouched.
+List<Map<String, dynamic>> keyedByMachine(List<Map<String, dynamic>> rows) => [
+      for (final r in rows)
+        directionOf(r) == '${r['log_type'] ?? ''}'.toUpperCase() ? r : {...r, 'log_type': directionOf(r)},
+    ];
+
+/// Whether [day] (its punches, oldest first) is a shift still running at
+/// [now]: its last punch an evening IN no more than [kNightLongest] ago, or an
+/// arrival on a one-direction IN machine no more than [kMachineShiftLongest]
+/// ago. Such a day is not over, and reads "Still in", not "No punch-out".
+bool stillOnNight(List<Map<String, dynamic>> day, DateTime? now) {
+  if (now == null || day.isEmpty) return false;
+  final last = day.last;
+  if (directionOf(last) == kLogOut) return false;
+  final at = DateTime.tryParse('${last['time'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (at == null || now.isBefore(at)) return false;
+  if (kByMachine['${last['device_id'] ?? ''}'] == kLogIn) return now.difference(at) <= kMachineShiftLongest;
+  if (at.hour < kNightFromHour) return false;
+  return now.difference(at) <= kNightLongest;
+}
+
+/// **On a day still running, a last punch that says IN is never read as a
+/// leaving** (HR, 30 November 2026: the app must not show somebody punched out
+/// in the middle of their day). In at the gate at 08:55 and again on the phone
+/// at 09:20, or back from lunch at 13:45, is somebody at work — paired as a day
+/// it read "Out 09:20". Once the day is over the pairing stands as it was. A
+/// punch with no key at all says nothing either way and changes nothing.
+bool lastSaysIn(List<Map<String, dynamic>> day) {
+  if (day.isEmpty) return false;
+  final last = ([...day]..sort((a, b) => '${a['time']}'.compareTo('${b['time']}'))).last;
+  return directionOf(last) == kLogIn;
 }
 
 /// How many days fell into each state — the strip above the calendar, and the
@@ -239,4 +337,10 @@ Map<DayStatus, int> countStates(List<RosterDay> rows) {
     out[r.status] = (out[r.status] ?? 0) + 1;
   }
   return out;
+}
+
+/// Whether `YYYY-MM-DD` is a Sunday — the group's week off.
+bool isSunday(String iso) {
+  final d = DateTime.tryParse(iso.length >= 10 ? iso.substring(0, 10) : iso);
+  return d != null && d.weekday == DateTime.sunday;
 }

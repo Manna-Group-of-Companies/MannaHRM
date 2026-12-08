@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:manna_hr_app/screens/offline_notes.dart';
 import 'package:manna_hr_app/screens/correction_sheet.dart' show dmy;
 import 'package:manna_hr_app/core/errors.dart';
 import 'package:manna_hr_app/core/money.dart';
@@ -58,6 +59,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   Future<void> _open(String name) async {
     setState(() {
+      // Another month's pay must never sit under this month's name while it
+      // is read — or for good, when the read fails.
+      if (_pick != name) _slip = null;
       _pick = name;
       _reading = true;
       _error = '';
@@ -104,6 +108,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
         onChanged: _reading ? null : (v) => v == null ? null : _open(v),
       ),
       const SizedBox(height: 14),
+      const SavedCopyNote(),
       if (_error.isNotEmpty) Note(_error),
       if (_reading && s == null)
         const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))

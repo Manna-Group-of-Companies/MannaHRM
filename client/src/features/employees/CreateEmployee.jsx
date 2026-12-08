@@ -4,12 +4,15 @@ import { patch, set, useApp } from "@/store";
 import { go } from "@/routes/router";
 import { load } from "@/api/load";
 import { scoped, uniq } from "@/lib/scope";
-import { NEW_EMP_BLANK, appLoginDefault, appLoginProblem, dobPassword, isBlank, makesAppLogin, managerChoices, missing, problemsOf } from "@/lib/newemp";
+import {
+	NEW_EMP_BLANK, appEmailProblem, approverChoices, dobPassword, isBlank, managerChoices, missing, problemsOf, recordEmail,
+} from "@/lib/newemp";
 import { Desk } from "@/components/ui";
 import OnMachine from "@/components/OnMachine";
 import MachineNumber from "@/components/MachineNumber";
 import { deskUrl } from "@/lib/desk";
-import { createAppLogin, createEmployee } from "@/api/employee";
+import { createEmployee } from "@/api/employee";
+import { apiCall } from "@/api/client";
 import { accessFor, lockedFields } from "@/lib/fieldaccess";
 import { markCandidate, wizardFromCandidate } from "@/api/candidate";
 import { DEFAULT_SHEET, GOOGLE_CLIENT_ID, JOINING_SHEET, readGoogleSheet } from "@/lib/googlesheet";
@@ -112,6 +115,8 @@ function optionsFor(s, all, f) {
 		shift:           [s.shiftTypes.map((x) => x.name), true],
 		holiday:         [s.holidayLists.map((x) => x.name), true],
 		reports_to:      [managers, true],
+		/* The same managers, with a login — leave_approver is a User. */
+		approver:        [approverChoices(f.company ? s.employees.filter((e) => e.company === f.company) : all), true],
 		/* Casual Leave is offered even on a site that has not got it yet —
 		   giving it is what creates it (api/monthlyleave.js). */
 		leavetype:       [uniq([{ n: LEAVE_TYPE_NAME }, ...s.leaveTypes.map((t) => ({ n: t.name }))], "n"), true],
@@ -320,20 +325,20 @@ function FormSync({ f, extra }) {
 export default function CreateEmployee() {
 	const s = useApp();
 	const { step, f, busy, done, err, from, fromName, extra, marked, leave: gave, app } = s.newemp;
-	/* The app login and password are this page's own and never `f`: see
-	   lib/newemp.js. Kept here, not in the store, so a password is never in
-	   anything that outlives the page. The login follows the email boxes until
-	   somebody types over it. */
-	const [loginDraft, setLoginDraft] = useState({ email: "", password: "", typed: false, pwTyped: false });
-	/* The password box shows the date of birth as DDMMYYYY — the first password
-	   HR gives everybody, which the phone app makes them change (dobPassword) —
-	   and follows Date Of Birth until somebody types over it. Clearing the box
-	   gives it back to Date Of Birth (HR, 13 November 2026): an empty box that
-	   stays empty reads as a form that forgot the password, not as a choice. */
-	const password = loginDraft.pwTyped ? loginDraft.password : dobPassword(f.date_of_birth);
-	const byBirth = Boolean(password) && password === dobPassword(f.date_of_birth);
-	const login = { email: loginDraft.typed ? loginDraft.email : appLoginDefault(f), password, byBirth };
-	const loginProblem = appLoginProblem(f, login);
+	/* The phone login is made by the site once the Employee exists
+	   (appaccess_site.allow_phone_punch). From app 2.1.5 it signs in with an
+	   email and password only (28 November 2026): App email, else the record's
+	   email, and App password, else the date of birth. With no email at all
+	   the site refuses, so it is said here before Create. */
+	const appPassword = dobPassword(f.date_of_birth);
+	const typedPassword = String(f.app_password || "");
+	const loginProblem = !punchesOnApp(f.custom_punch_method) ? ""
+		: appEmailProblem(f)
+			|| (!appPassword && !typedPassword
+				? "Type an app password, or fill Date Of Birth: it is their app password otherwise."
+				: typedPassword && typedPassword.length < 6 ? "The app password needs at least 6 characters."
+					: /[@\s]/.test(String(f.app_username || "")) ? "The app user name cannot have an @ or a space in it."
+						: "");
 	const all = scoped(s);
 	const opts = optionsFor(s, all, f);
 	const { gaps, bad } = problemsOf(f, s.employees, s.leaveTypes);
@@ -348,7 +353,7 @@ export default function CreateEmployee() {
 		patch("newemp", { step: Math.max(0, Math.min(NEW_EMP_STEPS.length - 1, i)) });
 
 	const blank = isBlank(f);
-	const reset = () => { set({ newemp: NEW_EMP_BLANK() }); setLoginDraft({ email: "", password: "", typed: false, pwTyped: false }); };
+	const reset = () => set({ newemp: NEW_EMP_BLANK() });
 	const leave = () => go({ section: "employees", subtab: "overview" });
 
 	async function create() {
@@ -378,10 +383,16 @@ export default function CreateEmployee() {
 			/* The app login last, for the same reason as the leave: the person
 			   exists, so a refusal is said rather than thrown. */
 			let appLogin = null;
-			if (doc?.name && makesAppLogin(f, login)) {
+			if (doc?.name && punchesOnApp(f.custom_punch_method)) {
 				patch("newemp", { busy: "making the app login" });
-				appLogin = { ...(await createAppLogin(doc, login)), byBirth: login.byBirth };
-				setLoginDraft((d) => ({ ...d, password: "" }));
+				appLogin = await apiCall("manna_hr.appaccess_site.allow_phone_punch", {
+					employee: doc.name,
+					username: String(f.app_username || "").trim(),
+					email: String(f.app_email || "").trim(),
+					password: String(f.app_password || ""),
+				})
+					.then((d) => ({ ok: true, login: d?.login || String(f.app_email || "").trim().toLowerCase() || recordEmail(f), own: Boolean(f.app_password) }))
+					.catch((e) => ({ ok: false, error: String(e?.message || e).replace(/<br>/g, " ") }));
 			}
 			patch("newemp", {
 				busy: "", done: doc, marked: mark, app: appLogin,
@@ -449,10 +460,10 @@ export default function CreateEmployee() {
 								? <> Enrol finger number <b>{done.attendance_device_id}</b> on the machine.</> : null}
 							{done.custom_punch_method !== "Fingerprint Machine" ? (
 								app?.ok
-									? <> App login <b>{app.login}</b> {app.existed ? "was already on the site and is now linked — its password was not changed" : <>is made and linked — they sign in with Emp Code <b>{done.employee_number || "—"}</b>{app.byBirth ? " and their date of birth (DDMMYYYY), and choose a new password the first time" : ""}</>}.</>
+									? <> App login made — they sign in to the Manna HR app with <b>{app.login || "—"}</b> and {app.own ? "the password typed above" : "their date of birth (DDMMYYYY)"}.</>
 									: app
-										? <> The app login <b>{app.login}</b> was not made: {app.error}</>
-										: <> No app login was made: no app password was typed.</>
+										? <> The app login was not made: {app.error} Use Allow phone punch too on their Apps &amp; access.</>
+										: null
 							) : null}
 						</p>
 					) : null}
@@ -573,45 +584,51 @@ export default function CreateEmployee() {
 								<div className="wizform wizlogin">
 									{/* The Emp Code is the user name the app signs in with
 									    (appUserDoc), so it is shown here and changed there. */}
+									{/* HR may name the login (28 Nov 2026). Left empty: the
+									    record's email, password the date of birth. */}
 									<div className="lvf wizf" style={{ "--w": 8 }}>
-										<label className="lab" htmlFor="ne-app-login">App login</label>
+										<label className="lab" htmlFor="ne-app-login">App user name</label>
 										<span className="ctl">
-											<input id="ne-app-login" type="text" readOnly value={f.employee_number || ""}
-												placeholder="Emp Code" />
+											<input id="ne-app-login" type="text" value={f.app_username || ""}
+												onChange={(e) => setF("app_username", e.target.value)}
+												placeholder={f.employee_number || "Emp Code"} />
 										</span>
 									</div>
-									{/* Text, not dots: HR reads it out or writes it down for the
-									    person, and the app makes them replace it. */}
+									<div className="lvf wizf" style={{ "--w": 10 }}>
+										<label className="lab" htmlFor="ne-app-email">App email</label>
+										<span className="ctl">
+											<input id="ne-app-email" type="email" value={f.app_email || ""}
+												onChange={(e) => setF("app_email", e.target.value)}
+												placeholder={recordEmail(f) || "Required"} />
+										</span>
+									</div>
 									<div className="lvf wizf" style={{ "--w": 8 }}>
 										<label className="lab" htmlFor="ne-app-password">App password</label>
 										<span className="ctl">
-											<input id="ne-app-password" type="text" autoComplete="off" spellCheck={false}
-												value={password} placeholder="Date of birth, DDMMYYYY"
-												onChange={(e) => setLoginDraft({ ...loginDraft, password: e.target.value, pwTyped: e.target.value !== "" })} />
+											<input id="ne-app-password" type="text" value={f.app_password || ""}
+												onChange={(e) => setF("app_password", e.target.value)}
+												placeholder={appPassword || "Date of birth, DDMMYYYY"} />
 										</span>
 									</div>
-									{/* A Frappe User is named by an email, so one is still needed
-									    behind the Emp Code. */}
-									<div className="lvf wizf" style={{ "--w": 8 }}>
-										<label className="lab" htmlFor="ne-app-email">Login email</label>
-										<span className="ctl">
-											<input id="ne-app-email" type="email" autoComplete="off" value={login.email}
-												onChange={(e) => setLoginDraft({ ...loginDraft, email: e.target.value, typed: true })} />
-										</span>
-									</div>
-									<p className="wizmgr muted wizlognote">
-										The app makes them choose their own password the first time.
-									</p>
 								</div>
 							) : null}
 							{/* Under Reporting Manager: when the company has nobody ticked
-							    as a Manager yet, the list is everybody, and says so. */}
+							    as a Manager yet, the list is empty, and says why. */}
 							{rows.some((r) => r[0] === "reports_to") && f.company
 								&& !managerChoices(s.employees.filter((e) => e.company === f.company)).tagged ? (
 								<p className="wizmgr muted">
-									Nobody in {f.company} is tagged as a Manager yet, so Reporting Manager lists
-									everybody. Tick Manager on someone's Employee Profile, or below when creating
-									a manager.
+									Nobody in {f.company} is tagged as a Manager yet, so Reporting Manager has
+									nobody to offer. Tick Manager on someone's Employee Profile, or below when
+									creating a manager.
+								</p>
+							) : null}
+							{/* Under Approving Manager: an empty list is a company whose
+							    managers have no login yet, which is worth saying. */}
+							{rows.some((r) => r[0] === "leave_approver") && f.company
+								&& !approverChoices(s.employees.filter((e) => e.company === f.company)).length ? (
+								<p className="wizmgr muted">
+									No manager in {f.company} has a login yet, so Approving Manager has nobody to
+									offer.
 								</p>
 							) : null}
 							{rows.some((r) => r[0] === "attendance_device_id") && f.custom_punch_method !== "Mobile App" ? (

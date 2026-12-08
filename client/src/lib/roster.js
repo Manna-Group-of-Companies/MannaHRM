@@ -38,9 +38,10 @@
    --------------------------------------------------------------------------- */
 
 import {
-	resolveDayStatus, workedOffDay, OT_DAY, UNDECIDED_LEAVE,
+	resolveDayStatus, UNDECIDED_LEAVE,
 	ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED,
 } from "./rules.js";
+import { autoOtMinutes, otCounts, otDay as otOf, shiftMinutes } from "./overtime.js";
 
 /** The seven Factor HR prints under this screen, plus the two states this side
     can be in that theirs cannot show. `key` is what the dot is classed with;
@@ -265,8 +266,16 @@ export function clockMinutes(t) {
 	return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-/** Minutes as `H:MM`, or "" for none. */
-export const minutesText = (m) => (m > 0 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}` : "");
+/** Minutes as `4h 30m`, `18m` or `2h`, or "" for none. Words, not `H:MM`
+    (HR, 30 November 2026): `0:18` beside `4:30` read as either minutes or
+    hours, and overtime is paid on which. */
+export function minutesText(m) {
+	const total = Math.round(Number(m) || 0);
+	if (total <= 0) return "";
+	const h = Math.floor(total / 60);
+	const mm = total % 60;
+	return [h ? `${h}h` : "", mm ? `${mm}m` : ""].filter(Boolean).join(" ");
+}
 
 /** Late and early minutes for a day's pair against a shift window, and the
     hours worked. **No overtime** — since 16 September 2026 OT is only what HR
@@ -291,10 +300,12 @@ export function dayMinutes(inAt, outAt, window) {
 	};
 }
 
-/** HR's overtime rows by day, `YYYY-MM-DD` → the row. */
+/** The paid overtime rows by day, `YYYY-MM-DD` → the row. Pending and
+    rejected rows are left out: they are not overtime anybody is paid for
+    (lib/overtime.js). */
 export function overtimeByDay(rows) {
 	const m = new Map();
-	for (const r of rows || []) m.set(String(r.ot_date || "").slice(0, 10), r);
+	for (const r of (rows || []).filter(otCounts)) m.set(String(r.ot_date || "").slice(0, 10), r);
 	return m;
 }
 
@@ -308,6 +319,9 @@ export function assignmentOn(iso, assignments) {
 
 export function monthRoster({ ym, punches, leave, holidays, corrections, shift, today, window, overtime, assignments, windows }) {
 	const otDay = overtimeByDay(overtime);
+	/* Every row, decided or not: a pending or rejected one is what stops the
+	   punches' own figure from showing as waiting again. */
+	const otAny = new Map((overtime || []).map((r) => [String(r.ot_date || "").slice(0, 10), r]));
 
 	/* A night shift ends the next morning, and the day it belongs to is the
 	   day it started (CLAUDE.md §5) — `workDateOf` moves that morning's
@@ -354,7 +368,12 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 		   key, so the split happens here rather than in `rules.js` — that
 		   function decides whether somebody is absent, and a Sunday and Diwali
 		   are the same answer to that question. */
-		const display = status === HOLIDAY && h && h.weekly_off ? "weekoff" : DISPLAY[status];
+		/* Sunday is the week off, list or no list, and stays one for somebody
+		   who punched on it — two or three companies work Sundays (HR, 26
+		   November 2026). Only what is shown changes: `status` is still the
+		   rule's answer, and the punches and times stay on the day. */
+		const weekOff = (h && h.weekly_off) || isSunday(iso);
+		const display = weekOff ? "weekoff" : DISPLAY[status];
 
 		/* A dated Shift Assignment beats the default shift for its days. */
 		const asg = assignmentOn(iso, assignments);
@@ -365,8 +384,8 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			iso,
 			status,
 			display,
-			/* A worked Sunday reads OT and is still counted as the full day it
-			   is — see `workedOffDay`. */
+			/* A worked Sunday reads OT, and is still counted as the week off
+			   it is — see `workedOffDay`. */
 			offWorked: workedOffDay(iso, h, status === PRESENT),
 			shift: dayShift,
 			assigned: Boolean(asg),
@@ -380,6 +399,21 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			/* The same, to the second, for the OT clock — totals stay in minutes. */
 			otSec: otDay.has(iso) ? Math.round(Number(otDay.get(iso).hours || 0) * 3600) : 0,
 			otEntry: otDay.get(iso) || null,
+			/* Overtime the punches earned and nobody has decided yet (asked for
+			   21 Nov 2026: shown and approved here, not only on Daily Detail).
+			   Same rule as Daily Detail's (lib/overtime.js); never paid until
+			   approved. */
+			...(() => {
+				const mm = dayMinutes(inAt, outAt, dayWindow);
+				const auto = autoOtMinutes(mm.workMin || 0, shiftMinutes(dayWindow));
+				const od = otOf(otAny.get(iso) || null, auto);
+				/* Every minute past the shift's own length, shown on every day by
+				   itself (asked for 21 Nov 2026) — before the 30-minute minimum
+				   and the half-hour rounding that decide what may be paid. */
+				const len = shiftMinutes(dayWindow);
+				const extra = len && mm.workMin > len ? mm.workMin - len : 0;
+				return { otPendingMin: od.pendingMin, otAutoMin: auto, otState: od.state, otExtraMin: extra };
+			})(),
 			/* Every punch of the day, so a row that looks wrong can be opened
 			   rather than argued about. A double-read shows as four stamps. */
 			punches: mine.length,
@@ -392,7 +426,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 	const counts = {};
 	for (const st of ROSTER_STATES) counts[st.key] = 0;
 	for (const r of rows) counts[r.display] = (counts[r.display] || 0) + 1;
-	/* Inside `full`, not beside it: the states still add up to the month. */
+	/* Inside `weekoff`, not beside it: the states still add up to the month. */
 	counts.offWorked = rows.filter((r) => r.offWorked).length;
 	/* The month's time, beside its days: hours worked, overtime, and how many
 	   days started late and ended early. */
@@ -424,7 +458,7 @@ export const REGISTER_CODE = {
 	unappr: "L?", holiday: "H", weekoff: "WO", unmarked: "",
 };
 
-/** A worked Sunday on the key: drawn as a full day is, with its own letters. */
+/** A worked Sunday on the key: drawn in a worked day's colour, with its own letters. */
 export const OT_STATE = { key: "full ot", label: "Sunday OT" };
 
 /** A day's state, and the code its cell prints — OT for a worked Sunday. */
@@ -467,4 +501,34 @@ export function monthRegister({ ym, people, punches, leave, corrections, holiday
 			overtime: o.get(emp.name) || [],
 		}),
 	}));
+}
+
+/** Whether `YYYY-MM-DD` is a Sunday — the group's week off. */
+export function isSunday(iso) {
+	const d = new Date(String(iso || "").slice(0, 10) + "T00:00:00");
+	return !Number.isNaN(d.getTime()) && d.getDay() === 0;
+}
+
+/** What a worked Sunday prints, on every screen and file. */
+export const OT_DAY = "OT";
+
+/**
+ * A Sunday somebody worked reads OT, for everybody (HR, 8 December 2026).
+ *
+ * **A word and nothing else.** Since 26 November 2026 a punched Sunday is
+ * still the week off, with its times kept; this only says OT where that said
+ * WO. The day is counted as it was, and it adds no OT hours — those are the
+ * approved Employee Overtime rows (lib/overtime.js). So this is asked beside
+ * the day's status, never instead of it.
+ *
+ * A weekly off on the person's own list counts the same, for a list whose
+ * off day is not Sunday. A half day or a lone punch is not OT: it keeps the
+ * word that gets it corrected.
+ *
+ * @param {string} iso
+ * @param {object} [holiday] the day's Holiday List row, if it has one
+ * @param {boolean} worked   a full day: both punches, or Present on the site
+ */
+export function workedOffDay(iso, holiday, worked) {
+	return Boolean(worked) && (isSunday(iso) || Boolean(holiday && Number(holiday.weekly_off)));
 }

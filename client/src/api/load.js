@@ -1,5 +1,9 @@
-import { api, apiDelete, deskBase, listAll, whoami } from "./client";
+import { api, apiDelete, deskBase, listAll, onSignedOut, whoami } from "./client";
 import { getState, patch, set, NO_APPROVALS } from "@/store";
+
+/* A call that finds the session gone sends the page to the sign-in form, as
+   a failed load already does below. */
+onSignedOut(() => set({ user: "", signedOut: true }));
 import { DOC_BACKFILL } from "@/data/onboard";
 import { loadCategoryTypes } from "@/api/categorytype";
 import { readShiftTypes } from "@/api/shifttype";
@@ -7,7 +11,9 @@ import { lastOfMonth, todayIso } from "@/lib/format";
 import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { credited } from "@/lib/sundayleave";
 import { byMachine } from "@/lib/direction";
-import { leaveAdmin } from "@/data/menus";
+import { isDemoCompany } from "@/data/companies";
+import { readCorrectionScope } from "@/api/correctionscope";
+import { decidable, queueScope } from "@/lib/correctionscope";
 
 export const EMP_FIELDS_MIN = [
 	"name", "employee_name", "employee_number", "company", "department", "designation",
@@ -29,6 +35,9 @@ export const EMP_FIELDS = EMP_FIELDS_MIN.concat([
 	/* The login, for Apply Leave's Leave Approver list — hrms takes a User
 	   there, not an Employee. Stock on Employee. */
 	"user_id",
+	/* The Leaving Date — where Deactivate keeps its date (18 Nov 2026), and
+	   where Daily Detail stops a person's days. Stock on Employee. */
+	"relieving_date",
 ]);
 
 /* Tried before EMP_FIELDS: `custom_needs_details` is ours (3 October 2026) and
@@ -40,8 +49,15 @@ export const EMP_FIELDS_WIDE = EMP_FIELDS.concat(["date_of_birth", "custom_needs
 /* Tried first: `custom_is_manager` is ours (9 November 2026) — the Manager tick
    behind Create Employee's Reporting Manager list. Not on the site until
    `tools/create_custom_fields.py Employee --apply`; until then the read falls
-   to EMP_FIELDS_WIDE and nobody is tagged, so the list offers everybody. */
+   to EMP_FIELDS_WIDE and nobody is tagged, so the list offers nobody. */
 export const EMP_FIELDS_TAGGED = EMP_FIELDS_WIDE.concat(["custom_is_manager"]);
+
+/* Tried before that: the Casual Leave tick (25 November 2026), which decides
+   who the leave pages give Casual Leave to. Not on a site until
+   `tools/create_custom_fields.py Employee --apply`; until then the read falls
+   to EMP_FIELDS_TAGGED and nobody reads as ticked, which is what the site's
+   own refusal would say too. */
+export const EMP_FIELDS_LEAVE = EMP_FIELDS_TAGGED.concat(["custom_casual_leave"]);
 
 /* The Create Letters register — see features/onboard/CreateLetters.jsx, which
    draws Factor HR's own list of issued letters column for column.
@@ -103,11 +119,17 @@ export async function pendingRegularizations() {
 	   guess at permissions. */
 	const open = [["status", "=", "Pending Approval"]];
 	let why = "";
-	const rows = await listAll(REG_DOCTYPE, REG_FIELDS, open)
-		.catch(() => listAll(REG_DOCTYPE, REG_MIN, open))
-		.catch((e) => { why = (e && e.message) || String(e); return null; });
+	const [rows, scope] = await Promise.all([
+		listAll(REG_DOCTYPE, REG_FIELDS, open)
+			.catch(() => listAll(REG_DOCTYPE, REG_MIN, open))
+			.catch((e) => { why = (e && e.message) || String(e); return null; }),
+		readCorrectionScope(),
+	]);
 
-	set({ regDoctype: rows ? REG_DOCTYPE : "", regQueueErr: why });
+	/* What this login decides, as the site says (HR, 30 November 2026: a
+	   correction goes to its employee's company). `load` keeps the queues to it
+	   once the companies this login reads are known — see `queueScope`. */
+	set({ regDoctype: rows ? REG_DOCTYPE : "", regQueueErr: why, regScope: scope });
 	return rows || [];
 }
 
@@ -160,7 +182,8 @@ export async function load() {
 			   needed. Asking for a field a site does not have is a 417 on the whole
 			   call, and the whole call is the dashboard — so the richer list is tried
 			   and the original one is what it falls back to. */
-			listAll("Employee", EMP_FIELDS_TAGGED)
+			listAll("Employee", EMP_FIELDS_LEAVE)
+				.catch(() => listAll("Employee", EMP_FIELDS_TAGGED))
 				.catch(() => listAll("Employee", EMP_FIELDS_WIDE))
 				.catch(() => listAll("Employee", EMP_FIELDS))
 				.catch(() => listAll("Employee", EMP_FIELDS_MIN)),
@@ -186,7 +209,13 @@ export async function load() {
 			   the reads around it: this read is the dashboard. */
 			listAll("Leave Type", ["name", "is_earned_leave", "earned_leave_frequency"])
 				.catch(() => listAll("Leave Type", ["name"])),
-			listAll("Attendance", ["name"]),
+			/* A count, asked for as one: the screens that show it (Attendance,
+			   Salary Process) use the number alone. Reading every row to count them
+			   was 182 sequential reads on the live site (18,128 rows, 26 Nov 2026),
+			   minutes on every open of the dashboard and after every approval. */
+			api("/api/method/frappe.client.get_count", { doctype: "Attendance" })
+				.then((r) => Number(r && r.message) || 0)
+				.catch(() => 0),
 			/* `disabled` is the Status column on the screen behind View Category.
 			   Department is the only one of these three masters that carries such a
 			   field at all, and asking for one a site does not have is a 417 on the
@@ -194,15 +223,16 @@ export async function load() {
 			listAll("Department", ["name", "disabled"]).catch(() => listAll("Department", ["name"])),
 			listAll("Designation", ["name"]),
 			pendingRegularizations(),
-			/* Open leave is the administrator's alone to see (19 October 2026,
-			   data/menus.js leaveAdmin). Read here or not at all, so the queue,
-			   the Start Up panels and the top bar agree for every other login. */
-			leaveAdmin(getState().user) ? listAll("Leave Application",
+			/* Open leave goes to the employee's company and to group HR (HR, 30
+			   November 2026 — until then the administrator's alone). Read for
+			   every login: the site's Company lock decides which rows come back,
+			   and `queueScope` below keeps the queue to what this login decides. */
+			listAll("Leave Application",
 				["name", "employee", "employee_name", "company", "leave_type", "from_date", "to_date",
 					"half_day", "half_day_date", "total_leave_days", "leave_balance", "leave_approver",
 					"leave_approver_name", "posting_date", "status", "description", "creation", "owner",
 					"modified", "modified_by"],
-				[["status", "=", "Open"]]).catch(() => []) : Promise.resolve([]),
+				[["status", "=", "Open"]]).catch(() => []),
 			listAll("Letter Type", ["name", "category", "is_active", "fields_used"])
 				.catch(() => []),
 			/* Which of the two lists answered is carried out with the rows, not
@@ -222,22 +252,33 @@ export async function load() {
 			listAll("Work Location", ["name", "location_name", "is_active"]).catch(() => []),
 		]);
 
+		// The demo company is never offered — see isDemoCompany.
+		const realCompanies = (companies || []).filter((c) => !isDemoCompany(c.name));
 		set({
 			employees: emps,
 			byName: Object.fromEntries(emps.map((e) => [e.name, e])),
 			checkins,
 			/* The five queues with no doctype behind them stay empty rather than
 			   absent — see NO_APPROVALS. Their tabs are field lists, not backlogs. */
-			approvals: Object.assign(NO_APPROVALS(), { attendance: regs || [], leave: leaves || [] }),
+			/* Each login sees only the requests it may decide: its own company's,
+			   or every company's for group HR. Corrections and leave alike. */
+			...(() => {
+				const scope = queueScope(getState().regScope, realCompanies);
+				const byName = Object.fromEntries(emps.map((e) => [e.name, e]));
+				return { approvals: Object.assign(NO_APPROVALS(), {
+					attendance: decidable(scope, regs || [], byName),
+					leave: decidable(scope, leaves || [], byName),
+				}) };
+			})(),
 			letterTypes: (ltypes || []).filter((t) => t.is_active !== 0),
 			letters: letters.rows || [],
 			letterCols: letters.full,
-			companies: companies || [],
+			companies: realCompanies,
 			/* A company-locked login (tools/create_company_users.py) gets exactly one
 			   Company back, so the picker is set to it rather than left on "All" —
 			   which for that login would read the same rows and say the wrong name
 			   above them. The lock itself is the site's User Permission. */
-			...((companies || []).length === 1 ? { company: companies[0].name } : {}),
+			...(realCompanies.length === 1 ? { company: realCompanies[0].name } : {}),
 			holidayLists: holidays || [],
 			/* The names as well as the count: Apply Leave fills its type dropdown
 			   from this, and the six in Factor HR are not necessarily the six here. */
@@ -250,7 +291,7 @@ export async function load() {
 			workLocations: (worklocs || []).filter((l) => l.is_active !== 0),
 			counts: {
 				companies: companies.length, shift: shifts.length, holiday: holidays.length,
-				leavetype: leavetypes.length, attendance: attendance.length,
+				leavetype: leavetypes.length, attendance,
 				departments: depts.length, designations: desigs.length, left: 344,
 			},
 			connState: "live",
@@ -283,7 +324,7 @@ export async function load() {
 		   `/api/resource/Employee` answers 403 PermissionError. */
 		if (err && (err.status === 401 || err.status === 403)) {
 			const who = await whoami().catch(() => "");
-			if (who === "Guest") set({ user: "" });
+			if (who === "Guest") set({ user: "", signedOut: true });
 		}
 	}
 }

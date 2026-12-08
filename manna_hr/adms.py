@@ -286,6 +286,62 @@ def choose_employee(rows, company):
 	)
 
 
+def gone_carrier(rows):
+	"""The Employee who carries a pin but is no longer Active, or None.
+
+	Only when no Active Employee carries the pin. Then the punch waits on
+	somebody HR marked gone (`choose_employee`), and HR is told so.
+	"""
+	if rows and not any(r["status"] == "Active" for r in rows):
+		return rows[0]
+	return None
+
+
+#: The words in every notification about a person marked gone who still punches,
+#: so that one a day per person can be found again. Keep it a constant: do not
+#: reword it.
+GONE_PUNCHING = "is not Active here but punched"
+
+
+def gone_subject(employee_name, code, machine, pin, at):
+	"""What HR is told when somebody marked gone punches on a machine.
+
+	SURENDRA ORAON (MRP-208) worked every day of November 2026 while his
+	Employee read Inactive. 47 of his punches waited and HR was never told,
+	because only a pin with no Employee at all raised a notification.
+	"""
+	return (
+		"{0} ({1}) {2} on {3} at {4} (machine no. {5}). If they still work here, make the "
+		"Employee Active and their waiting punches arrive at once. If the number now belongs "
+		"to somebody new, create that person with it."
+	).format(employee_name or code, code, GONE_PUNCHING, machine, str(at)[:16], pin)
+
+
+def keep_auto_attendance(enabled, process_after, today):
+	"""The fields to set so that a shift's punches always become Attendance.
+
+	A new Shift Type starts with auto attendance off, and nothing warned anybody.
+	Eight shifts were saved that way: Manna Treads' two office shifts and every
+	Manna Tyre Retreads shift. From 1 to 24 November 2026 the punches of the 31
+	people on them made no day at all, 435 days in total. hrms marks nothing
+	without this box, so on this site it is never off (27 November 2026).
+
+	`process_attendance_after` is set only when it is empty. hrms needs a date
+	there, and the day the shift is saved is the first day it can have punches.
+	"""
+	fix = {}
+	if not int(enabled or 0):
+		fix["enable_auto_attendance"] = 1
+		# Turned on here, an old start date would have hrms mark Absent every
+		# day since it that has no attendance, the factoHR months included
+		# (review, 28 Nov 2026). So it starts no earlier than today.
+		if process_after and str(process_after)[:10] < str(today)[:10]:
+			fix["process_attendance_after"] = str(today)
+	if not process_after:
+		fix["process_attendance_after"] = str(today)
+	return fix
+
+
 # ------------------------------------------------------------ closing shifts ---
 
 #: How far back a machine counts as serving a shift: it delivered a punch on it
@@ -319,3 +375,36 @@ def sync_point(current, newest, serving_seen):
 	if current and str(current)[:19] >= limit:
 		return None
 	return limit
+
+
+def sync_limit(current, proposed, newest_on_shift):
+	"""What a write to one shift's `last_sync_of_checkin` may set it to.
+
+	**Never past that shift's own newest punch.** The bridges move this field
+	after each pass, and a bridge older than 30 September 2026 moves *every*
+	shift in the group to the newest punch it delivered on any of them. One was
+	still running at the Hi-Tech gate on 26 November 2026: at 17:09 it set all
+	37 shifts to 17:07:01, a Hi-Tech punch, and hrms closed other plants' days
+	before their own machines had sent the evening's punch-outs — Manna Rubber
+	Products' Office Shift on the 25th at 20:02, with MRP Gate 1's 17:37 outs
+	still on the machine until the next morning. The current bridge moves each
+	shift only to its own newest punch (bridge/mannabridge/sink.py), so for it
+	this changes nothing; for an old one it is the difference between closing
+	its own shifts and closing everybody's.
+
+	Backwards, or not at all, is left as asked: never moved forward is the safe
+	direction (CLAUDE.md §4), and moving it back is somebody re-opening days on
+	purpose. A shift with no punch on it is not moved forward — there is no day
+	on it to close. Strings compare; `None` means "leave it where it is".
+	"""
+	if not proposed:
+		return proposed
+	asked = str(proposed)[:19]
+	now = str(current)[:19] if current else ""
+	if now and asked <= now:
+		return proposed
+	newest = str(newest_on_shift)[:19] if newest_on_shift else ""
+	if newest and asked <= newest:
+		return proposed
+	allowed = max(now, newest)
+	return allowed or None

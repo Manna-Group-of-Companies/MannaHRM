@@ -6,7 +6,7 @@ import CreateEmployee from "@/features/employees/CreateEmployee";
 import { NEW_EMP_STEPS } from "@/data/employees";
 import { PROFILE_CHECKS } from "@/data/profile";
 import { EMP_FIELDS_TAGGED } from "@/api/load";
-import { NEW_EMP_BLANK, employeeDoc, managerChoices } from "@/lib/newemp";
+import { NEW_EMP_BLANK, approverChoices, employeeDoc, managerChoices } from "@/lib/newemp";
 import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
 
@@ -37,9 +37,9 @@ describe("who Reporting Manager offers", () => {
 		expect(r.tagged).toBe(true);
 	});
 
-	it("is everybody active when nobody is tagged, and says nobody is", () => {
+	it("is nobody when nobody is tagged, and says nobody is", () => {
 		const r = managerChoices([person("Biju", "Manna Rubber"), person("Dev", "Manna Rubber", { custom_is_manager: 0 })]);
-		expect(r.list.map((e) => e.name)).toEqual(["Biju", "Dev"]);
+		expect(r.list).toEqual([]);
 		expect(r.tagged).toBe(false);
 	});
 
@@ -78,7 +78,7 @@ describe("Create Employee's Reporting Manager", () => {
 
 	it("offers only the tagged managers of the company being typed in", () => {
 		const view = drawOrgStep([
-			person("HR-EMP-1", "Manna Rubber", { custom_is_manager: 1 }),
+			person("HR-EMP-1", "Manna Rubber", { custom_is_manager: 1, user_id: "asha@manna.test" }),
 			person("HR-EMP-2", "Manna Rubber"),
 			person("HR-EMP-3", "Manna Treads", { custom_is_manager: 1 }),
 		], "Manna Rubber");
@@ -86,12 +86,74 @@ describe("Create Employee's Reporting Manager", () => {
 		expect(view.container.querySelector(".wizmgr")).toBeNull();
 	});
 
-	it("offers everybody in the company, and says why, when nobody there is tagged", () => {
+	it("offers nobody, and says why, when nobody in the company is tagged", () => {
 		const view = drawOrgStep([
 			person("HR-EMP-2", "Manna Rubber"),
 			person("HR-EMP-3", "Manna Treads", { custom_is_manager: 1 }),
 		], "Manna Rubber");
-		expect(offered(view)).toEqual(["HR-EMP-2"]);
+		expect(offered(view)).toEqual([]);
 		expect(view.container.querySelector(".wizmgr").textContent).toContain("Nobody in Manna Rubber is tagged as a Manager");
+	});
+});
+
+describe("Create Employee's Approving Manager", () => {
+	beforeEach(() => resetStore());
+
+	const drawOrgStep = (employees, company) => {
+		const step = NEW_EMP_STEPS.findIndex((st) => st[0] === "org");
+		const blank = NEW_EMP_BLANK();
+		act(() => set({ ...loadedState(), employees,
+			newemp: { ...blank, step, f: { ...blank.f, company } } }));
+		return render(<Provider store={store}><CreateEmployee /></Provider>);
+	};
+	const offered = (view) => [...view.container.querySelectorAll("#ne-leave_approver option")]
+		.map((o) => o.value).filter(Boolean);
+
+	it("offers the company's tagged managers by their login, since leave_approver is a User", () => {
+		const view = drawOrgStep([
+			person("HR-EMP-1", "Manna Rubber", { custom_is_manager: 1, user_id: "asha@manna.test" }),
+			person("HR-EMP-2", "Manna Rubber", { user_id: "biju@manna.test" }),
+			person("HR-EMP-3", "Manna Treads", { custom_is_manager: 1, user_id: "dev@manna.test" }),
+		], "Manna Rubber");
+		expect(offered(view)).toEqual(["asha@manna.test"]);
+	});
+
+	it("leaves out a manager with no login, and says so when that leaves nobody", () => {
+		const view = drawOrgStep([
+			person("HR-EMP-1", "Manna Rubber", { custom_is_manager: 1 }),
+		], "Manna Rubber");
+		expect(offered(view)).toEqual([]);
+		expect(view.container.textContent).toContain("No manager in Manna Rubber has a login yet");
+	});
+
+	it("is the same pure list the form draws", () => {
+		expect(approverChoices([
+			person("A", "X", { custom_is_manager: 1, user_id: "a@x.test", designation: "Head" }),
+			person("B", "X", { custom_is_manager: 1 }),
+		])).toEqual([["a@x.test", "A · Head"]]);
+	});
+});
+
+describe("Reporting Manager is required on Create Employee (26 November 2026)", () => {
+	it("is a gap until a Reporting Manager is chosen", async () => {
+		const { managerGap } = await import("@/lib/newemp");
+		expect(managerGap({})).toHaveLength(1);
+		expect(managerGap({ reports_to: "HR-EMP-00001" })).toEqual([]);
+	});
+
+	it("is not asked of somebody ticked as a Manager, who may report to nobody", async () => {
+		const { managerGap } = await import("@/lib/newemp");
+		expect(managerGap({ custom_is_manager: 1 })).toEqual([]);
+	});
+
+	it("is reported on the step that holds Reporting Manager, and nowhere else", async () => {
+		const { missing } = await import("@/lib/newemp");
+		const { NEW_EMP_STEPS } = await import("@/data/employees");
+		const step = NEW_EMP_STEPS.findIndex((st) => st[2].some(([, rows]) => rows.some((r) => r[0] === "reports_to")));
+		expect(step).toBeGreaterThanOrEqual(0);
+		const label = (i, f) => missing(i, f).filter((g) => g.startsWith("Reporting Manager"));
+		expect(label(step, {})).toHaveLength(1);
+		expect(label(step, { custom_is_manager: 1 })).toEqual([]);
+		NEW_EMP_STEPS.forEach((_, i) => { if (i !== step) expect(label(i, {})).toEqual([]); });
 	});
 });

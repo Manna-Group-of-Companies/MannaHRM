@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
+from manna_hr import applogin_site, rules
 from manna_hr.regularization import approver_type_for
 
 
@@ -111,13 +112,57 @@ def request_regularization(attendance_date, reason, requested_in=None, requested
 		}
 	)
 	doc.insert()
-	return {"name": doc.name, "approver_type": doc.approver_type}
+	return {"name": doc.name, "approver_type": doc.approver_type, "company": doc.company}
+
+
+@frappe.whitelist()
+def my_correction_scope():
+	"""Whose corrections the signed-in login may decide — for the dashboard to
+	draw its queue and say a kind no. Only a mirror: the list hook and the
+	controller decide (manna_hr/permissions.py)."""
+	from manna_hr.permissions import correction_scope_of
+
+	scope = correction_scope_of()
+	return {
+		"everything": scope.everything,
+		"companies": sorted(scope.companies),
+		"reports": sorted(scope.reports),
+		"own": scope.own,
+	}
+
+
+@frappe.whitelist()
+def my_holidays(from_date, to_date):
+	"""The calling user's own holidays between two dates (26 November 2026).
+
+	The phone app used to read the company's `default_holiday_list` itself, and
+	an Employee login may not read Company — so it found no list, said so, and
+	drew every Sunday as an absence. This reads the list for the session's own
+	Employee only (their own list, else their company's) and nobody else's, and
+	shows every Sunday as a week off (`rules.sundays_are_week_off`).
+	"""
+	employee = _my_employee()
+	emp = frappe.db.get_value("Employee", employee, ["holiday_list", "company"], as_dict=True) or {}
+	listname = emp.get("holiday_list") or (
+		frappe.db.get_value("Company", emp.get("company"), "default_holiday_list") if emp.get("company") else None
+	)
+	rows = []
+	if listname:
+		rows = frappe.get_all(
+			"Holiday",
+			filters={
+				"parent": listname,
+				"parenttype": "Holiday List",
+				"holiday_date": ["between", [from_date, to_date]],
+			},
+			fields=["holiday_date", "description", "weekly_off"],
+			order_by="holiday_date asc",
+		)
+	return {"holiday_list": listname or "", "holidays": rules.sundays_are_week_off(rows)}
 
 
 def _my_employee():
-	employee = frappe.db.get_value(
-		"Employee", {"user_id": frappe.session.user, "status": "Active"}, "name"
-	)
+	employee = applogin_site.employee_of(frappe.session.user, status="Active")
 	if not employee:
 		frappe.throw(
 			_("Your login is not linked to an employee record. Ask HR to set it."),

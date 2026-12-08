@@ -103,7 +103,7 @@ export const PROFILE_HEAD = [
 ];
 
 /** Rendered as Yes / No rather than 1 / 0. */
-export const PROFILE_CHECKS = new Set(["custom_allow_remote_punch", "custom_is_manager", "leave_encashed", "unsubscribed"]);
+export const PROFILE_CHECKS = new Set(["custom_allow_remote_punch", "custom_is_manager", "custom_casual_leave", "leave_encashed", "unsubscribed"]);
 
 /** Prose rather than a value — wraps, and is never set in the mono column. */
 export const PROFILE_LONG = new Set([
@@ -190,6 +190,7 @@ export const PROFILE_PANES = {
 				["Employment Type", "employment_type"],
 				["Reporting Manager", "reports_to"],
 				["Manager", "custom_is_manager"],
+				["Casual Leave", "custom_casual_leave"],
 				["Work Location", "custom_work_location"],
 				["Employee Code", "employee_number"],
 				["Factor HR Id", "custom_factor_hr_id"],
@@ -357,6 +358,11 @@ export const PROFILE_PANES = {
 	},
 
 	assets: { groups: [] },
+
+	/* Drawn by features/employees/AppAccess.jsx, off manna_hr/appaccess_site.py.
+	   Missing from 27 October to 25 November 2026, so the tab was drawn but
+	   pressing it fell back to About: a tab is only opened when it is a pane. */
+	access: { groups: [] },
 
 	/* Drawn by LeavePane in features/employees/EmployeeProfile.jsx, off
 	   Leave Policy Assignment and hrms's own balance — neither is on Employee. */

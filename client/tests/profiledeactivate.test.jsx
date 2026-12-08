@@ -7,6 +7,7 @@ import EmployeeCard from "@/components/EmployeeCard";
 import EmployeeMaster from "@/features/employees/EmployeeMaster";
 import { store, set, getState, resetStore } from "@/store";
 import { loadedState } from "./fixture";
+import { todayIso } from "@/lib/format";
 
 /* ---------------------------------------------------------------------------
    Employees → Employee Profile → Deactivate (3 October 2026).
@@ -21,7 +22,8 @@ import { loadedState } from "./fixture";
    - the write is the status alone, never the record sent back whole;
    - a refusal is shown in the site's own words, and nothing is hidden;
    - not Active means hidden whatever the status is called — Inactive, Left,
-     Suspended — and only Inactive is offered Activate.
+     Suspended — and every one of them is offered Activate (4 December 2026);
+     Left and Suspended ask first.
    --------------------------------------------------------------------------- */
 
 const wrote = [];
@@ -84,11 +86,13 @@ describe("Deactivate on the profile", () => {
 		expect(button(v, "Deactivate")).toBeTruthy();
 	});
 
-	it("writes_the_status_inactive_and_nothing_else", async () => {
+	it("writes_the_status_inactive_and_the_date_it_took_effect_as_the_leaving_date", async () => {
 		const v = draw();
 		await click(button(v, "Deactivate"));
+		/* Asked for 18 Nov 2026: the date, today unless changed. */
+		expect(v.container.querySelector('.prodeact input[type="date"]').value).toBe(todayIso());
 		await click(button(v, "Yes, deactivate"));
-		expect(wrote).toEqual([["Employee", "HR-EMP-00001", { status: "Inactive" }]]);
+		expect(wrote).toEqual([["Employee", "HR-EMP-00001", { status: "Inactive", relieving_date: todayIso() }]]);
 	});
 
 	it("marks_the_card_row_inactive_without_a_reload", async () => {
@@ -136,28 +140,56 @@ describe("somebody who is not active", () => {
 		set({ empDoc: { "HR-EMP-00001": { ...DOC, status: "Inactive" } } });
 		const v = draw();
 		await click(button(v, "Activate"));
-		expect(wrote).toEqual([["Employee", "HR-EMP-00001", { status: "Active" }]]);
+		/* The Leaving Date goes with it: somebody brought back is not cut off at it. */
+		expect(wrote).toEqual([["Employee", "HR-EMP-00001", { status: "Active", relieving_date: null }]]);
 		siteNowSays("Active");
 		expect(text(v)).toContain("MR001");
 		expect(button(v, "Deactivate")).toBeTruthy();
 	});
 
-	it("is_hidden_whatever_the_status_is_called_and_only_inactive_is_offered_activate", () => {
+	/* The record and the list row agree, as they do when both are read from the site. */
+	const setStatusTo = (status, extra = {}) => {
+		const row = { ...getState().byName["HR-EMP-00001"], status };
+		set({
+			empDoc: { "HR-EMP-00001": { ...DOC, status, ...extra } },
+			byName: { ...getState().byName, "HR-EMP-00001": row },
+			employees: getState().employees.map((e) => (e.name === row.name ? row : e)),
+		});
+	};
+
+	it("is_hidden_whatever_the_status_is_called_and_every_status_is_offered_activate", () => {
 		for (const status of ["Left", "Suspended"]) {
-			/* The record and the list row agree, as they do when both are read
-			   from the site. */
-			const row = { ...getState().byName["HR-EMP-00001"], status };
-			set({
-				empDoc: { "HR-EMP-00001": { ...DOC, status } },
-				byName: { ...getState().byName, "HR-EMP-00001": row },
-				employees: getState().employees.map((e) => (e.name === row.name ? row : e)),
-			});
+			setStatusTo(status);
 			const v = draw();
 			expect(text(v)).toContain(status);
 			expect(text(v)).not.toContain("MR001");
-			expect(button(v, "Activate")).toBeUndefined();
+			expect(button(v, "Activate")).toBeTruthy();
 			v.unmount();
 		}
+	});
+
+	it("asks_before_activating_somebody_who_left_then_writes_the_same_patch", async () => {
+		setStatusTo("Left", { relieving_date: "2026-11-20" });
+		const v = draw();
+		expect(text(v)).toContain("status is Left from 20-Nov-2026");
+		await click(button(v, "Activate"));
+		expect(wrote).toEqual([]);
+		expect(text(v)).toContain("Their status goes from Left to Active");
+		expect(text(v)).toContain("Full and Final Statement");
+		await click(button(v, "Yes, activate"));
+		expect(wrote).toEqual([["Employee", "HR-EMP-00001", { status: "Active", relieving_date: null }]]);
+		siteNowSays("Active");
+		expect(text(v)).toContain("MR001");
+	});
+
+	it("writes_nothing_when_activating_a_left_person_is_cancelled", async () => {
+		setStatusTo("Left");
+		const v = draw();
+		await click(button(v, "Activate"));
+		await click(button(v, "Cancel"));
+		expect(wrote).toEqual([]);
+		expect(button(v, "Activate")).toBeTruthy();
+		expect(text(v)).not.toContain("Their status goes from");
 	});
 
 	it("has_a_card_with_the_name_and_status_and_no_details", () => {

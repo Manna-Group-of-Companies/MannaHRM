@@ -1,6 +1,6 @@
 import { NEW_EMP_ELSEWHERE, NEW_EMP_STEPS, punchesOnApp, punchesOnMachine } from "../data/employees.js";
 import { ageOn, todayIso } from "./format.js";
-import { LEAVE_TYPE_NAME, casualLeaveGroup, notMonthly, perMonthProblem } from "./monthlyleave.js";
+import { CASUAL_LEAVE_FIELD, LEAVE_TYPE_NAME, notMonthly, perMonthProblem } from "./monthlyleave.js";
 
 /* ---------------------------------------------------------------------------
    What the Create Employee wizard will send, and what it refuses to send,
@@ -81,13 +81,24 @@ export const NEW_EMP_FIELDS = NEW_EMP_STEPS
     on validate, and a value sent here would be overwritten on the way in. A
     field that looks set and is not is worse than one that is plainly derived. */
 /** Who Reporting Manager offers: the active people of `pool` ticked as a
-    Manager. When nobody there is ticked yet — a company before anybody has
-    been tagged, or a site without the field — everybody active, and `tagged`
-    says so, so the form can tell HR rather than offer an empty list. Pure. */
+    Manager, and nobody else (18 November 2026 — the earlier fallback to
+    everybody, for a company with nobody tagged, put the whole shop floor in
+    the list). `tagged` is false when that leaves nobody, so the form can say
+    why the list is empty rather than look broken. Pure. */
 export function managerChoices(pool) {
 	const active = (pool || []).filter((e) => e.status === "Active");
 	const tagged = active.filter((e) => Number(e.custom_is_manager) === 1);
-	return { list: tagged.length ? tagged : active, tagged: tagged.length > 0 };
+	return { list: tagged, tagged: tagged.length > 0 };
+}
+
+/** Who Approving Manager offers: the same people as Reporting Manager, but
+    only those with a login, as `[user_id, label]`. `leave_approver` is a Link
+    to User, so a manager with no login is not a value the site would take
+    (asked for 18 November 2026). Pure. */
+export function approverChoices(pool) {
+	return managerChoices(pool).list
+		.filter((e) => e.user_id)
+		.map((e) => [e.user_id, e.employee_name + (e.designation ? ` · ${e.designation}` : "")]);
 }
 
 export function employeeDoc(f) {
@@ -95,6 +106,12 @@ export function employeeDoc(f) {
 	for (const k of NEW_EMP_FIELDS) {
 		const v = typeof f[k] === "string" ? f[k].trim() : f[k];
 		if (v !== "" && v != null) doc[k] = v;
+	}
+	/* Casual Leave a month typed on the wizard is HR saying this person gets
+	   it, so the record is ticked for it as it is made — the site refuses the
+	   leave to anybody not ticked (manna_hr/casualleave.py). */
+	if ((f.leave_type || LEAVE_TYPE_NAME) === LEAVE_TYPE_NAME && Number(f.leaves_a_month) > 0) {
+		doc[CASUAL_LEAVE_FIELD] = 1;
 	}
 	return doc;
 }
@@ -109,7 +126,17 @@ export function missing(step, f) {
 	const out = rows
 		.filter((r) => r[3] && r[0] && !String(f[r[0]] ?? "").trim())
 		.map((r) => r[1]);
-	return out.concat(punchGaps(f).filter((g) => rows.some((r) => r[0] === g.on)).map((g) => g.label));
+	return out.concat([...punchGaps(f), ...managerGap(f)].filter((g) => rows.some((r) => r[0] === g.on)).map((g) => g.label));
+}
+
+/** Reporting Manager is required (26 November 2026, asked for by HR: "manager
+    tag and reporting manager are a must"), except for somebody ticked as a
+    Manager themselves — the MD and the top of each company report to nobody
+    here. Only on this form: the bridge's people from a punch and the imports
+    have no manager to give, and the site does not refuse them. */
+export function managerGap(f) {
+	if (typed(f.reports_to) || Number(f.custom_is_manager) === 1) return [];
+	return [{ on: "reports_to", label: "Reporting Manager (or tick Manager for somebody who reports to nobody)" }];
 }
 
 const typed = (v) => String(v ?? "").trim() !== "";
@@ -127,9 +154,9 @@ export function punchGaps(f) {
 	if (punchesOnMachine(m) && !typed(f.attendance_device_id)) {
 		out.push({ on: "attendance_device_id", label: "Machine Code (needed for Fingerprint Machine)" });
 	}
-	if (punchesOnApp(m) && !typed(f.company_email) && !typed(f.personal_email)) {
-		out.push({ on: "company_email", label: "Company Email or Personal Email (needed for Mobile App)" });
-	}
+	/* No email needed for the phone (HR, 27 November 2026): the login is made
+	   by the site with the Emp Code as its user name and, with no email, a
+	   stand-in address that never receives mail (manna_hr/appaccess.py). */
 	return out;
 }
 
@@ -163,6 +190,27 @@ export function dobPassword(iso) {
 
 /** The login to offer: the email the matching tool would have joined on. */
 export const appLoginDefault = (f) => String(f.company_email || f.personal_email || "").trim();
+
+/** The email the site names a new phone login by when App email is left empty:
+    manna_hr/appaccess.py `email_of`, same fields, same order. */
+export const recordEmail = (f) =>
+	["company_email", "personal_email", "prefered_email"]
+		.map((k) => String(f[k] || "").trim().toLowerCase())
+		.find((v) => v.includes("@")) || "";
+
+/** Why the phone login would have no email the app can sign in with, or "".
+
+    The phone app from 2.1.5 signs in with an email and password and nothing
+    else, and refuses any `.invalid` address — which is what the site would
+    otherwise name a login by for somebody with no email. The site refuses
+    the same (appaccess.NO_APP_EMAIL); this is the early, kind copy. */
+export function appEmailProblem(f) {
+	const email = String(f.app_email || "").trim().toLowerCase() || recordEmail(f);
+	if (!email) return "Type an App email: the Manna HR app signs in with an email and password.";
+	if (!EMAIL.test(email)) return `${email} is not an email address.`;
+	if (/\.invalid$/.test(email)) return `${email} never receives mail, and the Manna HR app does not sign in with it.`;
+	return "";
+}
 
 /** Whether this form makes a login: the phone is how they punch, and a
     password was typed. */
@@ -278,21 +326,13 @@ export function clashes(f, employees) {
     gap, not a mistake — `missing` reports that one. A type that is not
     monthly matters only when some leave is asked for: 0 of it writes nothing.
 
-    Casual Leave for a designation that does not get it is refused here, before
-    the Employee exists, rather than on the done screen after: HR typed a 1 and
-    should hear at once that it should be a 0. Judged only once a designation
-    is typed — an empty one is a gap `missing` already reports. */
+    Casual Leave is not judged by designation any more (25 November 2026):
+    typing some is HR ticking the person for it — see `employeeDoc`. */
 export function leaveProblems(f, leaveTypes) {
 	if (!typed(f.leaves_a_month)) return [];
 	const p = perMonthProblem(f.leaves_a_month);
 	if (p) return [p];
 	if (!(Number(f.leaves_a_month) > 0)) return [];
-	if ((f.leave_type || LEAVE_TYPE_NAME) === LEAVE_TYPE_NAME && typed(f.designation)) {
-		if (!casualLeaveGroup(f.designation)) {
-			return [`${String(f.designation).trim()} gets no ${LEAVE_TYPE_NAME} — it is only for office staff, `
-				+ "supervisors and drivers. Set Leaves A Month to 0."];
-		}
-	}
 	const t = notMonthly(f.leave_type, leaveTypes);
 	return t ? [t] : [];
 }

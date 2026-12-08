@@ -50,6 +50,10 @@ UNRESTRICTED_ROLES = frozenset({"HR Manager", "System Manager", "Administrator"}
 #: on its own and which is the only per-company scoping this project has
 #: (CLAUDE.md §5). Adding a second, different rule in this file would mean two
 #: places to look when somebody cannot see a row.
+#:
+#: **Corrections are the exception** (30 November 2026): they read the same
+#: Company lock here too, through `correction_scope` below, because who decides
+#: one is HR's rule and Frappe's own lock lets an empty `company` through.
 COMPANY_SCOPED_ROLES = frozenset({"HR User"})
 
 #: Returned instead of a list when the reader is not narrowed at all. A sentinel
@@ -137,7 +141,9 @@ def _context(user):
 
 	user = user or frappe.session.user
 	roles = frappe.get_roles(user)
-	employee = frappe.db.get_value("Employee", {"user_id": user}, "name") or ""
+	from manna_hr import applogin_site
+
+	employee = applogin_site.employee_of(user)
 	reports = (
 		frappe.get_all("Employee", filters={"reports_to": employee}, pluck="name")
 		if employee
@@ -146,13 +152,205 @@ def _context(user):
 	return roles, employee, reports
 
 
+# -------------------------------------------------------------- corrections ---
+#
+# **A correction goes to its employee's company** (HR, 30 November 2026). Group
+# HR sees and decides every one; a login locked to a company — a User
+# Permission on `Company`, the one per-company scope this site has (CLAUDE.md
+# §5) — sees and decides only that company's; nobody from another company does
+# either. The four company logins hold `HR Manager`, so before this they were
+# "the whole group" here, and only Frappe's own user permission stood between
+# them and another company's queue — a permission that, with strict user
+# permissions off, lets every row with an empty `company` through.
+#
+# **A Company permission alone decides nothing.** ERPNext writes one for every
+# Employee that has a login, so it is how the phone app's users look too. What
+# makes somebody a decider is an HR role; the lock only says which company.
+
+#: Roles that decide corrections for a whole company, or the group when the
+#: login carries no Company lock.
+HR_ROLES = frozenset({"HR Manager", "HR User", "System Manager"})
+APPROVER_ROLE = "Manna Attendance Approver"
+
+
+class CorrectionScope(tuple):
+	"""Whose corrections a reader sees and decides. Built by `correction_scope`.
+
+	`everything`  group HR: every company
+	`companies`   the companies this login decides for
+	`reports`     employees whose corrections this approver decides
+	`own`         their own Employee — seen, never decided
+	"""
+
+	__slots__ = ()
+
+	def __new__(cls, everything=False, companies=(), reports=(), own=""):
+		return tuple.__new__(cls, (bool(everything), frozenset(companies), frozenset(reports), own or ""))
+
+	everything = property(lambda self: self[0])
+	companies = property(lambda self: self[1])
+	reports = property(lambda self: self[2])
+	own = property(lambda self: self[3])
+
+
+def companies_from(user_permissions, doctype=DOCTYPE):
+	"""The companies a login is locked to, from Frappe's `get_user_permissions`.
+
+	A User Permission can be narrowed to one doctype (`applicable_for`); one
+	narrowed to some other doctype does not lock this one.
+	"""
+	return frozenset(
+		p.get("doc")
+		for p in (user_permissions or ())
+		if p.get("doc") and (not p.get("applicable_for") or p.get("applicable_for") == doctype)
+	)
+
+
+def correction_scope(roles, employee, companies, reports=(), own_company=""):
+	"""Whose corrections this reader sees and decides. Pure — see the section head.
+
+	`roles`        what the site says this user holds
+	`employee`     their own Employee, or ""
+	`companies`    the companies their User Permissions lock them to
+	`reports`      `(employee, company)` for everybody whose `reports_to` is them
+	`own_company`  the company on their own Employee record
+
+	Rounds to nobody: a reader it cannot place sees their own and nothing else.
+	"""
+	roles = set(roles or ())
+	companies = frozenset(c for c in (companies or ()) if c)
+
+	if "Administrator" in roles:
+		return CorrectionScope(everything=True, own=employee)
+
+	if roles & HR_ROLES:
+		# No lock is group HR — the reading Frappe itself gives an HR role with
+		# no Company permission, so the two never disagree about who sees what.
+		if not companies:
+			return CorrectionScope(everything=True, own=employee)
+		return CorrectionScope(companies=companies, own=employee)
+
+	if APPROVER_ROLE in roles:
+		# A reporting manager decides their own reports, and only those in their
+		# own company: a `reports_to` across companies is a line on a chart, and
+		# HR's rule is that nobody from another company decides.
+		mine = companies or ({own_company} if own_company else frozenset())
+		return CorrectionScope(
+			reports=(name for name, company in (reports or ()) if company and company in mine),
+			own=employee,
+		)
+
+	return CorrectionScope(own=employee)
+
+
+def correction_company(row_company, employee_company):
+	"""The company a correction goes to: its own, else its employee's.
+
+	Rows raised before the controller set `company` explicitly may hold none,
+	and a row with no company must not fall out of its company's queue.
+	"""
+	return row_company or employee_company or ""
+
+
+def may_see_correction(scope, employee, company):
+	if scope.everything:
+		return True
+	if company and company in scope.companies:
+		return True
+	return bool(employee) and (employee in scope.reports or employee == scope.own)
+
+
+def may_decide_correction(scope, employee, company):
+	"""Seeing, less your own. Signing off your own attendance is not an approval,
+	whoever you are — `regularization._guard_self_approval` says the same."""
+	if employee and employee == scope.own:
+		return False
+	if scope.everything:
+		return True
+	if company and company in scope.companies:
+		return True
+	return bool(employee) and employee in scope.reports
+
+
+def decision_refusal(scope, employee, company):
+	"""Why this reader may not approve or reject this correction, or ""."""
+	if may_decide_correction(scope, employee, company):
+		return ""
+	if employee and employee == scope.own:
+		return "This is your own attendance correction. It goes to HR, not to you."
+	if company:
+		return (
+			"This correction belongs to {0}. It is decided by {0}'s own users and by group HR, "
+			"not from another company.".format(company)
+		)
+	return "This correction is not one you decide."
+
+
+def correction_sql(scope, table="`tabEmployee Attendance Regularization`"):
+	"""`correction_scope`'s answer as an SQL fragment for Frappe to AND in.
+
+	A row with no `company` is matched by its employee's company, as
+	`correction_company` reads it. Nothing to match is `"1 = 0"`, never `""` —
+	an empty string is Frappe's "no restriction".
+	"""
+	if scope.everything:
+		return ""
+	parts = []
+	if scope.companies:
+		names = ", ".join(_quote(c) for c in sorted(scope.companies))
+		parts.append(f"{table}.`company` in ({names})")
+		parts.append(
+			f"(ifnull({table}.`company`, '') = '' and {table}.`employee` in "
+			f"(select `name` from `tabEmployee` where `company` in ({names})))"
+		)
+	people = set(scope.reports)
+	if scope.own:
+		people.add(scope.own)
+	if people:
+		parts.append(f"{table}.`employee` in ({', '.join(_quote(n) for n in sorted(people))})")
+	if not parts:
+		return "1 = 0"
+	return "(" + " or ".join(parts) + ")"
+
+
+def correction_scope_of(user=None):
+	"""`correction_scope` for a login on this site. The only part that needs frappe."""
+	import frappe
+	from frappe.permissions import get_user_permissions
+
+	from manna_hr import applogin_site
+
+	user = user or frappe.session.user
+	roles = frappe.get_roles(user)
+	companies = companies_from((get_user_permissions(user) or {}).get("Company"))
+	employee = applogin_site.employee_of(user)
+	own_company = frappe.db.get_value("Employee", employee, "company") if employee else ""
+	reports = (
+		frappe.get_all("Employee", filters={"reports_to": employee}, fields=["name", "company"], as_list=True)
+		if employee and APPROVER_ROLE in roles
+		else []
+	)
+	return correction_scope(roles, employee, companies, reports, own_company or "")
+
+
+def company_of_correction(doc):
+	"""The company `doc` goes to, reading its employee when the row holds none —
+	as on a create, which is checked before Frappe fetches `company`."""
+	import frappe
+
+	company = doc.get("company") if doc else ""
+	if company or not doc or not doc.get("employee"):
+		return company or ""
+	return correction_company("", frappe.db.get_value("Employee", doc.get("employee"), "company"))
+
+
 def regularization_query(user=None):
 	"""`permission_query_conditions` — narrows every list read of the doctype.
 
 	Reached by the desk list, the REST list endpoint, `frappe.get_all`, and so
 	by the register report and by the dashboard's queue. One rule, every path.
 	"""
-	return sql_condition(visible_employees(*_context(user)))
+	return correction_sql(correction_scope_of(user))
 
 
 def regularization_has_permission(doc, ptype=None, user=None):
@@ -160,12 +358,14 @@ def regularization_has_permission(doc, ptype=None, user=None):
 
 	Without this, a row hidden from the list is still readable by URL, and a
 	list that hides what a link reveals is worse than one that hides nothing:
-	it reads as private.
+	it reads as private. Seeing is enough to write — a person edits their own
+	Draft — and an approval or a rejection is held to `decision_refusal` by the
+	controller, whoever saves it.
 	"""
-	visible = visible_employees(*_context(user))
-	if visible is UNRESTRICTED:
+	scope = correction_scope_of(user)
+	if scope.everything:
 		return True
-	return bool(doc) and doc.get("employee") in visible
+	return bool(doc) and may_see_correction(scope, doc.get("employee"), company_of_correction(doc))
 
 
 # ------------------------------------------------------------------ letters ---

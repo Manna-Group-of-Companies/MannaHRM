@@ -3,8 +3,15 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, today
 
+from manna_hr.permissions import correction_scope_of, decision_refusal
 from manna_hr.regularization import approver_type_for
-from manna_hr.workflow import STATUS_DRAFT, STATUS_PENDING, path_from_draft
+from manna_hr.workflow import (
+	STATUS_APPROVED,
+	STATUS_DRAFT,
+	STATUS_PENDING,
+	STATUS_REJECTED,
+	path_from_draft,
+)
 
 
 class EmployeeAttendanceRegularization(Document):
@@ -59,7 +66,42 @@ class EmployeeAttendanceRegularization(Document):
 		if not self.approver_type:
 			self.approver_type = approver_type_for(self.employee)
 
+		self._send_to_the_employees_company()
+		self._refuse_a_decision_from_another_company()
 		self._refuse_a_second_open_request()
+
+	def _send_to_the_employees_company(self):
+		"""A correction goes to the company its employee belongs to (HR, 30
+		November 2026), and that company is what decides who may approve it.
+
+		Set here rather than left to `fetch_from`, and set on every new one
+		whatever the client sent: the phone app sends no company, and a company
+		a client could choose is a queue a client could choose. An old row with
+		none is filled the first time it is saved.
+		"""
+		if not self.employee or (self.company and not self.is_new()):
+			return
+		self.company = frappe.db.get_value("Employee", self.employee, "company") or self.company
+
+	def _refuse_a_decision_from_another_company(self):
+		"""Approving or rejecting is for group HR and the employee's own company.
+
+		The list and the URL already hide another company's correction
+		(`permissions.regularization_query` and `_has_permission`); this holds
+		the decision itself to the same rule on every path, including the ones
+		that save with `ignore_permissions` — the walk in `after_insert`.
+		"""
+		if self.status not in (STATUS_APPROVED, STATUS_REJECTED):
+			return
+		before = self.get_doc_before_save()
+		if before and before.status == self.status:
+			return
+		user = frappe.session.user
+		if user == "Administrator":
+			return
+		why = decision_refusal(correction_scope_of(user), self.employee, self.company)
+		if why:
+			frappe.throw(_(why), frappe.PermissionError, title=_("Not yours to decide"))
 
 	def _refuse_a_second_open_request(self):
 		"""One live correction per person per day.

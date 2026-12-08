@@ -206,6 +206,22 @@ already marked Absent silently swallows a correction: the checkins land, the job
 runs, the day stays Absent. `_clear_generated_attendance` cancels the old row
 first. Do not remove it.
 
+**hrms sets aside a punch that arrives after its day was made.** It tries to
+make the day a second time, is refused, ticks `skip_auto_attendance` and writes
+"Reason for skipping auto attendance … already marked" on the punch — and the
+dashboard never draws a set-aside punch. On 26 November 2026 that was 64
+punches over 16 people (punch-outs a gate sent the next morning, a month of
+punches delivered onto days already Absent). `latepunch_site` rebuilds the day
+when such a punch arrives and releases, once, any hrms set aside anyway. Do not
+remove the after_insert hook or the sweep; see `manna_hr/latepunch.py`.
+
+**Two shift jobs on one shift at once set aside punches that count.** The
+loser is refused because the winner just made the day, and hrms sets aside the
+punches the winner counted (ERENIUS BECK, 17 Nov, during the backfill of 27
+November 2026). Start the shift job through `reprocess_site.enqueue_shifts`
+(one job per shift), and after the last day of a batch, never per day. The
+sweep takes the flag off a punch its own day counts.
+
 **The bridge must never clear a device's log.** `pyzk` offers
 `clear_attendance()` and every tutorial calls it. The device's memory is the
 last copy of a punch that failed to deliver. The ADMS server has its own version
@@ -425,6 +441,25 @@ existing `Attendance Log` history should be migrated is still open.
   (`assignedOnly`), and says how many it left out. Somebody who already has a salary keeps it —
   Increments changes pay. Matching is by code only; every saved row is read
   back. `client/src/lib/salaryupload.js`.
+- **The phone app punches with no signal** (asked for by HR, 18 November
+  2026). A punch that cannot reach the site is **kept on the phone** and sent by
+  itself later (`app/lib/core/offline_punches.dart`, `services/punch_queue.dart`):
+  on opening, on coming back to the front, and every 30 seconds while open — **not
+  while the app is closed** (that needs a background service the app does not
+  have). The app also *opens* with no signal, on the employee and clock skew it
+  remembered, instead of on the sign-in page. A kept punch carries the time it was
+  made and a `-Q` on its `device_id`; **the site honours that time only for such a
+  punch, within 48 hours and not in the future** (`rules.queued_punch_time`,
+  `checkin.py`), otherwise stamps it now as before, and adds "saved offline, sent
+  …" to the punch's `custom_device_info` so HR can see it did not arrive when it
+  happened. It never refuses one for being late. Only "could not reach the site"
+  (and a 5xx) is kept; a refusal (too far, outside the window) is shown with the
+  site's own sentence and not retried; one older than 48 hours is not sent and
+  says to ask for a correction. **The one trust trade**: the made-at time comes
+  from the phone's clock plus its last-known skew, so a phone whose clock is moved
+  while offline can back-date a punch by up to 48 hours — flagged on the punch,
+  not prevented. **That rule runs on the site only once `manna_hr` is installed**;
+  until then the site keeps whatever time the app sends.
 - **The phone app signs in with the Emp Code** (asked for by HR, 10 November
   2026): Create Employee makes the login's `User.username` the Emp Code, and an
   app password left blank is the date of birth as DDMMYYYY (`dobPassword` in
@@ -436,8 +471,33 @@ existing `Attendance Log` history should be migrated is still open.
   the person's own login, not a rule; the site's own password policy still
   applies to the new one. **Signing in with the Emp Code needs System Settings
   → Allow Login using User Name**, which `tools/setup_phone_punch.py` reports
-  and never sets; until it is ticked only the email works. Logins made before
-  this keep their email and password — nothing re-keys them.
+  and never sets; until it is ticked only the email works.
+  **A login that already exists is never changed** (HR, 28 November 2026). The
+  app is Emp Code + date of birth; every other app — sales, CMMS, Fleet, the
+  desk — is the person's own email and password. One Frappe login holds one
+  password, so Apps & access → Allow phone punch too (or **Make app login**,
+  for somebody already punching with their own login) gives the app **a login
+  of its own**: `<code>@phone.manna.invalid`, user name the Emp Code, password
+  the date of birth, the Employee role alone. It goes on `user_id` when the
+  record has none, and on `Employee.custom_app_login` (`install.py`; patch
+  `install_app_login`) when `user_id` is their own login — `user_id` is never
+  overwritten. **ERPNext strips the Employee role from any login that is
+  nobody's `user_id`** (`validate_employee_role`, a User `validate` hook), so
+  `applogin_site.keep_app_login_role` puts it back on an App Login, running
+  after ERPNext's because manna_hr is installed after it. `applogin_site.py`
+  is also how the punch check, the permission rule and `api.py` accept the App
+  Login as the person, how it goes off when they leave, and Login (every app)
+  turns it off and on with their own; the phone app tries `user_id` and then
+  that field. Its Employee User Permission has `hide_descendants`, or a
+  manager's birthday login would read everybody under them. The one thing
+  taken off the person's own login is the Emp Code as its user name, by a
+  column write that cannot reach the password, and only past `why_not`. **The
+  rule this replaced** (27 November, `2a4f959`) set the user name and password
+  of any login holding only employee roles to the Emp Code and the date of
+  birth, judged by roles — and the sales app is opened by flags on the User,
+  not a role, so 22 people's own passwords became their birthdays. There is no
+  Reset button any more. Settings → App users' Stop switches off the App Login
+  where there is one, never the person's own.
 - **Managers are tagged** (asked for by HR, 9 November 2026): a **Manager**
   tick on Create Employee's Role and reporting group, and on Employee Profile,
   stored as `Employee.custom_is_manager` (`install.py`, **not on the site until

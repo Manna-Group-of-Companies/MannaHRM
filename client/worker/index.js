@@ -110,9 +110,35 @@ export async function forward(request, site) {
 	return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
+/* The desk is not opened through this hostname (30 November 2026, asked for
+   by IT): the dashboard's address is the dashboard, and the desk is at the
+   site's own. `/app` and `/desk` stay forwarded for the one thing above —
+   `fetchCsrf` reading a token in the background — and only somebody *opening*
+   them, in the address bar or a link, is sent to the site's own address.
+
+   Told apart by the browser's own word for it, `Sec-Fetch-Mode: navigate`,
+   which a page cannot set on its own requests. A browser too old to send it
+   is judged by what it asks for: a page wants HTML, the token read does not.
+   This decides where a visit goes, not what anybody may do — the desk
+   applies the same permissions wherever it is opened. */
+const DESK_PATHS = ["/app", "/desk"];
+
+export function isDeskVisit(request) {
+	const { pathname } = new URL(request.url);
+	if (!DESK_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) return false;
+	const mode = request.headers.get("sec-fetch-mode");
+	if (mode) return mode === "navigate";
+	return (request.headers.get("accept") || "").includes("text/html");
+}
+
 export default {
 	fetch(request, env) {
-		return forSite(new URL(request.url).pathname)
+		const url = new URL(request.url);
+		if (isDeskVisit(request)) {
+			// Concatenated, for the reason `forward` gives.
+			return Response.redirect(new URL(env.ERP_URL).origin + url.pathname + url.search, 302);
+		}
+		return forSite(url.pathname)
 			? forward(request, env.ERP_URL)
 			: env.ASSETS.fetch(request);
 	},

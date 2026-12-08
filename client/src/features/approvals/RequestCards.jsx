@@ -1,5 +1,11 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { set, useApp } from "@/store";
+import { LWP, balanceOn, balanceType } from "@/api/cardbalance";
+import { cardPunchesVersion, onForgetCardPunches, onRecord, punchesAround } from "@/api/cardpunches";
+import { hhmm, loadShiftWindows } from "@/api/attendance";
+import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { reqId } from "@/features/approvals/queue";
+import { punchTime } from "@/features/approvals/decide";
 import { clock, dayOf, dmy, dmyTime, spanOf } from "@/lib/format";
 import { READ_ONLY } from "@/data/approvals";
 
@@ -90,12 +96,56 @@ function correctionFor(r) {
 	return ["Not stated", null];
 }
 
+/* The day's punches on record, for a time-correction card — see
+   api/cardpunches.js. undefined while asking, null when the site would not
+   say. A Refresh asks again, keeping what the card shows until the answer. */
+function useRecord(employee, day) {
+	const v = useSyncExternalStore(onForgetCardPunches, cardPunchesVersion);
+	const key = `${employee}|${day}`;
+	const [got, setGot] = useState({ key: "", rows: undefined });
+	useEffect(() => {
+		let live = true;
+		if (!employee || !day) { setGot({ key, rows: null }); return undefined; }
+		punchesAround(employee, day).then((rows) => { if (live) setGot({ key, rows }); });
+		return () => { live = false; };
+	}, [employee, day, key, v]);
+	return got.key === key ? got.rows : undefined;
+}
+
+/* What the line under Planned | Attended says about the record. */
+function recordSaid(rows, rec, at) {
+	if (rows === undefined) return "reading…";
+	if (rows === null) return "could not be read";
+	if (!rec.inAt && !rec.outAt) return "no punches";
+	return `IN ${rec.inAt ? at(rec.inAt) : "—"} · OUT ${rec.outAt ? at(rec.outAt) : "—"}`;
+}
+
 function AttRow({ r, kind }) {
 	const s = useApp();
 	const e = s.byName[r.employee] || {};
 	const shift = e.default_shift || null;
-	const planned = "—"; // the shift window; no Shift Type has times yet
-	const worked = spanOf(r.requested_in, r.requested_out);
+	const day = String(r.attendance_date || "").slice(0, 10);
+	/* The shift's own window, where its Shift Type has times: the Planned
+	   column, and which day a night shift's morning leaving belongs to. */
+	useEffect(() => { void loadShiftWindows(); }, []);
+	const win = (shift && (s.shiftWindows || {})[shift]) || null;
+	const plannedIn = (win && hhmm(win.start_time)) || "—";
+	const plannedOut = (win && hhmm(win.end_time)) || "—";
+	/* Attended: the time the correction asks for, bold; where it leaves a side
+	   alone, the punch already on record, plain (IT, 4 December 2026). Working
+	   is measured over the two together, as approving would leave the day. */
+	const rows = useRecord(r.employee, day);
+	const rec = onRecord(rows, day, () => win);
+	const askIn = punchTime(day, r.requested_in);
+	const askOut = punchTime(day, r.requested_out);
+	const worked = spanOf(askIn || rec.inAt, askOut || rec.outAt);
+	// A leaving the next morning — a night shift's — says so rather than reading as dawn.
+	const at = (t) => clock(t) + (String(t).slice(0, 10) > day ? " +1" : "");
+	const attended = (ask, have) => (ask
+		? <span className="att" title="Asked for in this correction">{at(ask)}</span>
+		: have
+			? <span className="rec" title="Already on record for the day">{at(have)}</span>
+			: <span className="att">—</span>);
 	const [what, tail] = correctionFor(r);
 
 	return (
@@ -114,12 +164,13 @@ function AttRow({ r, kind }) {
 						<span className="h">Planned</span>
 						<span className="h">Attended</span>
 						<span className="lab">In</span>
-						<span>{planned}</span>
-						<span className="att">{clock(r.requested_in)}</span>
+						<span>{plannedIn}</span>
+						{attended(askIn, rec.inAt)}
 						<span className="lab">Out</span>
-						<span>{planned}</span>
-						<span className="att">{clock(r.requested_out)}</span>
+						<span>{plannedOut}</span>
+						{attended(askOut, rec.outAt)}
 					</div>
+					<div className="onrec">On record: {recordSaid(rows, rec, at)}</div>
 					<div className="shift">
 						{r.company || e.company || ""}
 						{shift ? "-" + shift : <span className="muted"> — no shift set</span>}
@@ -150,10 +201,28 @@ function AttRow({ r, kind }) {
 	);
 }
 
+/* The site's balance for this card's leave, read when the card is drawn —
+   see api/cardbalance.js for why the application's own field is not used.
+   undefined while asking, null when the site would not say. */
+function useBalance(r) {
+	const type = balanceType(r.leave_type);
+	const day = String(r.from_date || "").slice(0, 10);
+	const [n, setN] = useState(undefined);
+	useEffect(() => {
+		let live = true;
+		setN(undefined);
+		if (!r.employee || !type || !day) { setN(null); return undefined; }
+		balanceOn(r.employee, type, day).then((v) => { if (live) setN(v); });
+		return () => { live = false; };
+	}, [r.employee, type, day]);
+	return n;
+}
+
 function LeaveRow({ r, kind }) {
 	const s = useApp();
 	const half = r.half_day ? " · half day" + (r.half_day_date ? " " + dmy(r.half_day_date) : "") : "";
 	const approver = r.leave_approver_name || r.leave_approver;
+	const bal = useBalance(r);
 
 	return (
 		<>
@@ -172,7 +241,9 @@ function LeaveRow({ r, kind }) {
 						<span className="h">Balance</span>
 						<span className="lab">Leave</span>
 						<span className="att">{r.total_leave_days == null ? "—" : r.total_leave_days}</span>
-						<span>{r.leave_balance == null ? "—" : r.leave_balance}</span>
+						<span title={r.leave_type === LWP ? "Casual Leave left" : undefined}>
+							{bal === undefined ? "…" : bal === null ? "—" : r.leave_type === LEAVE_TYPE_NAME ? `${bal} CL` : bal}
+						</span>
 					</div>
 					<div className="shift">{r.company || s.byName[r.employee]?.company || ""}</div>
 				</div>

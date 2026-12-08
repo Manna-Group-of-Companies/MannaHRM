@@ -1095,3 +1095,94 @@ def field_access_problem(text):
 		if not isinstance(rows, dict) or any(v not in FIELD_ACCESS_LEVELS for v in rows.values()):
 			return "Employee Field Access may only say \"read\" or \"hidden\", under " + form + "."
 	return ""
+
+
+# ------------------------------------------------------- punches sent later ---
+
+#: A phone that had no signal keeps the punch and sends it when it can. The
+#: site normally stamps a phone punch with *its own* "now" (checkin.py), which
+#: for a punch sent hours later would be the wrong time — so a queued punch
+#: carries this marker on its `device_id` and is allowed to keep the time it
+#: was made, within the limit below.
+QUEUED_DEVICE_SUFFIX = "-Q"
+
+#: How old a queued punch may be and still keep its time. Past it the time is
+#: not trusted: it becomes "now" like any other phone punch, and the person is
+#: told to ask for a correction (the app does not send a punch this old).
+QUEUED_PUNCH_MAX_HOURS = 48
+
+#: How far past "now" a queued time may be and still be taken as made. A phone
+#: clock a few minutes ahead is not a lie; a time hours ahead is, and gets "now".
+QUEUED_PUNCH_SKEW_MINUTES = 5
+
+
+def is_queued_device(device_id):
+	"""Whether a `device_id` is a phone punch that was kept and sent later."""
+	return str(device_id or "").strip().endswith(QUEUED_DEVICE_SUFFIX)
+
+
+def queued_punch_time(requested, now, max_hours=QUEUED_PUNCH_MAX_HOURS):
+	"""The time a queued punch keeps, or None when it must take `now`.
+
+	Errors round the safe way: a punch made while offline is the one thing this
+	exists to keep, so a time that is plausible is kept as made — and one that
+	is missing, in the future or older than `max_hours` is not believed, and the
+	caller stamps it `now` (what a phone punch gets anyway). Never refused here:
+	refusing somebody who did turn up is the expensive mistake.
+	"""
+	if requested is None:
+		return None
+	age = now - requested
+	if age.total_seconds() < -QUEUED_PUNCH_SKEW_MINUTES * 60:
+		return None
+	if age.total_seconds() > max_hours * 3600:
+		return None
+	# A few minutes ahead of the clock is clipped to it, never kept in the future.
+	return min(requested, now)
+
+
+# ------------------------------------------------------------ missed punch ---
+
+
+def shift_is_over(on_date, shift_end, now):
+	"""Has the day a punch belongs to finished, so a missing punch is missing?
+
+	The shift's own end when the punch had a shift; otherwise the end of the
+	calendar day. A night that started yesterday is still running at 06:00, and
+	its one punch is not missing yet."""
+	now = _as_datetime(now)
+	if shift_end:
+		return _as_datetime(shift_end) < now
+	day = _as_date(on_date)
+	return day is not None and day < now.date()
+
+
+def _as_datetime(value):
+	if isinstance(value, datetime):
+		return value
+	return datetime.fromisoformat(str(value)[:19])
+
+
+# ------------------------------------------------------------- week offs ---
+
+
+def sundays_are_week_off(rows):
+	"""Holiday rows as the app and the website should show them: a Sunday is
+	always a week off, never a holiday (asked for by HR, 26 November 2026).
+
+	Every Sunday on the group's list already carries `weekly_off`, but a
+	festival that falls on a Sunday, typed in as a holiday, would otherwise be
+	shown as one. Each row comes back as {holiday_date, description,
+	weekly_off}; the date as `YYYY-MM-DD`.
+	"""
+	out = []
+	for r in rows or ():
+		d = r.get("holiday_date")
+		day = d if isinstance(d, date) else date.fromisoformat(str(d)[:10])
+		sunday = day.weekday() == 6
+		out.append({
+			"holiday_date": day.isoformat(),
+			"description": r.get("description") or ("Sunday" if sunday else "Holiday"),
+			"weekly_off": 1 if sunday or int(r.get("weekly_off") or 0) else 0,
+		})
+	return out

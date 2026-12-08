@@ -163,13 +163,13 @@ describe("late coming and early going on the register", () => {
 		const day1 = row.querySelectorAll("td.rgc")[0];
 		expect(day1.classList.contains("late")).toBe(true);
 		expect(day1.classList.contains("early")).toBe(true);
-		expect(day1.getAttribute("title")).toContain("Late 0:20");
-		expect(day1.getAttribute("title")).toContain("Early out 0:25");
+		expect(day1.getAttribute("title")).toContain("Late 20m");
+		expect(day1.getAttribute("title")).toContain("Early out 25m");
 
 		const tots = row.querySelectorAll("td.tot");
 		const early = tots[tots.length - 1];
 		expect(early.textContent).toBe("1");
-		expect(early.getAttribute("title")).toBe("0:25 early in all");
+		expect(early.getAttribute("title")).toBe("25m early in all");
 
 		/* And the key says what the two corners mean. */
 		const key = view.container.querySelector(".rgkey").textContent;
@@ -198,9 +198,14 @@ describe("Late By and Early Out on one person's month", () => {
 
 		const late = view.container.querySelectorAll(".rtflag.late");
 		const early = view.container.querySelectorAll(".rtflag.early");
-		expect([...late].map((x) => x.textContent)).toEqual(["0:20"]);
-		expect([...early].map((x) => x.textContent)).toEqual(["0:25"]);
-		expect(late[0].getAttribute("title")).toBe("Late by 0:20");
-		expect(early[0].getAttribute("title")).toBe("Left 0:25 early");
+		expect([...late].map((x) => x.textContent)).toEqual(["20m"]);
+		expect([...early].map((x) => x.textContent)).toEqual(["25m"]);
+		expect(late[0].getAttribute("title")).toBe("Late by 20m");
+		expect(early[0].getAttribute("title")).toBe("Left 25m early");
+	});
+
+	it("says hours and minutes in words, so 4h 30m and 18m cannot be read the same way", async () => {
+		const { minutesText } = await import("@/lib/roster");
+		expect([270, 18, 120, 61, 0, -5].map(minutesText)).toEqual(["4h 30m", "18m", "2h", "1h 1m", "", ""]);
 	});
 });

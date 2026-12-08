@@ -46,11 +46,6 @@ vi.mock("@/api/client", async (importOriginal) => {
 	};
 });
 
-vi.mock("@/data/approver", () => ({
-	ATTENDANCE_APPROVER: "hr@example.invalid",
-	isAttendanceApprover: (u) => u === "hr@example.invalid",
-}));
-
 vi.mock("@/api/load", async (importOriginal) => ({
 	...(await importOriginal()),
 	load: () => Promise.resolve(),
@@ -126,6 +121,23 @@ describe("who may decide", () => {
 
 	it("lets anybody else through", () => {
 		expect(notYours(REQ, "hr@example.invalid", "HR-EMP-00009")).toBe("");
+	});
+
+	/* IT, 4 December 2026: the HR office enters corrections for other people
+	   and is also the desk that decides them. That one login, and no other. */
+	it("lets the HR office login decide a correction it raised", () => {
+		expect(notYours({ ...REQ, owner: "hr@mannarubber.com" }, "hr@mannarubber.com", "")).toBe("");
+		expect(notYours({ ...REQ, owner: "HR@MannaRubber.com" }, "HR@MannaRubber.com", "")).toBe("");
+	});
+
+	it("keeps every other login to the second-person rule", () => {
+		expect(notYours({ ...REQ, owner: "hr2@mannarubber.com" }, "hr2@mannarubber.com", "")).toMatch(/You raised this/);
+		expect(notYours({ ...REQ, owner: "hr@example.invalid" }, "hr@example.invalid", "")).toMatch(/You raised this/);
+	});
+
+	it("still refuses the HR office login its own attendance", () => {
+		expect(notYours({ ...REQ, owner: "hr@mannarubber.com" }, "hr@mannarubber.com", "HR-EMP-00002"))
+			.toMatch(/your own attendance/);
 	});
 });
 
@@ -210,6 +222,21 @@ describe("approving a correction", () => {
 		const res = await decideCorrection({ ...REQ, status: "Approved" }, "Approve");
 		expect(res.ok).toBe(false);
 		expect(calls.wrote).toHaveLength(0);
+	});
+
+	it("refuses the login that raised it before writing anything", async () => {
+		const res = await decideCorrection({ ...REQ, owner: "hr@example.invalid" }, "Approve");
+		expect(res.ok).toBe(false);
+		expect(res.msg).toMatch(/You raised this/);
+		expect(calls.wrote).toHaveLength(0);
+	});
+
+	it("lets the HR office login approve a correction it raised", async () => {
+		set({ user: "hr@mannarubber.com" });
+		const res = await decideCorrection({ ...REQ, owner: "hr@mannarubber.com" }, "Approve");
+		expect(res.ok).toBe(true);
+		expect(calls.wrote[0][2]).toMatchObject({ status: "Approved", decided_by: "hr@mannarubber.com" });
+		expect(calls.made).toHaveLength(2);
 	});
 
 	it("refuses the approver's own attendance before writing anything", async () => {
@@ -314,12 +341,18 @@ describe("a decision is seen on Attendance Regularization without a refresh", ()
 	});
 });
 
-describe("only the named approver decides", () => {
-	it("refuses anybody else before writing anything", async () => {
-		set({ user: "clerk@example.invalid" });
-		const res = await decideCorrection({ ...REQ, owner: "priya@example.invalid" }, "Approve");
+describe("the employee's own company and group HR decide, nobody else", () => {
+	it("refuses a login from another company before writing anything", async () => {
+		set({ user: "clerk@example.invalid", companies: [{ name: "Elsewhere Ltd" }], regScope: null });
+		const res = await decideCorrection({ ...REQ, company: "Manna Rubber" }, "Approve");
 		expect(res.ok).toBe(false);
-		expect(res.msg).toContain("Only hr@example.invalid approves");
+		expect(res.msg).toContain("Manna Rubber");
 		expect(calls.wrote).toHaveLength(0);
+	});
+
+	it("lets that company's own login decide, not only the administrator", async () => {
+		set({ user: "mannarubber@example.invalid", companies: [{ name: "Manna Rubber" }], regScope: null });
+		const res = await decideCorrection({ ...REQ, company: "Manna Rubber" }, "Reject");
+		expect(res.ok).toBe(true);
 	});
 });

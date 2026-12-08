@@ -26,6 +26,23 @@ describe("the leave ledger, added up to the As On Date", () => {
 		expect(got.get(lvbKey("E1", CL))).toEqual({ assigned: 1, carried: 0, expired: 0 });
 	});
 
+	it("nets a correction into Assigned rather than calling it Expired", () => {
+		// Factor HR's opening balances, 30 November 2026: two months credited on
+		// the site that Factor HR had already paid out, taken back.
+		const got = ledgerUpTo([e("2026-10-01", 1), e("2026-11-01", 1), e("2026-11-30", -2)], "2026-11-30");
+		expect(got.get(lvbKey("E1", CL))).toEqual({ assigned: 0, carried: 0, expired: 0 });
+	});
+
+	it("nets a deducting Leave Adjustment into Assigned too", () => {
+		const got = ledgerUpTo([e("2026-10-01", 3), e("2026-10-05", -1, { transaction_type: "Leave Adjustment" })], "2026-10-31");
+		expect(got.get(lvbKey("E1", CL))).toEqual({ assigned: 2, carried: 0, expired: 0 });
+	});
+
+	it("still counts an encashment with Expired, so the columns add up to the balance", () => {
+		const got = ledgerUpTo([e("2026-10-01", 3), e("2026-10-20", -1, { transaction_type: "Leave Encashment" })], "2026-10-31");
+		expect(got.get(lvbKey("E1", CL))).toEqual({ assigned: 3, carried: 0, expired: 1 });
+	});
+
 	it("answers an empty map for a ledger the site refused", () => {
 		expect(ledgerUpTo(null, "2026-09-01").size).toBe(0);
 	});
@@ -81,6 +98,12 @@ describe("one month of leave, for Leave Monthly Availed", () => {
 		expect(monthLeave(credits, lwp, "2026-08").get(lvbKey("E1", "Leave Without Pay")))
 			.toEqual({ brought: null, earned: null, availed: 1, lapsed: null, available: null });
 		expect(monthLeave(credits, lwp, "2026-09").has(lvbKey("E1", "Leave Without Pay"))).toBe(false);
+	});
+
+	it("shows a month's correction in Earned, not Lapsed, and still ends on the report's balance", () => {
+		const ledger = [e("2026-10-01", 1), e("2026-11-01", 1), e("2026-11-30", -2)];
+		expect(monthLeave(ledger, [], "2026-11").get(lvbKey("E1", CL)))
+			.toEqual({ brought: 1, earned: -1, availed: 0, lapsed: 0, available: 0 });
 	});
 
 	it("has no row for a month before anything was allocated", () => {

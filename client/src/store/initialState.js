@@ -81,6 +81,9 @@ const initial = {
 	regDoctype: "Employee Attendance Regularization",
 	/* The site's reason when the approval queue could not be read at all. */
 	regQueueErr: "",
+	/** Whose corrections this login decides, from the site — see
+	    lib/correctionscope.js. `null` when the site has not said. */
+	regScope: null,
 
 	/* ---- connection ---- */
 	conn: "connecting…",
@@ -214,6 +217,11 @@ const initial = {
 	    A box typed back to what the site says drops out of here again, so the
 	    count on the bar is what Save would actually write. */
 	profdraft: {},
+	/** The employee `profdraft` belongs to: a draft is only ever drawn on the
+	    record it was typed on. */
+	profFor: "",
+	/** The session ended by itself, so the sign-in form says the work is kept. */
+	signedOut: false,
 	/** What the last save said. The site's own words on a refusal — a Link that
 	    names nothing, a permission — because those are the half of a failure
 	    somebody can act on. */
@@ -303,7 +311,7 @@ const initial = {
 	    Print, PDF and Word are handed. */
 	ddaDoc: "",
 	/** Daily Detail's range, as read on Generate — see api/attendance.js loadDda. */
-	ddaData: { key: "", state: "", err: "", attendance: [], punches: [], leave: [] },
+	ddaData: { key: "", state: "", err: "", attendance: [], punches: [], leave: [], overtime: [] },
 
 	/* Factor HR's Salary Master is one person at a time, like their
 	   regularization screen — who is picked is state, not a scroll position.

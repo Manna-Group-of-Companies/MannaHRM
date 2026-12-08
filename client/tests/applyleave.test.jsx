@@ -151,6 +151,16 @@ describe("the page", () => {
 		expect(view.container.textContent).toMatch(/saved as HR-LAP-2026-00001, Open/);
 	});
 
+	it("a_half_day_the_site_filed_as_leave_without_pay_is_said_as_that", async () => {
+		// manna_hr/halfday.py: a half day with no Casual Leave left is saved as Leave Without Pay
+		creates = (label, doc) => Promise.resolve({ name: "HR-LAP-2026-00001", ...doc, leave_type: "Leave Without Pay" });
+		patch("apply", { ...FORM, fromval: "0.5f" });
+		const view = draw();
+		await submit(view);
+		expect(view.container.textContent).toMatch(/saved as HR-LAP-2026-00001, Open, as Leave Without Pay — not enough Casual Leave left/);
+		expect(getState().approvals.leave.at(-1).leave_type).toBe("Leave Without Pay");
+	});
+
 	it("the_raised_application_lands_in_the_approvals_leave_queue", async () => {
 		patch("apply", FORM);
 		await submit(draw());
@@ -574,26 +584,25 @@ describe("giving the monthly leave", () => {
 		set({ applyBal: { rows: [] } });
 		const c = page();
 		expect(c.getByRole("button", { name: `Give ${emp().employee_name} monthly leave` })).toBeTruthy();
-		expect(c.getByRole("button", { name: /Give office staff, supervisors and drivers \(\d+\) monthly leave/ })).toBeTruthy();
+		expect(c.getByRole("button", { name: /Give everybody ticked for it \(\d+\) monthly leave/ })).toBeTruthy();
 	});
 
-	/* HR, 2 October 2026: office staff, supervisors and drivers only. The
-	   fixture's Operator is none of them; its Accountant and Supervisor are. */
+	/* Whoever is ticked for Casual Leave (25 November 2026). The fixture's
+	   Operator is not; its Accountant and Supervisor are. */
 	it("an_operator_is_told_casual_leave_is_not_theirs_and_offered_no_button_of_their_own", () => {
 		patch("apply", { emp: "HR-EMP-00001" });
 		set({ applyBal: { rows: [] } });
 		const c = page();
 		expect(c.queryByRole("button", { name: `Give ${emp("HR-EMP-00001").employee_name} monthly leave` })).toBeNull();
 		expect(c.container.querySelector(".lvbal").textContent)
-			.toContain("(Operator) gets no Casual Leave — it is only for office staff, supervisors and drivers");
+			.toContain("is not ticked for Casual Leave");
 	});
 
 	it("the_everyone_button_counts_only_the_people_it_will_give_leave_to", () => {
 		patch("apply", { emp: PRIYA });
 		set({ applyBal: { rows: [] } });
-		const n = getState().employees.filter((e) => e.status === "Active"
-			&& ["Accountant", "Supervisor"].includes(e.designation)).length;
-		expect(page().getByRole("button", { name: `Give office staff, supervisors and drivers (${n}) monthly leave` }))
+		const n = getState().employees.filter((e) => e.status === "Active" && Number(e.custom_casual_leave) === 1).length;
+		expect(page().getByRole("button", { name: `Give everybody ticked for it (${n}) monthly leave` }))
 			.toBeTruthy();
 	});
 
@@ -602,7 +611,7 @@ describe("giving the monthly leave", () => {
 		set({ applyBal: { rows: [] } });
 		const view = page();
 		await act(async () => { fireEvent.click(view.getByRole("button", { name: "Save" })); });
-		expect(view.container.textContent).toMatch(/only for office staff, supervisors and drivers/);
+		expect(view.container.textContent).toMatch(/is not ticked for Casual Leave/);
 		expect(calls.made).toEqual([]);
 	});
 

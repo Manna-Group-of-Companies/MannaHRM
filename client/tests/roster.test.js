@@ -265,9 +265,9 @@ describe("the month", () => {
 		expect(dayOn(out, "2026-08-15").holiday).toBe("Independence Day");
 	});
 
-	it("reads a worked Sunday as OT, and still counts it as the full day it is", () => {
-		/* HR, 8 December 2026: a label for everybody, not a rule. The day adds
-		   no OT hours and stays in the Fullday count Payable is read beside. */
+	it("reads a worked Sunday as OT, and still counts it as the week off it is", () => {
+		/* HR, 8 December 2026: a word for everybody, not a rule. The day adds
+		   no OT hours and stays the week off it has been since 26 November. */
 		const out = monthRoster({
 			...base,
 			holidays: [{ holiday_date: "2026-08-02", description: "Sunday", weekly_off: 1 }],
@@ -278,9 +278,9 @@ describe("the month", () => {
 		expect(sun.offWorked).toBe(true);
 		expect(registerCode(sun)).toBe("OT");
 		expect(stateOf(sun).label).toBe("Sunday OT");
-		expect(sun.display).toBe("full");
+		expect(sun.display).toBe("weekoff");
 		expect(sun.otMin).toBe(0);
-		expect(out.counts.full).toBe(2);
+		expect(out.counts.full).toBe(1);
 		expect(out.counts.offWorked).toBe(1);
 		expect(registerCode(dayOn(out, "2026-08-03"))).toBe("P");
 	});
@@ -336,7 +336,9 @@ describe("the month", () => {
 		/* Treating a missing record as an absence would mark the whole group
 		   absent at nine in the morning. */
 		const out = monthRoster({ ...base, today: "2026-08-10" });
-		expect(dayOn(out, "2026-08-09").display).toBe("absent");
+		expect(dayOn(out, "2026-08-08").display).toBe("absent");
+		// 9 Aug 2026 is a Sunday: the week off, never an absence (26 Nov 2026).
+		expect(dayOn(out, "2026-08-09").display).toBe("weekoff");
 		expect(dayOn(out, "2026-08-10").display).toBe("unmarked");
 		expect(dayOn(out, "2026-08-20").display).toBe("unmarked");
 	});
@@ -370,7 +372,19 @@ describe("the month", () => {
 	it("survives a month the site answered nothing for", () => {
 		const out = monthRoster({ ...base, punches: null, leave: null, holidays: null, corrections: null });
 		expect(out.rows).toHaveLength(31);
-		expect(out.counts.absent).toBe(31);
+		// August 2026 has five Sundays, each the week off even with no list.
+		expect(out.counts.absent).toBe(26);
+		expect(out.rows.filter((r) => r.display === "weekoff")).toHaveLength(5);
+	});
+
+	it("shows a Sunday somebody worked as the week off, with their punches on it", () => {
+		const out = monthRoster({ ...base, punches: [
+			{ employee: "HR-EMP-1", time: "2026-08-16 09:00:00", log_type: "IN" },
+			{ employee: "HR-EMP-1", time: "2026-08-16 17:00:00", log_type: "OUT" },
+		] });
+		const sun = dayOn(out, "2026-08-16");
+		expect(sun.display).toBe("weekoff");
+		expect([String(sun.inAt).slice(11, 16), String(sun.outAt).slice(11, 16)]).toEqual(["09:00", "17:00"]);
 	});
 });
 

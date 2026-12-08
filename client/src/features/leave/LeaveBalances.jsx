@@ -83,7 +83,7 @@ export function lvbRows(s) {
 /** What the file says under the table. Which half is missing depends on what
     the site answered, and the note says which rather than one thing always. */
 const lvbNote = (s) => (s.lvbLedger
-	? "Assigned and Carried Fwd are the allocations on the site's leave ledger up to the As On Date; "
+	? "Assigned and Carried Fwd are the allocations on the site's leave ledger up to the As On Date, less any correction to them; "
 		+ "Expired is what lapsed. Availed is approved leave, clipped at the As On Date. "
 		+ "Balance = Assigned + Carried Fwd − Expired − Availed, and is blank for a type never allocated."
 	: "Assigned, Carried Fwd, Expired and Balance are blank because the site's leave ledger could not be "
