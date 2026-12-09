@@ -2,7 +2,7 @@ import { apiCreate, apiWrite, listAll } from "@/api/client";
 import { load, REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy } from "@/lib/format";
-import { supersededBy } from "@/lib/punchedit";
+import { endsNextDay, nextDay, ownPunches, supersededBy } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { queueScope, whyNotDecide } from "@/lib/correctionscope";
 import { afterCorrection, giveBack } from "@/api/absencerule";
@@ -170,9 +170,10 @@ export function afterDecision(queue, name, { reload = true } = {}) {
  * @param {object} r the request as the queue holds it
  * @param {"Approve"|"Reject"} action
  * @param {string} [note] the decision note, shown back to the employee
+ * @param {{reload?: boolean}} [opts] `reload: false` leaves reading the queue back to the caller
  * @returns {Promise<{ok: boolean, msg: string, persisted: boolean}>}
  */
-export async function decideCorrection(r, action, note) {
+export async function decideCorrection(r, action, note, { reload = true } = {}) {
 	const s = getState();
 	const dt = s.regDoctype || REG_DOCTYPE;
 	const user = s.user || "";
@@ -212,7 +213,7 @@ export async function decideCorrection(r, action, note) {
 	if (!res.ok) return fail(`The site refused to ${verb} ${r.name}: ${res.error || "no reason given"}.`);
 
 	if (!approve) {
-		afterDecision("attendance", r.name);
+		afterDecision("attendance", r.name, { reload });
 		return { ok: true, persisted: true, msg: `${r.name} rejected. Nothing was written to attendance.` };
 	}
 
@@ -231,9 +232,54 @@ export async function decideCorrection(r, action, note) {
 	const w = await writeCorrection(r, user);
 	if (!w.ok) return undo(w.error);
 
-	afterDecision("attendance", r.name);
+	afterDecision("attendance", r.name, { reload });
 	return { ok: true, persisted: true, msg: `${r.name} approved. ${correctionSummary(w, day)}` };
 }
+
+/**
+ * Decide several requests one after another — Bulk Approve / Reject on the
+ * Leave and Attendance tabs (HR, 9 December 2026).
+ *
+ * Each goes through `decideOne` — the same call the card's tick or cross
+ * makes — so the site checks each one on its own and each says what it wrote.
+ * A refusal stops nothing: the rest are still decided, and every refusal is
+ * named with its reason. The queues are read back once, after the last one.
+ *
+ * @param {(r: object, action: string, note: string, opts: {reload: boolean}) => Promise<{ok: boolean, msg: string}>} decideOne
+ * @param {object[]} rows
+ * @param {"Approve"|"Reject"} action
+ * @param {string} [note] one note, for every one
+ * @param {(done: number, total: number) => void} [progress]
+ * @param {string} [noun] what one of them is called, for the summary
+ * @returns {Promise<{done: string[], failed: {name: string, who: string, msg: string}[], msg: string}>}
+ */
+export async function decideMany(decideOne, rows, action, note, progress, noun = "request") {
+	const list = (rows || []).filter(Boolean);
+	const done = [];
+	const failed = [];
+	for (let i = 0; i < list.length; i++) {
+		const r = list[i];
+		const res = await decideOne(r, action, note, { reload: false });
+		if (res.ok) done.push(r.name);
+		else failed.push({ name: r.name || "", who: r.employee_name || r.employee || "", msg: res.msg });
+		if (progress) progress(i + 1, list.length);
+	}
+	if (done.length) {
+		forgetAttendanceReads();
+		void load().catch(() => {});
+	}
+	const verb = action === "Approve" ? "approved" : "rejected";
+	const msg = (done.length ? `${done.length} ${noun}${done.length === 1 ? "" : "s"} ${verb}. ` : "")
+		+ (failed.length
+			? `${failed.length} not ${verb}: ` + failed.map((f) => `${f.who || f.name} — ${f.msg}`).join(" ")
+			: "")
+		+ (!list.length ? `Nothing selected — tick the ${noun}s first.` : "");
+	return { done, failed, msg: msg.trim() };
+}
+
+/** Bulk Approve / Reject on the Attendance tab: each correction as its own tick would. */
+export const decideCorrections = (rows, action, note, progress) =>
+	decideMany(decideCorrection, rows, action, note, progress, "attendance correction");
 
 /**
  * Write the punches a decided correction records, and set aside the ones they
@@ -246,9 +292,11 @@ export async function decideCorrection(r, action, note) {
  *
  * @param {object} r  the correction: `employee`, `attendance_date`, `requested_in`, `requested_out`
  * @param {string} user  who decided it, for the punch's `device_id`
+ * @param {{night?: boolean}} [opts] `night`: the person's shift ends the next day — read from
+ *        their shift when not given (`nightShiftOf`)
  * @returns {Promise<{ok: boolean, error?: string, made: object[], kept: object[], setAside: object[], stuck: string[], marked: object[], leave: object|null}>}
  */
-export async function writeCorrection(r, user) {
+export async function writeCorrection(r, user, opts = {}) {
 	const day = String(r.attendance_date || "").slice(0, 10);
 	const wanted = punchesFor(r);
 	const made = [];
@@ -311,9 +359,16 @@ export async function writeCorrection(r, user) {
 	   are right, and the old one is named for HR. */
 	const inAt = (wanted.find((p) => p.log_type === "IN") || {}).time || "";
 	const outAt = (wanted.find((p) => p.log_type === "OUT") || {}).time || "";
+	/* The work day's own punches (lib/punchedit.js `ownPunches`, 9 December
+	   2026): on a night, the evening of the day and the next morning — never
+	   the morning of the day, which is the night before's leaving. Reading the
+	   calendar date set that one aside, and the day before lost its out. */
+	const night = opts.night ?? nightShiftOf(r.employee);
 	const dayPunches = await listAll("Employee Checkin", ["name", "time", "log_type", "skip_auto_attendance", "device_id"],
-		[["employee", "=", r.employee], ["time", ">=", day + " 00:00:00"], ["time", "<=", day + " 23:59:59"]])
+		[["employee", "=", r.employee], ["time", ">=", day + " 00:00:00"],
+			["time", "<=", (night || outAt.slice(0, 10) > day ? nextDay(day) : day) + " 23:59:59"]])
 		.then(byMachine)
+		.then((rows) => ownPunches(day, rows, inAt, night))
 		.catch(() => null);
 	const setAside = [];
 	const stuck = [];
@@ -345,6 +400,15 @@ export async function writeCorrection(r, user) {
 	   the server; this page never writes Attendance, so it says so instead. */
 
 	return { ok: true, made, restored, kept: wanted.filter((p) => !made.includes(p) && !restored.includes(p)), setAside, stuck, marked, leave };
+}
+
+/** Whether `employee`'s shift ends the next day — a night shift — as far as
+    the shift windows read so far say. Unknown is a day shift: the calendar
+    date, as before 9 December 2026. */
+export function nightShiftOf(employee) {
+	const s = getState();
+	const shift = ((s.byName || {})[employee] || {}).default_shift || "";
+	return endsNextDay((s.shiftWindows || {})[shift] || null);
 }
 
 /** What the office absence rule did after a correction, as one sentence, or "". */

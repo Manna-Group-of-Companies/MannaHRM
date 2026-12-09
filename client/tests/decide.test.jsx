@@ -4,7 +4,8 @@ import { Provider } from "react-redux";
 
 import Approvals from "@/features/approvals/Approvals";
 import {
-	decideCorrection, localStamp, missingPunches, notYours, punchTime, punchesFor, regDevice,
+	decideCorrection, decideCorrections, localStamp, writeCorrection, missingPunches, notYours, punchTime,
+	punchesFor, regDevice,
 } from "@/features/approvals/decide";
 import { store, set, resetStore, getState } from "@/store";
 import { loadedState } from "./fixture";
@@ -354,5 +355,107 @@ describe("the employee's own company and group HR decide, nobody else", () => {
 		set({ user: "mannarubber@example.invalid", companies: [{ name: "Manna Rubber" }], regScope: null });
 		const res = await decideCorrection({ ...REQ, company: "Manna Rubber" }, "Reject");
 		expect(res.ok).toBe(true);
+	});
+});
+
+/* Bulk Approve / Reject on the Attendance tab (HR, 9 December 2026): each
+   correction decided as its own tick would, one refusal stopping none. */
+const REQ2 = { ...REQ, name: "HR-REG-2026-00002", employee_name: "Priya Menon",
+	attendance_date: "2026-09-11", requested_in: "2026-09-11 08:30:00", requested_out: "" };
+const REQ3 = { ...REQ, name: "HR-REG-2026-00003", attendance_date: "2026-09-12",
+	requested_in: "", requested_out: "2026-09-12 17:30:00" };
+
+describe("deciding corrections in bulk", () => {
+	it("approves each one with its own punches and counts them", async () => {
+		const res = await decideCorrections([REQ, REQ2, REQ3], "Approve");
+		expect(calls.wrote.filter((c) => c[0] === REG).map((c) => [c[1], c[2].status])).toEqual([
+			["HR-REG-2026-00001", "Approved"], ["HR-REG-2026-00002", "Approved"], ["HR-REG-2026-00003", "Approved"],
+		]);
+		expect(calls.made.map((c) => `${c[1].log_type} ${c[1].time}`)).toEqual([
+			"IN 2026-09-10 16:10:00", "OUT 2026-09-10 18:00:00", "IN 2026-09-11 08:30:00", "OUT 2026-09-12 17:30:00",
+		]);
+		expect(calls.made.some((c) => c[0] === "Attendance")).toBe(false);
+		expect(res.msg).toBe("3 attendance corrections approved.");
+	});
+
+	it("goes on past a refusal and names it with the site's reason", async () => {
+		writes = (label, name) => Promise.resolve(name === "HR-REG-2026-00002"
+			? { ok: false, error: "Attendance for September is submitted" } : { ok: true });
+		const res = await decideCorrections([REQ, REQ2, REQ3], "Reject", "duplicate");
+		expect(res.done).toEqual(["HR-REG-2026-00001", "HR-REG-2026-00003"]);
+		expect(res.failed.map((f) => f.name)).toEqual(["HR-REG-2026-00002"]);
+		expect(res.msg).toContain("2 attendance corrections rejected.");
+		expect(res.msg).toContain("Attendance for September is submitted");
+		expect(calls.made).toHaveLength(0);
+	});
+});
+
+describe("Bulk Approve / Reject on the Attendance tab", () => {
+	const draw = () => {
+		set({ section: "dashboard", apptab: "attendance",
+			approvals: { ...getState().approvals, attendance: [REQ, REQ2, REQ3] } });
+		return render(<Provider store={store}><Approvals /></Provider>);
+	};
+	const button = (view, text) => [...view.container.querySelectorAll('[role="dialog"] button')]
+		.find((b) => b.textContent.includes(text));
+	const openBulk = (view) => fireEvent.change(
+		view.container.querySelector('select[aria-label="Bulk action"]'), { target: { value: "decide" } });
+
+	it("lists the selection with the punches it will write, and writes nothing yet", async () => {
+		const view = draw();
+		await act(async () => { set({ appsel: new Set([REQ.name, REQ3.name]) }); });
+		await act(async () => { openBulk(view); });
+		const dlg = view.container.querySelector('[role="dialog"]');
+		expect(dlg.textContent).toContain("Bulk Approve / Reject — Attendance");
+		expect(dlg.textContent).toContain("2 attendance corrections selected.");
+		expect(dlg.textContent).toContain("IN 16:10, OUT 18:00");
+		expect(dlg.textContent).toContain("OUT 17:30");
+		expect(dlg.textContent).not.toContain("HR-REG-2026-00002");
+		expect(calls.wrote).toHaveLength(0);
+	});
+
+	it("approves every selected one and closes", async () => {
+		const view = draw();
+		await act(async () => {
+			view.container.querySelector('input[aria-label="Select everything shown"]').click();
+		});
+		await act(async () => { openBulk(view); });
+		await act(async () => { button(view, "✓ Approve 3").click(); });
+		expect(calls.wrote.filter((c) => c[0] === REG)).toHaveLength(3);
+		expect(view.container.querySelector('[role="dialog"]')).toBeNull();
+		expect(view.container.textContent).toContain("3 attendance corrections approved.");
+		expect(getState().appsel.size).toBe(0);
+	});
+});
+
+/* A night shift's punch-out (HR, 9 December 2026): writing 3 Dec's out on the
+   4 Dec morning must not set aside 04:31 on 3 Dec — 2 Dec's leaving. */
+describe("a night shift's punch-out leaves the night before alone", () => {
+	const rows = [
+		{ name: "PREV-OUT", time: "2026-12-03 04:31:00", log_type: "OUT", skip_auto_attendance: 0 },
+		{ name: "IN-3", time: "2026-12-03 20:36:00", log_type: "IN", skip_auto_attendance: 0 },
+	];
+	const night = { employee: "HR-EMP-00002", attendance_date: "2026-12-03",
+		requested_in: "2026-12-03 20:36:00", requested_out: "2026-12-04 04:30:00" };
+
+	it("writes the out and sets nothing aside for somebody on a night shift", async () => {
+		lists = (label) => Promise.resolve(label === "Employee Checkin" ? rows : []);
+		const w = await writeCorrection(night, "hr@example.invalid", { night: true });
+		expect(w.ok).toBe(true);
+		expect(calls.made.map((c) => `${c[1].log_type} ${c[1].time}`)).toEqual(["OUT 2026-12-04 04:30:00"]);
+		expect(calls.wrote.filter((c) => c[0] === "Employee Checkin")).toEqual([]);
+		// It read the next morning too.
+		const read = byLabel("Employee Checkin").find((c) => c[1].some((f) => f[1] === "<="));
+		expect(read[1].find((f) => f[1] === "<=")[2]).toBe("2026-12-04 23:59:59");
+	});
+
+	it("knows the night shift from the person's shift when not told", async () => {
+		lists = (label) => Promise.resolve(label === "Employee Checkin" ? rows : []);
+		set({
+			byName: { ...getState().byName, "HR-EMP-00002": { ...(getState().byName["HR-EMP-00002"] || {}), default_shift: "N2" } },
+			shiftWindows: { N2: { name: "N2", start_time: "20:30:00", end_time: "04:30:00" } },
+		});
+		await writeCorrection(night, "hr@example.invalid");
+		expect(calls.wrote.filter((c) => c[0] === "Employee Checkin")).toEqual([]);
 	});
 });

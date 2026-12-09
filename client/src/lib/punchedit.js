@@ -114,6 +114,51 @@ export function endsNextDay(window) {
 }
 
 /**
+ * The punches that belong to the work day `day` — what an edit or an approval
+ * of that day may read and set aside (HR, 9 December 2026).
+ *
+ * A night shift's day is not its calendar date. 3 Dec on 20:30–04:30 starts
+ * at 20:36 on 3 Dec and ends the morning of 4 Dec; the 04:30 punch on the
+ * morning of 3 Dec is **2 Dec's** leaving. Reading the calendar date, saving
+ * 3 Dec's punch-out set that one aside too, and 2 Dec lost its out — "when I
+ * change a punch-out, the other punch-outs change".
+ *
+ * So for somebody on a night shift (`night`: their shift ends the next day,
+ * `endsNextDay`), the day's own punches are those on `day` from the
+ * line on, and those on the next morning before it. The line is noon — the
+ * same line `workDateOf` (lib/roster.js) draws — or, for an arrival before
+ * 16:00, four hours before it, so a 24-hour shift in at 09:00 keeps its
+ * arrival. Anything earlier is the night before, and is never touched here.
+ * A day shift keeps its calendar date, as before — moving a day worker's day
+ * to a night still sets aside that day's punches.
+ *
+ * @param {string} day  `YYYY-MM-DD`
+ * @param {object[]} punches  read from the day and the next (`time` `YYYY-MM-DD HH:MM:SS`)
+ * @param {string} inTime  `HH:MM` or a full stamp, the day's arrival; "" for none
+ * @param {boolean} night  the day ends the next morning
+ */
+export function ownPunches(day, punches, inTime, night) {
+	const rows = punches || [];
+	if (!night) return rows.filter((c) => String(c.time || "").slice(0, 10) === day);
+	const line = nightLine(inTime);
+	const next = nextDay(day);
+	return rows.filter((c) => {
+		const t = String(c.time || "");
+		const d = t.slice(0, 10);
+		const hm = t.slice(11, 16);
+		return (d === day && hm >= line) || (d === next && hm < line);
+	});
+}
+
+/** Where a night's own day begins: noon, or four hours before an earlier arrival. */
+function nightLine(inTime) {
+	const m = clockMinutes(String(inTime || "").length > 5 ? String(inTime).slice(11, 16) : inTime);
+	if (m == null) return "12:00";
+	const at = Math.max(0, Math.min(12 * 60, m - CAME_FOR_SHIFT_MIN));
+	return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
+}
+
+/**
  * Minutes from a punch-in on `day` to a punch-out on `outDay`, or null when
  * either time is missing. Negative when the out is before the in — the form
  * says so rather than showing a figure.
@@ -130,13 +175,17 @@ export function spanMinutes(day, inTime, outDay, outTime) {
  *
  * @param {string} day   `YYYY-MM-DD`
  * @param {object[]} punches  the day's punches as read (`name`, `time`, `log_type`, `skip_auto_attendance`)
- * @param {{in: string, out: string, outDay?: string}} next  `HH:MM`, or "" to clear that side;
- *        `outDay` is the Punch Out Date — the day itself or the next — when the form gives one
+ * @param {{in: string, out: string, outDay?: string, night?: boolean}} next  `HH:MM`, or "" to clear that side;
+ *        `outDay` is the Punch Out Date — the day itself or the next — when the form gives one;
+ *        `night` that the person's shift ends the next day (`ownPunches`)
  * @returns {{ok: boolean, why: string, add: {log_type, time}[], skip: {name, time, log_type}[], requestedIn: string, requestedOut: string, changed: boolean, overnight: boolean, cleared: {in: boolean, out: boolean}}}
  */
 export function editPlan(day, punches, next) {
-	const live = (punches || []).filter((c) => String(c.time || "").slice(0, 10) === day
-		&& !Number(c.skip_auto_attendance));
+	/* The work day's own punches, never the night before's (`ownPunches`):
+	   `next.night` is the person's shift ending the next day. */
+	const typedIn = TIME.test(String(next.in || "").trim()) ? String(next.in).trim() : "";
+	const live = ownPunches(day, punches, typedIn, Boolean(next.night))
+		.filter((c) => !Number(c.skip_auto_attendance));
 	const ins = live.filter((c) => c.log_type !== "OUT");
 	const outs = live.filter((c) => c.log_type === "OUT");
 	const t19 = (c) => String(c.time).slice(0, 19);
@@ -215,6 +264,7 @@ export function editPlan(day, punches, next) {
 		ok: true,
 		changed: true,
 		overnight,
+		night: Boolean(next.night),
 		cleared: {
 			in: inChanged && !wantIn && out.skip.some((c) => c.side === "in"),
 			out: outChanged && !wantOut && out.skip.some((c) => c.side === "out"),
@@ -243,7 +293,9 @@ export function editPlan(day, punches, next) {
 export function supersededBy(punches, requestedIn, requestedOut) {
 	const t = (c) => String(c.time || "").slice(0, 19);
 	/* An out on a later day than the punch — a night shift's — replaces every
-	   OUT on that punch's day, not only the later ones. */
+	   OUT on that punch's day, not only the later ones. On a night shift the
+	   caller passes the day's own punches (`ownPunches`, 9 Dec 2026), so the
+	   night before's leaving on the same date is not among them. */
 	return (punches || [])
 		.filter((c) => !Number(c.skip_auto_attendance))
 		.filter((c) => (c.log_type === "OUT"
