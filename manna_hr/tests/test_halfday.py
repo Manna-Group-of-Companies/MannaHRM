@@ -51,4 +51,6 @@ def test_the_rule_runs_before_hrms_validates_a_leave_application():
 	events = next(n.value for n in ast.parse(src).body
 		if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "doc_events")
 	events = ast.literal_eval(events)
-	assert events["Leave Application"]["before_validate"] == "manna_hr.halfday_site.before_validate"
+	hooks = events["Leave Application"]["before_validate"]
+	# A list since 9 Dec 2026 (manna_hr/leavedecide.py); the half-day rule stays first.
+	assert hooks[0] == "manna_hr.halfday_site.before_validate"

@@ -7410,3 +7410,7 @@ table.bshtable { min-width: 0; }
 .formsync li button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; padding: .5rem .75rem; border-radius: .5rem; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; }
 .formsync li button:hover { background: rgb(var(--line) / .5); }
 .formsync .err { color: rgb(var(--bad, 220 38 38)); }
+
+/* Bulk Approve / Reject — Leave: the applications about to be decided. */
+.bulklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.bulklist li { padding: 4px 0; border-bottom: 1px solid var(--line, #e5e7eb); }

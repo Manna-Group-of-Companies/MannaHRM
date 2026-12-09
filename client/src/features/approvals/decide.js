@@ -156,11 +156,12 @@ export function forgetAttendanceReads() {
  * @param {"attendance"|"leave"} queue
  * @param {string} name the request just decided
  */
-export function afterDecision(queue, name) {
+export function afterDecision(queue, name, { reload = true } = {}) {
 	const cur = getState().approvals || {};
 	set({ approvals: { ...cur, [queue]: (cur[queue] || []).filter((x) => x.name !== name) } });
 	forgetAttendanceReads();
-	void load().catch(() => {});
+	/* A bulk decision reads the site back once, after the last row, not once a row. */
+	if (reload) void load().catch(() => {});
 }
 
 /**
