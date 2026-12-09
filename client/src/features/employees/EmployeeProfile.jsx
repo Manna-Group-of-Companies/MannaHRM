@@ -1,3 +1,4 @@
+import { shiftsOfCompany } from "@/lib/bulkshift";
 import { getState, set, useApp } from "@/store";
 import { go } from "@/routes/router";
 import { loadEmployeeFiles, loadOnBoard } from "@/api/load";
@@ -193,6 +194,11 @@ function EditField({ doc, label, field, kind, edit }) {
 		   department that read did not include. The site refuses a Link that
 		   names nothing, which is where that belongs. */
 		const listId = "pel-" + field;
+		/* Shifts: this person's company's own, and the one they are on now
+		   (HR, 9 December 2026). */
+		const linkRows = field === "default_shift"
+			? shiftsOfCompany(lists.shiftTypes, "company" in draft ? draft.company : doc.company, [doc.default_shift])
+			: lists[LINK_LISTS[field]];
 		return (
 			<div className={"lvf pefield" + (changed ? " changed" : "")}>
 				<label className="lab" htmlFor={id}>
@@ -201,7 +207,7 @@ function EditField({ doc, label, field, kind, edit }) {
 				<div className="ctl">
 					<input type="text" list={listId} {...box} />
 					<datalist id={listId}>
-						{(lists[LINK_LISTS[field]] || []).map((o) => <option key={o.name} value={o.name} />)}
+						{(linkRows || []).map((o) => <option key={o.name} value={o.name} />)}
 					</datalist>
 				</div>
 			</div>

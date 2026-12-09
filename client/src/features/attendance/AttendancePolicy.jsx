@@ -9,6 +9,7 @@
     A new policy starts with every rule off. Nothing about anybody's pay
     changes until somebody fills a number in and saves. */
 
+import { shiftsOfCompany } from "@/lib/bulkshift";
 import { useEffect, useState } from "react";
 import { useApp } from "@/store";
 import { PAGE_ADMINS } from "@/data/menus";
@@ -59,7 +60,8 @@ function Editor({ start, onDone }) {
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState("");
 	const up = (k) => (v) => setP((x) => ({ ...x, [k]: v }));
-	const shifts = names(s.shiftTypes);
+	/* The policy's company's shifts, and any it already names (9 Dec 2026). */
+	const shifts = names(shiftsOfCompany(s.shiftTypes, p.company, (p.shift_types || []).map((r) => r.shift_type)));
 	const leaveTypes = names(s.leaveTypes);
 	const chosen = new Set((p.shift_types || []).map((r) => r.shift_type));
 

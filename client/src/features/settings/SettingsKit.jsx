@@ -10,6 +10,7 @@
  *  nothing behind them on this site and are not drawn.
  */
 
+import { shiftsOfCompany } from "@/lib/bulkshift";
 import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
@@ -321,7 +322,8 @@ export const Titles = () => {
 
 export function Schedules() {
 	const s = useApp();
-	const shifts = (s.shiftTypes || []).map((r) => r.name).sort();
+	/* The company on the top bar's shifts; every one on All (9 Dec 2026). */
+	const shifts = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name).sort();
 	const active = (s.employees || []).filter((e) => e.status === "Active");
 	return (
 		<SettingsFrame>

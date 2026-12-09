@@ -33,6 +33,31 @@ export function shiftsFor(shiftTypes, picked) {
 	return (shiftTypes || []).filter((t) => !t.company || [...companies].every((c) => c === t.company));
 }
 
+/**
+ * The shifts one company is offered (HR, 9 December 2026: "each company sees
+ * only the shifts given to it"). A shift with a company (`Shift Type.custom_company`)
+ * is that company's; one with none is anybody's. With no company — group HR on
+ * All — every shift. `keep` names a shift to offer whatever its company: a
+ * person's current shift, so nobody already on another company's shift loses
+ * it from their own picker.
+ *
+ * Accepts `[{name, company}]` or bare names (a bare name has no company, so it
+ * is kept). Returns the rows as given.
+ *
+ * @param {(object|string)[]} shiftTypes
+ * @param {string} company
+ * @param {string[]} [keep]
+ */
+export function shiftsOfCompany(shiftTypes, company, keep = []) {
+	const rows = shiftTypes || [];
+	if (!company) return rows.slice();
+	const kept = new Set((keep || []).filter(Boolean));
+	return rows.filter((t) => {
+		if (typeof t === "string") return true;
+		return !t.company || t.company === company || kept.has(t.name);
+	});
+}
+
 /** What stops Assign, or "". */
 export function checkBulk({ picked, shift, mode, from, to }, shiftTypes) {
 	if (!picked || !picked.length) return "Tick at least one person.";

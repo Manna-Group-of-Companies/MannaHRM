@@ -1,3 +1,4 @@
+import { shiftsOfCompany } from "@/lib/bulkshift";
 import { useState } from "react";
 
 import { patch, set, useApp } from "@/store";
@@ -112,7 +113,8 @@ function optionsFor(s, all, f) {
 		   to put a new joiner into a department that no longer takes anybody. */
 		department:      [s.departments.filter((d) => !d.disabled).map((d) => d.name), true],
 		designation:     [s.designations.map((d) => d.name), true],
-		shift:           [s.shiftTypes.map((x) => x.name), true],
+		/* The company's own shifts once one is picked (HR, 9 December 2026). */
+		shift:           [shiftsOfCompany(s.shiftTypes, f.company).map((x) => x.name), true],
 		holiday:         [s.holidayLists.map((x) => x.name), true],
 		reports_to:      [managers, true],
 		/* The same managers, with a login — leave_approver is a User. */

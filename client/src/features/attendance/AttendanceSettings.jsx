@@ -18,6 +18,7 @@
  *  the reference's "must end after it starts" is not asked here.
  */
 
+import { shiftsOfCompany } from "@/lib/bulkshift";
 import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
@@ -35,7 +36,8 @@ import { toast } from "@/components/kit/overlay";
 
 function General() {
 	const s = useApp();
-	const shifts = (s.shiftTypes || []).map((r) => r.name).sort();
+	/* The company on the top bar's shifts; every one on All (9 Dec 2026). */
+	const shifts = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name).sort();
 	const [pick, setPick] = useState("");
 	const [doc, setDoc] = useState(null);
 	const [f, setF] = useState(null);
