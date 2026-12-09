@@ -4,7 +4,8 @@ import { Provider } from "react-redux";
 
 import Approvals from "@/features/approvals/Approvals";
 import {
-	decideCorrection, decideCorrections, localStamp, missingPunches, notYours, punchTime, punchesFor, regDevice,
+	decideCorrection, decideCorrections, localStamp, writeCorrection, missingPunches, notYours, punchTime,
+	punchesFor, regDevice,
 } from "@/features/approvals/decide";
 import { store, set, resetStore, getState } from "@/store";
 import { loadedState } from "./fixture";
@@ -424,5 +425,37 @@ describe("Bulk Approve / Reject on the Attendance tab", () => {
 		expect(view.container.querySelector('[role="dialog"]')).toBeNull();
 		expect(view.container.textContent).toContain("3 attendance corrections approved.");
 		expect(getState().appsel.size).toBe(0);
+	});
+});
+
+/* A night shift's punch-out (HR, 9 December 2026): writing 3 Dec's out on the
+   4 Dec morning must not set aside 04:31 on 3 Dec — 2 Dec's leaving. */
+describe("a night shift's punch-out leaves the night before alone", () => {
+	const rows = [
+		{ name: "PREV-OUT", time: "2026-12-03 04:31:00", log_type: "OUT", skip_auto_attendance: 0 },
+		{ name: "IN-3", time: "2026-12-03 20:36:00", log_type: "IN", skip_auto_attendance: 0 },
+	];
+	const night = { employee: "HR-EMP-00002", attendance_date: "2026-12-03",
+		requested_in: "2026-12-03 20:36:00", requested_out: "2026-12-04 04:30:00" };
+
+	it("writes the out and sets nothing aside for somebody on a night shift", async () => {
+		lists = (label) => Promise.resolve(label === "Employee Checkin" ? rows : []);
+		const w = await writeCorrection(night, "hr@example.invalid", { night: true });
+		expect(w.ok).toBe(true);
+		expect(calls.made.map((c) => `${c[1].log_type} ${c[1].time}`)).toEqual(["OUT 2026-12-04 04:30:00"]);
+		expect(calls.wrote.filter((c) => c[0] === "Employee Checkin")).toEqual([]);
+		// It read the next morning too.
+		const read = byLabel("Employee Checkin").find((c) => c[1].some((f) => f[1] === "<="));
+		expect(read[1].find((f) => f[1] === "<=")[2]).toBe("2026-12-04 23:59:59");
+	});
+
+	it("knows the night shift from the person's shift when not told", async () => {
+		lists = (label) => Promise.resolve(label === "Employee Checkin" ? rows : []);
+		set({
+			byName: { ...getState().byName, "HR-EMP-00002": { ...(getState().byName["HR-EMP-00002"] || {}), default_shift: "N2" } },
+			shiftWindows: { N2: { name: "N2", start_time: "20:30:00", end_time: "04:30:00" } },
+		});
+		await writeCorrection(night, "hr@example.invalid");
+		expect(calls.wrote.filter((c) => c[0] === "Employee Checkin")).toEqual([]);
 	});
 });

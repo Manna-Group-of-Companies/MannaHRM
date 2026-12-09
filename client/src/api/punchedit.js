@@ -3,7 +3,7 @@ import { REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy, nowStamp } from "@/lib/format";
 import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
-import { editPlan } from "@/lib/punchedit";
+import { editPlan, nextDay } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { correctionSummary, localStamp, writeCorrection } from "@/features/approvals/decide";
 
@@ -58,7 +58,9 @@ export async function saveDayEdit(emp, day, next) {
 		[punches, open] = await Promise.all([
 			listAll("Employee Checkin",
 				["name", "time", "log_type", "skip_auto_attendance", "device_id"],
-				[["employee", "=", emp.name], ["time", ">=", day + " 00:00:00"], ["time", "<=", day + " 23:59:59"]])
+				/* The next day too: a night's out is the next morning's, and the
+				   plan keeps to the day's own punches (lib/punchedit.js `ownPunches`). */
+				[["employee", "=", emp.name], ["time", ">=", day + " 00:00:00"], ["time", "<=", nextDay(day) + " 23:59:59"]])
 				.then(byMachine),
 			listAll(dt, REG_FIELDS,
 				[["employee", "=", emp.name], ["attendance_date", "=", day], ["status", "in", ["Draft", "Pending Approval"]]]),
@@ -167,7 +169,8 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
 		}
 	}
 
-	const w = await writeCorrection({ employee: emp.name, attendance_date: day, ...times }, user);
+	const w = await writeCorrection({ employee: emp.name, attendance_date: day, ...times }, user,
+		plan.night == null ? {} : { night: plan.night });
 	if (!w.ok) {
 		/* Approved with its punch missing looks handled and is not. Put back to
 		   Pending, where Dashboard → Approvals lists it to be finished, and say so. */

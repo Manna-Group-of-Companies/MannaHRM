@@ -2,7 +2,7 @@ import { apiCreate, apiWrite, listAll } from "@/api/client";
 import { load, REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy } from "@/lib/format";
-import { supersededBy } from "@/lib/punchedit";
+import { endsNextDay, nextDay, ownPunches, supersededBy } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { queueScope, whyNotDecide } from "@/lib/correctionscope";
 import { afterCorrection, giveBack } from "@/api/absencerule";
@@ -292,9 +292,11 @@ export const decideCorrections = (rows, action, note, progress) =>
  *
  * @param {object} r  the correction: `employee`, `attendance_date`, `requested_in`, `requested_out`
  * @param {string} user  who decided it, for the punch's `device_id`
+ * @param {{night?: boolean}} [opts] `night`: the person's shift ends the next day — read from
+ *        their shift when not given (`nightShiftOf`)
  * @returns {Promise<{ok: boolean, error?: string, made: object[], kept: object[], setAside: object[], stuck: string[], marked: object[], leave: object|null}>}
  */
-export async function writeCorrection(r, user) {
+export async function writeCorrection(r, user, opts = {}) {
 	const day = String(r.attendance_date || "").slice(0, 10);
 	const wanted = punchesFor(r);
 	const made = [];
@@ -357,9 +359,16 @@ export async function writeCorrection(r, user) {
 	   are right, and the old one is named for HR. */
 	const inAt = (wanted.find((p) => p.log_type === "IN") || {}).time || "";
 	const outAt = (wanted.find((p) => p.log_type === "OUT") || {}).time || "";
+	/* The work day's own punches (lib/punchedit.js `ownPunches`, 9 December
+	   2026): on a night, the evening of the day and the next morning — never
+	   the morning of the day, which is the night before's leaving. Reading the
+	   calendar date set that one aside, and the day before lost its out. */
+	const night = opts.night ?? nightShiftOf(r.employee);
 	const dayPunches = await listAll("Employee Checkin", ["name", "time", "log_type", "skip_auto_attendance", "device_id"],
-		[["employee", "=", r.employee], ["time", ">=", day + " 00:00:00"], ["time", "<=", day + " 23:59:59"]])
+		[["employee", "=", r.employee], ["time", ">=", day + " 00:00:00"],
+			["time", "<=", (night || outAt.slice(0, 10) > day ? nextDay(day) : day) + " 23:59:59"]])
 		.then(byMachine)
+		.then((rows) => ownPunches(day, rows, inAt, night))
 		.catch(() => null);
 	const setAside = [];
 	const stuck = [];
@@ -391,6 +400,15 @@ export async function writeCorrection(r, user) {
 	   the server; this page never writes Attendance, so it says so instead. */
 
 	return { ok: true, made, restored, kept: wanted.filter((p) => !made.includes(p) && !restored.includes(p)), setAside, stuck, marked, leave };
+}
+
+/** Whether `employee`'s shift ends the next day — a night shift — as far as
+    the shift windows read so far say. Unknown is a day shift: the calendar
+    date, as before 9 December 2026. */
+export function nightShiftOf(employee) {
+	const s = getState();
+	const shift = ((s.byName || {})[employee] || {}).default_shift || "";
+	return endsNextDay((s.shiftWindows || {})[shift] || null);
 }
 
 /** What the office absence rule did after a correction, as one sentence, or "". */

@@ -535,7 +535,9 @@ function DayPopup({ pick, onClose, onDone }) {
 	async function save() {
 		setBusy(true);
 		setMsg("");
-		const res = await saveDay(pick.emp, iso, f, base, attachTo);
+		/* The shift says whether the day is a night, so the night before's
+		   leaving on this date is left alone (lib/punchedit.js `ownPunches`). */
+		const res = await saveDay(pick.emp, iso, { ...f, night: endsNextDay(pick.window) }, base, attachTo);
 		setBusy(false);
 		if (res.ok) onDone(res.msg);
 		else setMsg(res.msg);
