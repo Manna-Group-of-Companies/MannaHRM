@@ -170,9 +170,10 @@ export function afterDecision(queue, name, { reload = true } = {}) {
  * @param {object} r the request as the queue holds it
  * @param {"Approve"|"Reject"} action
  * @param {string} [note] the decision note, shown back to the employee
+ * @param {{reload?: boolean}} [opts] `reload: false` leaves reading the queue back to the caller
  * @returns {Promise<{ok: boolean, msg: string, persisted: boolean}>}
  */
-export async function decideCorrection(r, action, note) {
+export async function decideCorrection(r, action, note, { reload = true } = {}) {
 	const s = getState();
 	const dt = s.regDoctype || REG_DOCTYPE;
 	const user = s.user || "";
@@ -212,7 +213,7 @@ export async function decideCorrection(r, action, note) {
 	if (!res.ok) return fail(`The site refused to ${verb} ${r.name}: ${res.error || "no reason given"}.`);
 
 	if (!approve) {
-		afterDecision("attendance", r.name);
+		afterDecision("attendance", r.name, { reload });
 		return { ok: true, persisted: true, msg: `${r.name} rejected. Nothing was written to attendance.` };
 	}
 
@@ -231,9 +232,54 @@ export async function decideCorrection(r, action, note) {
 	const w = await writeCorrection(r, user);
 	if (!w.ok) return undo(w.error);
 
-	afterDecision("attendance", r.name);
+	afterDecision("attendance", r.name, { reload });
 	return { ok: true, persisted: true, msg: `${r.name} approved. ${correctionSummary(w, day)}` };
 }
+
+/**
+ * Decide several requests one after another — Bulk Approve / Reject on the
+ * Leave and Attendance tabs (HR, 9 December 2026).
+ *
+ * Each goes through `decideOne` — the same call the card's tick or cross
+ * makes — so the site checks each one on its own and each says what it wrote.
+ * A refusal stops nothing: the rest are still decided, and every refusal is
+ * named with its reason. The queues are read back once, after the last one.
+ *
+ * @param {(r: object, action: string, note: string, opts: {reload: boolean}) => Promise<{ok: boolean, msg: string}>} decideOne
+ * @param {object[]} rows
+ * @param {"Approve"|"Reject"} action
+ * @param {string} [note] one note, for every one
+ * @param {(done: number, total: number) => void} [progress]
+ * @param {string} [noun] what one of them is called, for the summary
+ * @returns {Promise<{done: string[], failed: {name: string, who: string, msg: string}[], msg: string}>}
+ */
+export async function decideMany(decideOne, rows, action, note, progress, noun = "request") {
+	const list = (rows || []).filter(Boolean);
+	const done = [];
+	const failed = [];
+	for (let i = 0; i < list.length; i++) {
+		const r = list[i];
+		const res = await decideOne(r, action, note, { reload: false });
+		if (res.ok) done.push(r.name);
+		else failed.push({ name: r.name || "", who: r.employee_name || r.employee || "", msg: res.msg });
+		if (progress) progress(i + 1, list.length);
+	}
+	if (done.length) {
+		forgetAttendanceReads();
+		void load().catch(() => {});
+	}
+	const verb = action === "Approve" ? "approved" : "rejected";
+	const msg = (done.length ? `${done.length} ${noun}${done.length === 1 ? "" : "s"} ${verb}. ` : "")
+		+ (failed.length
+			? `${failed.length} not ${verb}: ` + failed.map((f) => `${f.who || f.name} — ${f.msg}`).join(" ")
+			: "")
+		+ (!list.length ? `Nothing selected — tick the ${noun}s first.` : "");
+	return { done, failed, msg: msg.trim() };
+}
+
+/** Bulk Approve / Reject on the Attendance tab: each correction as its own tick would. */
+export const decideCorrections = (rows, action, note, progress) =>
+	decideMany(decideCorrection, rows, action, note, progress, "attendance correction");
 
 /**
  * Write the punches a decided correction records, and set aside the ones they

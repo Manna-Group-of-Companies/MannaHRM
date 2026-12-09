@@ -935,7 +935,7 @@ const initial = {
 	regGrid: { key: "", state: "", err: "", punches: [], leave: [], ar: [] },
 	/** The card whose tick or cross is waiting on its confirmation. */
 	appdecide: { name: "", action: "", note: "", busy: false, queue: "" },
-	/* Bulk Approve / Reject on the Leave tab — Approvals.jsx, BulkLeaveDialog. */
+	/* Bulk Approve / Reject on the Leave and Attendance tabs — Approvals.jsx, BulkDecideDialog. */
 	appbulk: { action: "", note: "", busy: false, done: 0 },
 
 	/* The Other queue is a grid with its own filters and its own staged

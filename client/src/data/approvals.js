@@ -111,7 +111,7 @@ export const APPROVALS = [
    ],
    tools:[
      ["Select all","Toolbar, far left","live","Covers what is shown, never rows a search has hidden — the select-all that quietly includes filtered-out rows is how the wrong person gets approved"],
-     ["Bulk Approve / Reject","Bulk Action dropdown","build","Reads the selection and says what it would do. Approving in bulk writes punches for every row at once, so it is the last thing to wire, not the first"],
+     ["Bulk Approve / Reject","Bulk Action dropdown","live","Lists the selection by name, then decides each one as its own tick or cross would — punches written as you, one correction after another. A refusal is named with its reason and the rest still go through (HR, 9 Dec 2026)"],
      ["Import / Export Data","Bulk Action dropdown → dialog","part","Opens Factor HR's three-button dialog. <b>Export</b> and <b>Download Template</b> work — the selection or everything shown as CSV, and the doctype's own header row. <b>Import Data</b> writes attendance from a spreadsheet and is refused"],
      ["Search","Toolbar","live","One box over name, code, doc no, reason, date and status — an approver hunting <em>47299</em> and one hunting <em>Ekka</em> use the same box"],
      ["Refresh","Toolbar","live","Reloads from the site"],
