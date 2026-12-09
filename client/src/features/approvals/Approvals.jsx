@@ -4,7 +4,8 @@ import { forgetCardPunches } from "@/api/cardpunches";
 import { exportLog, logDecision, otherRows, qExport, qFilter, qTemplate, queueOf, reqId }
 	from "@/features/approvals/queue";
 import { APPROVED, OPEN, REJECTED, decideCorrection, punchesFor } from "@/features/approvals/decide";
-import { LEAVE_APPROVED, LEAVE_OPEN, LEAVE_REJECTED, decideLeave, leaveSpan } from "@/features/approvals/decideLeave";
+import { LEAVE_APPROVED, LEAVE_OPEN, LEAVE_REJECTED, decideLeave, decideLeaves, leaveSpan }
+	from "@/features/approvals/decideLeave";
 import { otherCols } from "@/features/approvals/OtherGrid";
 import { scoped } from "@/lib/scope";
 import { dayOf, dmy } from "@/lib/format";
@@ -34,11 +35,16 @@ function QToolbar({ total, shown }) {
 	const bulk = (v) => {
 		/* Of Factor HR's two bulk actions, one reads and one writes. The one that
 		   reads is done here and now; the one that writes says why it cannot be. */
+		if (v === "decide" && s.apptab === "leave") {
+			/* Leave is decided in bulk (HR, 9 December 2026): the selection, each
+			   one submitted on its own — see decideLeaves. */
+			set({ appdialog: "bulkleave", dlgmsg: "", appbulk: { action: "", note: "", busy: false, done: 0 } });
+			return;
+		}
 		if (v === "decide") {
 			set({ appmsg: `${sel || "No"} request${sel === 1 ? "" : "s"} selected. `
-				+ (s.apptab === "attendance" || s.apptab === "leave"
-					? "Bulk decisions are not wired: approving in bulk "
-						+ (s.apptab === "leave" ? "books leave" : "writes punches") + " for every row at once. "
+				+ (s.apptab === "attendance"
+					? "Bulk decisions are not wired here: approving in bulk writes punches for every row at once. "
 						+ "Decide each card with its own tick or cross, which says what it writes first."
 					: READ_ONLY) });
 		}
@@ -233,6 +239,86 @@ function DecideDialog({ close }) {
 	);
 }
 
+/* Bulk Approve / Reject on the Leave tab. The selection as it is shown — never
+   a row a search has hidden — listed by name before anything is sent, then
+   each one submitted on its own, the same submit the card's tick sends. */
+function BulkLeaveDialog({ close, shown }) {
+	const s = useApp();
+	const b = s.appbulk || { action: "", note: "", busy: false, done: 0 };
+	const picked = shown.filter((r) => s.appsel.has(reqId(r)) && r.status === LEAVE_OPEN);
+	const n = picked.length;
+
+	const go = async (action) => {
+		if (!n) return set({ dlgmsg: "Nothing selected — tick the leave applications first." });
+		set({ appbulk: { ...b, action, busy: true, done: 0 }, dlgmsg: "" });
+		const note = b.note;
+		const res = await decideLeaves(picked, action, note,
+			(done) => set({ appbulk: { ...getState().appbulk, done } }));
+		picked.forEach((r) => {
+			const ok = res.done.includes(r.name);
+			const f = res.failed.find((x) => x.name === r.name);
+			logDecision({ ref: r.name, employee: r.employee, action,
+				status: ok ? (action === "Approve" ? LEAVE_APPROVED : LEAVE_REJECTED) : LEAVE_OPEN,
+				persisted: ok, note: f ? f.msg : "", queue: "Leave" });
+		});
+		const left = new Set(getState().appsel);
+		res.done.forEach((name) => left.delete(name));
+		set({ appbulk: { action: "", note: "", busy: false, done: 0 }, appsel: left, appmsg: res.msg });
+		if (res.failed.length) set({ dlgmsg: res.msg });
+		else set({ appdialog: "", dlgmsg: "" });
+	};
+
+	return (
+		<Modal
+			title="Bulk Approve / Reject — Leave"
+			msg={s.dlgmsg ? <span className="deerr" role="alert"><b>{s.dlgmsg}</b></span> : ""}
+			onClose={close}
+			why={b.busy
+				? `${b.action === "Approve" ? "Approving" : "Rejecting"} ${b.done} of ${n}…`
+				: n ? `${n} leave application${n === 1 ? "" : "s"} selected.` : "Nothing selected."}
+			extra={
+				<div className="ctform">
+					{n ? (
+						<Scroll style={{ maxHeight: "36vh" }}>
+							<ul className="bulklist">
+								{picked.map((r) => (
+									<li key={r.name}>
+										<b>{r.employee_name || r.employee}</b> · {leaveSpan(r)} ·{" "}
+										{r.total_leave_days == null ? "" : `${r.total_leave_days} day${Number(r.total_leave_days) === 1 ? "" : "s"} · `}
+										{r.leave_type} <span className="code">{r.name}</span>
+									</li>
+								))}
+							</ul>
+						</Scroll>
+					) : (
+						<Note>Tick the leave applications to decide, or the box at the left of the toolbar for everything shown.</Note>
+					)}
+					<Note>
+						Each one is submitted on the site as you, one after another, exactly as its own tick or
+						cross would. An approval books the days against the balance and marks them On Leave.
+						One the site refuses is named with its reason, and the rest still go through.
+					</Note>
+					<div className="ctf">
+						<label className="k" htmlFor="bl_note">Decision note</label>
+						<input id="bl_note" value={b.note} placeholder="Optional — added to every one"
+							onChange={(ev) => set({ appbulk: { ...b, note: ev.target.value } })} />
+					</div>
+				</div>
+			}
+			foot={
+				<>
+					<button type="button" className="btn imp" disabled={!n || b.busy} onClick={() => go("Reject")}>
+						✕ Reject {n || ""}
+					</button>
+					<button type="button" className="btn go" disabled={!n || b.busy} onClick={() => go("Approve")}>
+						{b.busy ? "Saving…" : `✓ Approve ${n || ""}`}
+					</button>
+				</>
+			}
+		/>
+	);
+}
+
 /** The dialogs, sharing one shell so they close the same way. */
 function Dialogs({ t, shown }) {
 	const s = useApp();
@@ -240,6 +326,7 @@ function Dialogs({ t, shown }) {
 	if (!s.appdialog) return null;
 
 	if (s.appdialog === "decide") return <DecideDialog close={close} />;
+	if (s.appdialog === "bulkleave") return <BulkLeaveDialog close={close} shown={shown} />;
 
 	/* Factor HR's Import / Export dialog: Export · Download Template · Import
 	   Data, and Close. Two of the three only read and work here. The third writes

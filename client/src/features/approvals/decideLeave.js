@@ -2,6 +2,7 @@ import { apiCall, apiDecide } from "@/api/client";
 import { getState } from "@/store";
 import { dmy } from "@/lib/format";
 import { afterDecision } from "@/features/approvals/decide";
+import { load } from "@/api/load";
 
 /* ---------------------------------------------------------------------------
    Deciding one leave application — the tick and the cross on a Leave card.
@@ -42,9 +43,10 @@ export function leaveSpan(r) {
  * @param {object} r the application as the queue holds it
  * @param {"Approve"|"Reject"} action
  * @param {string} [note] the approver's note, added to the application's comments
+ * @param {{reload?: boolean}} [opts] `reload: false` leaves reading the queue back to the caller
  * @returns {Promise<{ok: boolean, msg: string, persisted: boolean}>}
  */
-export async function decideLeave(r, action, note) {
+export async function decideLeave(r, action, note, { reload = true } = {}) {
 	const approve = action === "Approve";
 	const verb = approve ? "approve" : "reject";
 	const fail = (msg) => ({ ok: false, msg, persisted: false });
@@ -72,7 +74,7 @@ export async function decideLeave(r, action, note) {
 		}).then(() => " Your note is on its comments.", (e) => ` The note could not be added (${e.message}).`);
 	}
 
-	afterDecision("leave", r.name);
+	afterDecision("leave", r.name, { reload });
 	const who = r.employee_name || r.employee;
 	return {
 		ok: true,
@@ -82,4 +84,40 @@ export async function decideLeave(r, action, note) {
 				+ "It is booked against their balance, and the days show On Leave in attendance." + noted
 			: `${r.name} rejected. No leave was booked for ${who}.` + noted,
 	};
+}
+
+/**
+ * Approve or reject several leave applications — Bulk Approve / Reject on the
+ * Leave tab (HR, 9 December 2026: hr@ approves every leave, many at a time).
+ *
+ * One at a time, each through `decideLeave`, so each is the same submit the
+ * card's tick sends and the site checks each one on its own. A refusal stops
+ * nothing: the rest are still decided, and every refusal is named with the
+ * site's own reason. The queue is read back once, after the last one.
+ *
+ * @param {object[]} rows the applications, as the queue holds them
+ * @param {"Approve"|"Reject"} action
+ * @param {string} [note] one note, added to every application's comments
+ * @param {(done: number, total: number) => void} [progress]
+ * @returns {Promise<{done: string[], failed: {name: string, who: string, msg: string}[], msg: string}>}
+ */
+export async function decideLeaves(rows, action, note, progress) {
+	const list = (rows || []).filter(Boolean);
+	const done = [];
+	const failed = [];
+	for (let i = 0; i < list.length; i++) {
+		const r = list[i];
+		const res = await decideLeave(r, action, note, { reload: false });
+		if (res.ok) done.push(r.name);
+		else failed.push({ name: r.name || "", who: r.employee_name || r.employee || "", msg: res.msg });
+		if (progress) progress(i + 1, list.length);
+	}
+	if (done.length) void load().catch(() => {});
+	const verb = action === "Approve" ? "approved" : "rejected";
+	const msg = (done.length ? `${done.length} leave application${done.length === 1 ? "" : "s"} ${verb}. ` : "")
+		+ (failed.length
+			? `${failed.length} not ${verb}: ` + failed.map((f) => `${f.who || f.name} — ${f.msg}`).join(" ")
+			: "")
+		+ (!list.length ? "Nothing selected — tick the leave applications first." : "");
+	return { done, failed, msg: msg.trim() };
 }

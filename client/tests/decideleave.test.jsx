@@ -3,7 +3,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { Provider } from "react-redux";
 
 import Approvals from "@/features/approvals/Approvals";
-import { decideLeave, leaveSpan } from "@/features/approvals/decideLeave";
+import { decideLeave, decideLeaves, leaveSpan } from "@/features/approvals/decideLeave";
 import { store, set, resetStore, getState } from "@/store";
 import { loadedState } from "./fixture";
 
@@ -145,6 +145,88 @@ describe("the tick on a leave card", () => {
 		const dlg = view.container.querySelector('[role="dialog"]');
 		expect(dlg).toBeTruthy();
 		expect(dlg.textContent).toContain("overlapping HR-LAP-2026-00000");
+	});
+});
+
+/* Bulk Approve / Reject on the Leave tab (HR, 9 December 2026): hr@ decides
+   many at once. Each is its own submit; one refusal stops none of the rest. */
+const LAP2 = { ...LAP, name: "HR-LAP-2026-00098", employee: "HR-EMP-00087", employee_name: "JIJU KRISHNAN",
+	from_date: "2026-12-08", to_date: "2026-12-08", total_leave_days: 0.5 };
+const LAP3 = { ...LAP, name: "HR-LAP-2026-00099", employee: "HR-EMP-00063", employee_name: "AMAL P K",
+	from_date: "2026-12-09", to_date: "2026-12-09", total_leave_days: 1 };
+
+describe("deciding leave in bulk", () => {
+	it("submits_each_one_and_counts_them", async () => {
+		const res = await decideLeaves([LAP, LAP2, LAP3], "Approve");
+		expect(calls.decided.map((c) => c[1])).toEqual([LAP.name, LAP2.name, LAP3.name]);
+		expect(calls.decided.every((c) => c[2] === "Approved")).toBe(true);
+		expect(res.done).toHaveLength(3);
+		expect(res.msg).toBe("3 leave applications approved.");
+	});
+
+	it("goes_on_past_a_refusal_and_names_it_with_the_sites_reason", async () => {
+		decides = (_dt, name) => (name === LAP2.name
+			? Promise.reject(new Error("Attendance for employee HR-EMP-00087 is already marked"))
+			: Promise.resolve());
+		const res = await decideLeaves([LAP, LAP2, LAP3], "Reject");
+		expect(res.done).toEqual([LAP.name, LAP3.name]);
+		expect(res.failed.map((f) => f.name)).toEqual([LAP2.name]);
+		expect(res.msg).toContain("2 leave applications rejected.");
+		expect(res.msg).toContain("JIJU KRISHNAN");
+		expect(res.msg).toContain("already marked");
+	});
+
+	it("puts_one_note_on_every_one", async () => {
+		await decideLeaves([LAP, LAP3], "Approve", "Approved by HR");
+		expect(calls.called.map((c) => c[1].reference_name)).toEqual([LAP.name, LAP3.name]);
+	});
+});
+
+describe("Bulk Approve / Reject on the Leave tab", () => {
+	const draw = () => {
+		set({ section: "dashboard", apptab: "leave",
+			approvals: { ...getState().approvals, leave: [LAP, LAP2, LAP3] } });
+		return render(<Provider store={store}><Approvals /></Provider>);
+	};
+	const button = (view, text) => [...view.container.querySelectorAll('[role="dialog"] button')]
+		.find((b) => b.textContent.includes(text));
+	const openBulk = (view) => fireEvent.change(
+		view.container.querySelector('select[aria-label="Bulk action"]'), { target: { value: "decide" } });
+
+	it("lists_the_selection_by_name_and_sends_nothing_until_asked", async () => {
+		const view = draw();
+		await act(async () => { set({ appsel: new Set([LAP.name, LAP2.name]) }); });
+		await act(async () => { openBulk(view); });
+		const dlg = view.container.querySelector('[role="dialog"]');
+		expect(dlg.textContent).toContain("2 leave applications selected.");
+		expect(dlg.textContent).toContain("JIJU KRISHNAN");
+		expect(dlg.textContent).not.toContain("AMAL P K");
+		expect(calls.decided).toHaveLength(0);
+	});
+
+	it("approves_every_selected_one_and_closes", async () => {
+		const view = draw();
+		await act(async () => {
+			view.container.querySelector('input[aria-label="Select everything shown"]').click();
+		});
+		await act(async () => { openBulk(view); });
+		await act(async () => { button(view, "✓ Approve 3").click(); });
+		expect(calls.decided).toHaveLength(3);
+		expect(view.container.querySelector('[role="dialog"]')).toBeNull();
+		expect(view.container.textContent).toContain("3 leave applications approved.");
+		expect(getState().appsel.size).toBe(0);
+	});
+
+	it("keeps_the_dialog_open_naming_what_the_site_refused", async () => {
+		decides = (_dt, name) => (name === LAP3.name ? Promise.reject(new Error("Insufficient leave balance")) : Promise.resolve());
+		const view = draw();
+		await act(async () => { set({ appsel: new Set([LAP.name, LAP3.name]) }); });
+		await act(async () => { openBulk(view); });
+		await act(async () => { button(view, "✓ Approve 2").click(); });
+		const dlg = view.container.querySelector('[role="dialog"]');
+		expect(dlg.textContent).toContain("1 not approved");
+		expect(dlg.textContent).toContain("Insufficient leave balance");
+		expect([...getState().appsel]).toEqual([LAP3.name]);
 	});
 });
 

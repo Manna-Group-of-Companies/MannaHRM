@@ -129,7 +129,13 @@ doc_events = {
 	"Leave Application": {
 		# A half day with under half a day left goes in as Leave Without Pay
 		# rather than being refused (HR, 1 December 2026). manna_hr/halfday.py.
-		"before_validate": "manna_hr.halfday_site.before_validate",
+		"before_validate": [
+			"manna_hr.halfday_site.before_validate",
+			# A day already marked Present no longer keeps a leave undecidable:
+			# Reject always, Approve for the HR office (HR, 9 December 2026).
+			# manna_hr/leavedecide.py.
+			"manna_hr.leavedecide_site.before_validate",
+		],
 		"before_submit": "manna_hr.freeze.guard_leave",
 		"before_cancel": "manna_hr.freeze.guard_leave",
 		# Sandwich Leave — Manna HR Settings.enable_sandwich_leave. Sweeps in the
