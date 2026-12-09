@@ -19,6 +19,7 @@
    Pure: no store, no network, so every number here can be argued in a test.
    --------------------------------------------------------------------------- */
 
+import { getAttendanceRatio, isAutoPunch, ratioFromTimes } from "./attendanceratio.js";
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
 import { OT_DAY, isSunday, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
@@ -285,6 +286,12 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				offWorked,
 				/* What a screen prints for the day. */
 				statusText: offWorked ? OT_DAY : status,
+				/* "1" or "1/2" beside the status, never in a count (lib/attendanceratio.js):
+				   off the day's punches where an auto one is among them, otherwise off the
+				   first in and last out shown — the site's where it wrote the day. */
+				ratio: (byDay.get(e.name + "|" + iso) || []).some(isAutoPunch)
+					? getAttendanceRatio(byDay.get(e.name + "|" + iso))
+					: ratioFromTimes(inAt, outAt),
 				dayType: (h && h.weekly_off) || isSunday(iso) ? "weekoff" : h ? "holiday" : "",
 				source,
 				punchedAbsent,

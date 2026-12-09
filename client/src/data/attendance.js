@@ -179,6 +179,9 @@ export const DDA_COLS = [
   /* Pending OT is not shown here (21 Nov 2026): reports show approved OT only,
      and approving is on Employee Attendance Regularization. */
   ["Day Status",     r => (r.statusText || r.status) + (r.source === "punches" ? " *" : ""), ""],
+  /* "1" a complete punch record, "1/2" an in with no out or an out with no in
+     (HR, 9 Dec 2026). Shown only — the status and every count stay as they are. */
+  ["Ratio",          r => r.ratio||"—",                "mono"],
 ];
 
 export const MB_LAYOUT = [["logo","With Logo"], ["shift","Show Shift Code"]];

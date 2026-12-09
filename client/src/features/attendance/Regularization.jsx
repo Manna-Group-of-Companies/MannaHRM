@@ -7,6 +7,7 @@ import { addShiftForDates, removeShiftForDates, setWorkingTime } from "@/api/shi
 import { isSupervisor, shiftOptions } from "@/lib/worktime";
 import { spliceShift, spliceText } from "@/lib/shiftsplice";
 import { MON, clock, dayOf, dmy, fmt, thisMonth, tidyDept, todayIso } from "@/lib/format";
+import { RATIO_HALF } from "@/lib/attendanceratio";
 import { OT_STATE, REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, monthRoster, registerCode, spanHours, stateOf } from "@/lib/roster";
 import { loadRegGrid, loadRegMonth, loadShiftWindows, shiftLabel } from "@/api/attendance";
 import { decideOvertime } from "@/api/overtime";
@@ -266,6 +267,11 @@ function RosterRow({ r, label, onOpen, emp, onOtDone }) {
 			<td>
 				<i className={"rdot " + st.key} title={st.label} aria-hidden="true" />
 				<span className="rlab">{st.label}</span>
+				{r.ratio === RATIO_HALF ? (
+					<span className="rratio" title="Incomplete punches: a punch-in with no punch-out, or a punch-out with no punch-in. Shown only — the day's status and counts are unchanged.">
+						{RATIO_HALF}
+					</span>
+				) : null}
 			</td>
 			<td className="rshift">
 				{label ? <b>{label}</b> : <span className="muted">no shift on the record</span>}
@@ -339,7 +345,7 @@ function cellTitle(d) {
 	const st = stateOf(d);
 	return [
 		`${dmy(d.iso)} ${dayOf(d.iso)}`,
-		st.label,
+		st.label + (d.ratio === RATIO_HALF ? ` · ${RATIO_HALF}` : ""),
 		d.inAt || d.outAt ? `In ${clock(d.inAt)} · Out ${clock(d.outAt)}` : "",
 		d.hours ? `${d.hours} hrs` : "",
 		d.lateMin ? `Late ${minutesText(d.lateMin)}` : "",
