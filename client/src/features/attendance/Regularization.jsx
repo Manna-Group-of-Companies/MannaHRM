@@ -267,7 +267,7 @@ function RosterRow({ r, label, onOpen, emp, onOtDone }) {
 			<td>
 				<i className={"rdot " + st.key} title={st.label} aria-hidden="true" />
 				<span className="rlab">{st.label}</span>
-				{r.ratio === RATIO_HALF ? (
+				{r.ratio === RATIO_HALF && st.key !== "partial" ? (
 					<span className="rratio" title="Incomplete punches: a punch-in with no punch-out, or a punch-out with no punch-in. Shown only — the day's status and counts are unchanged.">
 						{RATIO_HALF}
 					</span>
@@ -345,7 +345,7 @@ function cellTitle(d) {
 	const st = stateOf(d);
 	return [
 		`${dmy(d.iso)} ${dayOf(d.iso)}`,
-		st.label + (d.ratio === RATIO_HALF ? ` · ${RATIO_HALF}` : ""),
+		st.label + (d.ratio === RATIO_HALF && st.key !== "partial" ? ` · ${RATIO_HALF}` : ""),
 		d.inAt || d.outAt ? `In ${clock(d.inAt)} · Out ${clock(d.outAt)}` : "",
 		d.hours ? `${d.hours} hrs` : "",
 		d.lateMin ? `Late ${minutesText(d.lateMin)}` : "",
@@ -362,7 +362,7 @@ function cellTitle(d) {
    whether it is paid is the policy question nobody has answered yet. */
 const GRID_TOTALS = [
 	["P", "Fullday", (c) => fmt(c.full)],
-	["½", "Partial — a punch-in with no punch-out", (c) => fmt(c.partial)],
+	["½", "Partial — a punch-in with no punch-out, or a punch-out with no punch-in", (c) => fmt(c.partial)],
 	["A", "Absent", (c) => fmt(c.absent)],
 	["L", "Approved leave", (c) => fmt(c.leave)],
 	/* Week off and holiday apart (26 November 2026, asked for by HR): a Sunday

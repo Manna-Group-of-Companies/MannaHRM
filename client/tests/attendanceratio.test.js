@@ -91,7 +91,32 @@ describe("on the month table", () => {
 		const day = (iso) => rows.rows ? rows.rows.find((r) => r.iso === iso) : rows.find((r) => r.iso === iso);
 		expect(day("2026-12-02").ratio).toBe(RATIO_FULL);
 		expect(day("2026-12-03").ratio).toBe(RATIO_HALF);
-		expect(day("2026-12-03").display).toBe("absent");
+		// Drawn ½ on the register and counted there (HR, 9 Dec 2026); still Absent underneath.
+		expect(day("2026-12-03").display).toBe("partial");
+		expect(day("2026-12-03").status).toBe("absent");
 		expect(day("2026-12-05").ratio).toBe("");
+	});
+});
+
+describe("on the register", () => {
+	it("a past day with only a punch-in or only a punch-out is ½ and counted under ½, not A", () => {
+		const { rows, counts } = monthRoster({
+			ym: "2026-12", today: "2026-12-09", shift: "Office",
+			window: { start_time: "09:30:00", end_time: "18:30:00" },
+			punches: [
+				{ name: "a", time: "2026-12-01 09:24:00", log_type: "IN" },
+				{ name: "b", time: "2026-12-02 18:30:00", log_type: "OUT" },
+				{ name: "c", time: "2026-12-03 09:20:00", log_type: "IN" },
+				{ name: "d", time: "2026-12-03 18:40:00", log_type: "OUT" },
+			],
+			leave: [], holidays: [], corrections: [],
+		});
+		const on = (iso) => rows.find((r) => r.iso === iso);
+		expect(on("2026-12-01").display).toBe("partial");
+		expect(on("2026-12-02").display).toBe("partial");
+		expect(on("2026-12-03").display).toBe("full");
+		expect(on("2026-12-04").display).toBe("absent");
+		expect(counts.partial).toBe(2);
+		expect(counts.full).toBe(1);
 	});
 });

@@ -298,12 +298,14 @@ describe("the month", () => {
 		expect(out.counts.full).toBe(1);
 	});
 
-	it("counts a past day with only a punch-in as absent, as Factor HR does", () => {
+	it("draws a past day with only a punch-in as ½, while the rule still calls it absent", () => {
 		/* A day counts as worked only with a punch in *and* out. HR, 17 November
 		   2026: a past day with an arrival and no leaving is Absent, as on Factor
-		   HR, which payroll follows. */
+		   HR, which payroll follows — `status` still says so. HR, 9 December
+		   2026: the register draws it ½ and counts it there. */
 		const out = monthRoster({ ...base, punches: [IN("2026-08-03 08:22:00")] });
-		expect(dayOn(out, "2026-08-03").display).toBe("absent");
+		expect(dayOn(out, "2026-08-03").status).toBe("absent");
+		expect(dayOn(out, "2026-08-03").display).toBe("partial");
 		expect(dayOn(out, "2026-08-03").hours).toBe("");
 		expect(dayOn(out, "2026-08-03").inAt).toBe("2026-08-03 08:22:00");
 	});
