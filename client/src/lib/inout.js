@@ -10,11 +10,16 @@ import { placeOuts, workDateOf } from "@/lib/roster";
     morning leaving is moved back by `workDateOf`, the same rule the month and
     Daily Detail use. `shiftOn(employee, iso)` is a day's Shift Type; without
     it a punch stays on its calendar day. Still a reading aid over punches, not
-    Attendance, which the shift job decides. */
-function byPersonDay(rows, shiftOn) {
+    Attendance, which the shift job decides.
+
+    `dayShift(employee, iso)`, where given, is true on a day HR put the person
+    on a day shift for those dates: that morning's machine punch is the day's
+    arrival, not last night's leaving (lib/roster.js `onDayShift`). */
+function byPersonDay(rows, shiftOn, dayShift) {
 	const m = new Map();
-	for (const r of placeOuts(rows)) {
-		const date = workDateOf(r, shiftOn ? (iso) => shiftOn(r.employee, iso) : null);
+	for (const r of placeOuts(rows, null, dayShift)) {
+		const date = workDateOf(r, shiftOn ? (iso) => shiftOn(r.employee, iso) : null,
+			dayShift ? (iso) => dayShift(r.employee, iso) : null);
 		const k = `${r.employee}|${date}`;
 		if (!m.has(k)) m.set(k, { date, list: [] });
 		m.get(k).list.push(r);
@@ -27,8 +32,8 @@ function byPersonDay(rows, shiftOn) {
     Earliest and latest rather than first IN and last OUT, because most of the
     machines here report every punch as 0 and a guessed direction would move
     somebody's arrival. A day with one punch has no last and no span. */
-export function firstLast(rows, shiftOn) {
-	return [...byPersonDay(rows, shiftOn)].map(([name, { date, list }]) => {
+export function firstLast(rows, shiftOn, dayShift) {
+	return [...byPersonDay(rows, shiftOn, dayShift)].map(([name, { date, list }]) => {
 		const a = list[0];
 		const b = list.length > 1 ? list[list.length - 1] : null;
 		return {
