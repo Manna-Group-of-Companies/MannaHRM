@@ -451,7 +451,15 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 		   November 2026). Only what is shown changes: `status` is still the
 		   rule's answer, and the punches and times stay on the day. */
 		const weekOff = (h && h.weekly_off) || isSunday(iso);
-		const display = weekOff ? "weekoff" : DISPLAY[status];
+		/* "1" or "1/2" (lib/attendanceratio.js). A past day with only a
+		   punch-in, or only a punch-out, is Absent to the rule and to payroll
+		   (HR, 17 November 2026), but this register draws it ½ and counts it
+		   under ½ (HR, 9 December 2026): somebody was there, and the cell says
+		   what to correct. `status` stays the rule's answer. */
+		const ratio = getAttendanceRatio(mine);
+		const display = weekOff ? "weekoff"
+			: status === ABSENT && ratio === "1/2" ? "partial"
+				: DISPLAY[status];
 
 		/* A dated Shift Assignment beats the default shift for its days. */
 		const asg = assignmentOn(iso, assignments);
@@ -469,8 +477,8 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			assigned: Boolean(asg),
 			inAt,
 			outAt,
-			/* "1" or "1/2" beside the status, never in a count (lib/attendanceratio.js). */
-			ratio: getAttendanceRatio(mine),
+			/* "1" or "1/2" (lib/attendanceratio.js): an incomplete past day is drawn ½ above. */
+			ratio,
 			hours: spanHours(inAt, outAt),
 			/* Against the shift's window, where one was given — see dayMinutes. */
 			...dayMinutes(inAt, outAt, dayWindow),
