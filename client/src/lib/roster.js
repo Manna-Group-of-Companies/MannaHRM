@@ -42,6 +42,8 @@ import {
 	ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED,
 } from "./rules.js";
 import { autoOtMinutes, otCounts, otDay as otOf, shiftMinutes } from "./overtime.js";
+// Called per row, never at load: the two modules import each other.
+import { getAttendanceRatio } from "./attendanceratio.js";
 
 /** The seven Factor HR prints under this screen, plus the two states this side
     can be in that theirs cannot show. `key` is what the dot is classed with;
@@ -467,6 +469,8 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			assigned: Boolean(asg),
 			inAt,
 			outAt,
+			/* "1" or "1/2" beside the status, never in a count (lib/attendanceratio.js). */
+			ratio: getAttendanceRatio(mine),
 			hours: spanHours(inAt, outAt),
 			/* Against the shift's window, where one was given — see dayMinutes. */
 			...dayMinutes(inAt, outAt, dayWindow),
