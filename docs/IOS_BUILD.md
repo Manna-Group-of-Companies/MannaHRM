@@ -117,7 +117,9 @@ The same project builds in Xcode. On the Mac:
 - **The geofence.** The reviewer is not at a Manna site, so a punch will be refused as
   "too far". Say so in the notes, with a short screen recording of a punch at a site,
   or give the test employee a location the reviewer can punch from.
-- **Privacy.** You need a **privacy policy URL**, and the *App Privacy* answers in App
+- **Privacy.** You need a **privacy policy URL**. The page is
+  `client/public/privacy-policy.html`, which the HR website serves without a sign-in
+  at `https://hrm.mannarubber.com/privacy-policy`. The *App Privacy* answers in App
   Store Connect must declare what the app collects for the employer:
   - name and email (the login);
   - precise location;
