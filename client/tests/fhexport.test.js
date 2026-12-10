@@ -105,19 +105,18 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(["2026-12-01 09:15:23.482913", "2026-12-01T18:30:05.000001"].map(fhClock)).toEqual(["09:15 AM", "06:30 PM"]);
 	});
 
-	it("Daily Attendance Detail: a night on a day shift has its hours on the day it began, and the morning is not shown twice", () => {
-		const { rows: days } = dailyRows({
-			people: [{ name: "E1", employee_number: "HRI-047", employee_name: "N", default_shift: "P12", company: "C" }],
+	it("Daily Attendance Detail: the shift HR gave decides the night, not the punches (10 December 2026)", () => {
+		const punches = [{ employee: "E1", time: "2026-12-01 20:21:00", device_id: "BIO-1" }, { employee: "E1", time: "2026-12-02 08:33:00", device_id: "BIO-1" }];
+		const run = (shift) => dailyRows({
+			people: [{ name: "E1", employee_number: "HRI-047", employee_name: "N", default_shift: shift, company: "C" }],
 			from: "2026-12-01", to: "2026-12-02", today: "2026-12-08",
-			windows: { P12: { start_time: "8:30:00", end_time: "20:30:00" } },
-			/* The site's Tuesday is the lone In that was Monday night's leaving. */
-			attendance: [{ employee: "E1", attendance_date: "2026-12-02", docstatus: 1, status: "Absent", shift: "P12", in_time: "2026-12-02 08:33:00" }],
-			punches: [{ employee: "E1", time: "2026-12-01 20:21:00", device_id: "BIO-1" }, { employee: "E1", time: "2026-12-02 08:33:00", device_id: "BIO-1" }],
-			overtime: [], leave: [], holidaysOf: () => [],
-		});
-		expect(days[0].nightPaired).toBe(true);
-		const { rows } = dailyDetailSheet({ from: "2026-12-01", to: "2026-12-02", company: "C", rows: days });
-		expect(rows.map((r) => [r[6], r[7], r[8]])).toEqual([["08:21 PM", "08:33 AM", "12:12"], ["", "", ""]]);
+			windows: { DAY: { start_time: "8:30:00", end_time: "20:30:00" }, NIGHT: { start_time: "20:30:00", end_time: "8:30:00" } },
+			attendance: [], punches, overtime: [], leave: [], holidaysOf: () => [],
+		}).rows.map((d) => [d.inStamp.slice(11, 16), d.outStamp.slice(5, 16)]);
+		/* On a night shift the morning is that night's leaving. */
+		expect(run("NIGHT")[0]).toEqual(["20:21", "12-02 08:33"]);
+		/* On a day shift nothing is guessed: two days, each with what it has. */
+		expect(run("DAY")[0][1]).not.toBe("12-02 08:33");
 	});
 
 	it("Daily Attendance Detail: a past day with one punch has that punch and no duration", () => {

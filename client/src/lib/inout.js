@@ -17,7 +17,7 @@ import { placeOuts, workDateOf } from "@/lib/roster";
     arrival, not last night's leaving (lib/roster.js `onDayShift`). */
 function byPersonDay(rows, shiftOn, dayShift) {
 	const m = new Map();
-	for (const r of placeOuts(rows, null, dayShift)) {
+	for (const r of placeOuts(rows)) {
 		const date = workDateOf(r, shiftOn ? (iso) => shiftOn(r.employee, iso) : null,
 			dayShift ? (iso) => dayShift(r.employee, iso) : null);
 		const k = `${r.employee}|${date}`;

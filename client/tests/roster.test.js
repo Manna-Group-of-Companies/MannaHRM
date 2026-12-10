@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, placeNightOuts, monthRoster, spanHours, workDateOf, workDayPunches,
+	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
 } from "../src/lib/roster.js";
 
 /* ---------------------------------------------------------------------------
@@ -147,60 +147,8 @@ describe("dayPunches", () => {
 	});
 });
 
-describe("a night on a shift whose window is the day's", () => {
+describe("the shift HR gave decides which day a punch is for (10 December 2026)", () => {
 	const P = (t, more) => ({ employee: "E", time: t, device_id: "BIO-GATE", ...more });
-	const days = (rows) => placeNightOuts(rows).map((r) => r.work_day || "");
-
-	it("a lone evening arrival is ended by the next morning's first punch", () => {
-		/* HRI-047, 1–2 December 2026: in at 20:21 on Monday, out at 08:33 on
-		   Tuesday, on a shift of 08:30 to 20:30. */
-		const out = placeNightOuts([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")]);
-		expect(out[0].work_day).toBeUndefined();
-		expect([out[1].work_day, out[1].night_out]).toEqual(["2026-12-01", 1]);
-	});
-
-	it("a week of nights is paired night by night, each morning to the evening before", () => {
-		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00"), P("2026-12-02 20:19:00"),
-			P("2026-12-03 08:31:00"), P("2026-12-03 20:25:00"), P("2026-12-04 08:30:00")]))
-			.toEqual(["", "2026-12-01", "", "2026-12-02", "", "2026-12-03"]);
-	});
-
-	it("a day with a morning and an evening punch is a day, and nothing moves", () => {
-		expect(days([P("2026-12-01 08:30:00"), P("2026-12-01 20:30:00"), P("2026-12-02 08:29:00"), P("2026-12-02 20:31:00")]))
-			.toEqual(["", "", "", ""]);
-	});
-
-	it("an arrival read twice at the gate is still one arrival, and the leaving's second read goes with it", () => {
-		expect(days([P("2026-12-01 20:21:00"), P("2026-12-01 20:22:00"), P("2026-12-02 08:33:00"), P("2026-12-02 08:34:00")]))
-			.toEqual(["", "", "2026-12-01", "2026-12-01"]);
-	});
-
-	it("a morning punch-in on the phone is never last night's leaving", () => {
-		expect(days([P("2026-12-01 20:21:00"), { employee: "E", time: "2026-12-02 08:33:00.482913", log_type: "IN", device_id: "" }]))
-			.toEqual(["", ""]);
-	});
-
-	it("a machine's IN key is not believed: the morning punch still ends the night", () => {
-		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00", { log_type: "IN" })])).toEqual(["", "2026-12-01"]);
-	});
-
-	it("a lone evening OUT is a leaving, and the next morning is its own day", () => {
-		expect(days([P("2026-12-01 20:21:00", { log_type: "OUT" }), P("2026-12-02 08:33:00")])).toEqual(["", ""]);
-	});
-
-	it("an afternoon punch the next day ends nothing, and a lone afternoon punch begins no night", () => {
-		expect(days([P("2026-12-01 20:21:00"), P("2026-12-02 13:05:00")])).toEqual(["", ""]);
-		expect(days([P("2026-12-01 17:40:00"), P("2026-12-02 08:33:00")])).toEqual(["", ""]);
-	});
-
-	it("a morning on a day the site wrote with both its times stays on that day", () => {
-		const rows = [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")];
-		expect(placeNightOuts(rows, (emp, iso) => iso === "2026-12-02")[1].work_day).toBeUndefined();
-	});
-
-	it("one person's evening is never ended by somebody else's morning", () => {
-		expect(days([P("2026-12-01 20:21:00"), { ...P("2026-12-02 08:33:00"), employee: "F" }])).toEqual(["", ""]);
-	});
 
 	it("a day shift HR assigned keeps its own morning: MRP-044, 6–9 December 2026", () => {
 		/* Nights to the 6th, then put on 08:30–20:30 from the 7th. HR typed the
@@ -227,18 +175,25 @@ describe("a night on a shift whose window is the day's", () => {
 		expect(day("2026-12-09")).toEqual(["12-09 08:21", ""]);
 	});
 
-	it("without a dated day shift, the nights are still paired", () => {
-		const rows = [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")];
-		expect(placeNightOuts(rows, null, () => false)[1].work_day).toBe("2026-12-01");
-		expect(placeNightOuts(rows, null, (emp, iso) => iso === "2026-12-02")[1].work_day).toBeUndefined();
+	it("a day worker with no dated shift is never read as nights", () => {
+		/* SANKAR BARUAH (HPT-069), 1–4 December 2026: in about 08:27, out
+		   about 20:32, every day, on Production shift1. The guess from the
+		   punches chained these into 20:32→08:28 nights. */
+		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-09",
+			shift: "S1", window: { start_time: "8:30:00", end_time: "17:00:00" },
+			punches: [P("2026-11-30 20:31:00"), P("2026-12-01 08:27:50"), P("2026-12-01 20:32:26"),
+				P("2026-12-02 08:28:44"), P("2026-12-02 20:32:06")] });
+		const day = (iso) => { const r = out.rows.find((x) => x.iso === iso); return [r.inAt.slice(5, 16), r.outAt.slice(5, 16)]; };
+		expect(day("2026-12-01")).toEqual(["12-01 08:27", "12-01 20:32"]);
+		expect(day("2026-12-02")).toEqual(["12-02 08:28", "12-02 20:32"]);
 	});
 
-	it("the month shows the night on the day it began, with its hours", () => {
-		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-08",
+	it("a night shift HR gave still ends the next morning", () => {
+		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-09",
+			shift: "N", window: { start_time: "20:30:00", end_time: "8:30:00" },
 			punches: [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")] });
-		const day = (iso) => out.rows.find((r) => r.iso === iso);
-		expect([day("2026-12-01").inAt, day("2026-12-01").outAt]).toEqual(["2026-12-01 20:21:00", "2026-12-02 08:33:00"]);
-		expect(day("2026-12-02").inAt).toBe("");
+		const d = out.rows.find((r) => r.iso === "2026-12-01");
+		expect([d.inAt, d.outAt]).toEqual(["2026-12-01 20:21:00", "2026-12-02 08:33:00"]);
 	});
 });
 
