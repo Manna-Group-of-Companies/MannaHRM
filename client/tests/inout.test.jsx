@@ -47,6 +47,25 @@ describe("first and last", () => {
 		expect(days.map(dayPeriod)).toEqual(["Day", "Day"]);
 	});
 
+	it("a_week_of_nights_then_a_week_of_days_follows_the_shift_hr_gave_for_each_date", () => {
+		/* MRP-044, 5–8 December 2026: nights to the 6th, then 08:30–20:30
+		   from the 7th; his default shift is a night one. */
+		const DAY = { start_time: "8:30:00", end_time: "20:30:00" };
+		const shiftOn = (emp, iso) => (iso >= "2026-12-07" ? DAY : NIGHT);
+		const dayShift = (emp, iso) => iso >= "2026-12-07";
+		const days = firstLast([
+			P("R", "2026-12-05 20:45:40"), P("R", "2026-12-06 08:30:00"),
+			P("R", "2026-12-07 08:26:03"), P("R", "2026-12-07 20:38:56"),
+			P("R", "2026-12-08 08:25:21"), P("R", "2026-12-08 20:52:53"),
+		], shiftOn, dayShift);
+		expect(days.map((d) => [d.date, d.first.slice(11, 16), d.last.slice(11, 16)])).toEqual([
+			["2026-12-05", "20:45", "08:30"],
+			["2026-12-07", "08:26", "20:38"],
+			["2026-12-08", "08:25", "20:52"],
+		]);
+		expect(days.map(dayPeriod)).toEqual(["Night", "Day", "Day"]);
+	});
+
 	it("a_night_with_only_its_morning_leaving_is_night_whatever_that_clock_says", () => {
 		const [d] = firstLast([P("A", "2026-09-25 08:32:00")], () => NIGHT);
 		expect(d.date).toBe("2026-09-24");

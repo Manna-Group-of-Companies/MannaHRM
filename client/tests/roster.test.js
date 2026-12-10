@@ -202,6 +202,37 @@ describe("a night on a shift whose window is the day's", () => {
 		expect(days([P("2026-12-01 20:21:00"), { ...P("2026-12-02 08:33:00"), employee: "F" }])).toEqual(["", ""]);
 	});
 
+	it("a day shift HR assigned keeps its own morning: MRP-044, 6–9 December 2026", () => {
+		/* Nights to the 6th, then put on 08:30–20:30 from the 7th. HR typed the
+		   Sunday night in (20:30 IN, 08:26 OUT); the gate took 08:26 on Monday
+		   as he stayed for the day. Each evening used to take the next morning,
+		   so the 7th read 20:38→08:25 and the 8th 20:52→08:21. */
+		const DAY = "Production12hrshift1";
+		const NIGHT = "Production8hrshift2";
+		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-09",
+			shift: NIGHT, window: { start_time: "20:30:00", end_time: "4:30:00" },
+			windows: { [DAY]: { start_time: "8:30:00", end_time: "20:30:00" } },
+			assignments: [{ shift_type: DAY, start_date: "2026-12-07", end_date: "2026-12-12" }],
+			punches: [
+				{ employee: "E", time: "2026-12-06 20:30:00", log_type: "IN", device_id: "REG-hr" },
+				{ employee: "E", time: "2026-12-07 08:26:00", log_type: "OUT", device_id: "REG-hr" },
+				P("2026-12-07 08:26:03"), P("2026-12-07 20:38:56"),
+				P("2026-12-08 08:25:21"), P("2026-12-08 20:52:53"),
+				P("2026-12-09 08:21:51"),
+			] });
+		const day = (iso) => { const r = out.rows.find((x) => x.iso === iso); return [r.inAt.slice(5, 16), r.outAt.slice(5, 16)]; };
+		expect(day("2026-12-06")).toEqual(["12-06 20:30", "12-07 08:26"]);
+		expect(day("2026-12-07")).toEqual(["12-07 08:26", "12-07 20:38"]);
+		expect(day("2026-12-08")).toEqual(["12-08 08:25", "12-08 20:52"]);
+		expect(day("2026-12-09")).toEqual(["12-09 08:21", ""]);
+	});
+
+	it("without a dated day shift, the nights are still paired", () => {
+		const rows = [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")];
+		expect(placeNightOuts(rows, null, () => false)[1].work_day).toBe("2026-12-01");
+		expect(placeNightOuts(rows, null, (emp, iso) => iso === "2026-12-02")[1].work_day).toBeUndefined();
+	});
+
 	it("the month shows the night on the day it began, with its hours", () => {
 		const out = monthRoster({ ...base, ym: "2026-12", today: "2026-12-08",
 			punches: [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")] });

@@ -1,11 +1,11 @@
 import { getState, patch, set, useApp } from "@/store";
 import EmpPick from "@/components/EmpPick";
 import { listAll } from "@/api/client";
-import { loadWorkLocations } from "@/api/load";
+import { loadShiftAssignments, loadWorkLocations } from "@/api/load";
 import { clock, dayOf, dmy, fmt, nowStamp, tidyDept, todayIso } from "@/lib/format";
 import { coordText, placeText, streamOf } from "@/lib/punchplace";
 import { clockOn, dayPeriod, firstLast } from "@/lib/inout";
-import { dayAfter } from "@/lib/roster";
+import { assignmentOn, dayAfter, onDayShift } from "@/lib/roster";
 import { byMachine } from "@/lib/direction";
 import { loadShiftWindows } from "@/api/attendance";
 import { HEAD_FILL, LETTER_FILL, PUNCH_FILL, ZEBRA_FILL } from "@/lib/fills";
@@ -176,8 +176,22 @@ function ioFiltered(s) {
 function ioView(s, punches) {
 	const [from, till] = String(ioRanOf(s) || "").split(" to ");
 	if (s.io.view !== "day") return till ? punches.filter((r) => String(r.time || "").slice(0, 10) <= till) : punches;
-	const shiftOn = (emp, iso) => (s.shiftWindows || {})[(s.byName[emp] || {}).default_shift || ""] || null;
-	const days = firstLast(punches, shiftOn);
+	/* The shift HR gave for the dates first, then the person's own (9 December
+	   2026): the 12-hour workers swap nights and days week by week on dated
+	   Shift Assignments, and read on the default shift alone MRP-044's days
+	   showed as nights. */
+	const windows = s.shiftWindows || {};
+	const mine = new Map();
+	for (const a of s.shAssign || []) {
+		if (Number(a.docstatus) !== 1 || (a.status && a.status !== "Active")) continue;
+		(mine.get(a.employee) || mine.set(a.employee, []).get(a.employee)).push(a);
+	}
+	const shiftOn = (emp, iso) => {
+		const a = assignmentOn(iso, mine.get(emp));
+		return windows[a ? a.shift_type : (s.byName[emp] || {}).default_shift || ""] || null;
+	};
+	const dayShift = (emp, iso) => onDayShift(iso, mine.get(emp), windows);
+	const days = firstLast(punches, shiftOn, dayShift);
 	return from && till ? days.filter((r) => r.date >= from && r.date <= till) : days;
 }
 
@@ -198,6 +212,7 @@ const IO_TIERS = [
 async function ioGenerate() {
 	void loadWorkLocations();
 	void loadShiftWindows();
+	void loadShiftAssignments();
 	const f = getState().io;
 	const from = f.from || todayIso();
 	const till = f.till || todayIso();
