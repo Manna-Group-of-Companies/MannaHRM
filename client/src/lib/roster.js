@@ -188,7 +188,7 @@ const typedOut = (r) => Boolean(r) && r.log_type === "OUT" && !String(r.device_i
 
 /** True when a dated Shift Assignment puts `iso` on a day shift — one that
     starts before noon and ends the same day. HR's word for that day, which
-    the punches are not let overrule (see `workDateOf`, `placeNightOuts`). The
+    the punches are not let overrule (see `workDateOf`). The
     person's default shift does not count: it is what HR has *not* said. */
 export function onDayShift(iso, assignments, windows) {
 	const a = assignmentOn(iso, assignments);
@@ -235,93 +235,19 @@ export function placeLateOuts(rows) {
 	});
 }
 
-/** From this hour, a day's only punch is read as a night's arrival. */
-export const NIGHT_IN_FROM = "18:00";
-const NIGHT_OUT_BEFORE = "12:00";
-
-/**
- * A lone evening arrival is ended by the next morning's first punch (HR,
- * 8 December 2026: "how long each person worked must be shown for everyone").
- *
- * The 12-hour production workers rotate between days and nights on a shift
- * whose window is the day's (08:30–20:30), so `workDateOf` leaves a night's
- * morning leaving on its own date: HRI-047 in at 20:21 on Monday and out at
- * 08:33 on Tuesday read as two half days, neither with a duration. So where
- * the only punch of a day is at or after NIGHT_IN_FROM, the next day's first
- * punch, before noon, is placed on that day (`work_day`) and marked
- * `night_out`, which the report says beside it — this is a reading, and a
- * reader has to be able to see that it is one. It chains: the morning moved
- * back leaves that day's evening punch alone, which is the next night.
- *
- * What is not moved, each because the punch says otherwise:
- *   · a typed IN that is not off a fingerprint machine — a phone's or a
- *     correction's morning arrival is never last night's leaving (28 November
- *     2026); a machine's key is not believed, see `dayPunches`;
- *   · a day whose evening punches are all typed OUT — a lone leaving;
- *   · a morning on a day the site has already written with both its times
- *     (`settled(employee, iso)`), which is shown as the site has it;
- *   · a machine's morning punch on a day HR put the person on a day shift
- *     (`dayShift(employee, iso)`, a dated Shift Assignment): it is that day's
- *     arrival. MRP-044, 6–9 December 2026: a typed 20:30 IN on Sunday took
- *     Monday's 08:26, and each evening then took the next morning — his day
- *     shifts showed as 20:38→08:25 nights. Only a typed OUT that morning
- *     still ends the night.
- *
- * **Known wrong reading**: a day worker who misses the morning punch has a
- * lone evening punch too, and is read as nights until a day with no morning
- * punch. The punches cannot tell the two apart; the Remarks are what lets HR.
- *
- * Read-time only, after `placeLateOuts`; nothing on the site changes.
- */
-export function placeNightOuts(rows, settled, dayShift) {
-	if (!Array.isArray(rows)) return rows;
-	const out = rows.slice();
-	const clock = (r) => String(r.time).slice(11, 16);
-	const byTime = (a, b) => String(out[a].time).localeCompare(String(out[b].time));
-	const mine = new Map();
-	out.forEach((r, i) => {
-		if (!r || String(r.time || "").length < 16 || Number(r.skip_auto_attendance)) return;
-		const k = r.employee || "";
-		if (!mine.has(k)) mine.set(k, new Map());
-		const day = r.work_day || String(r.time).slice(0, 10);
-		const days = mine.get(k);
-		if (!days.has(day)) days.set(day, []);
-		days.get(day).push(i);
-	});
-	for (const [emp, days] of mine) {
-		for (const day of [...days.keys()].sort()) {
-			const here = days.get(day).sort(byTime);
-			const next = dayAfter(day);
-			const there = (days.get(next) || []).sort(byTime);
-			if (!here.length || !there.length) continue;
-			if (settled && (settled(emp, day) || settled(emp, next))) continue;
-			const lone = here.every((i) => String(out[i].time).slice(0, 10) === day && clock(out[i]) >= NIGHT_IN_FROM)
-				&& stampMs(out[here[here.length - 1]].time) - stampMs(out[here[0]].time) <= DOUBLE_READ_MS
-				&& !here.every((i) => out[i].log_type === "OUT");
-			if (!lone) continue;
-			if (dayShift && dayShift(emp, next)) {
-				const typed = there.filter((i) => !out[i].work_day && clock(out[i]) < NIGHT_OUT_BEFORE && typedOut(out[i]));
-				for (const i of typed) out[i] = { ...out[i], work_day: day };
-				days.set(next, there.filter((i) => !typed.includes(i)));
-				continue;
-			}
-			const first = out[there[0]];
-			const arrival = first.log_type === "IN" && !String(first.device_id || "").startsWith("BIO-");
-			if (first.work_day || clock(first) >= NIGHT_OUT_BEFORE || arrival) continue;
-			/* A double read of the leaving goes with it, or the second read
-			   would be the next day's arrival. */
-			const moved = there.filter((i) => !out[i].work_day && stampMs(out[i].time) - stampMs(first.time) <= DOUBLE_READ_MS);
-			for (const i of moved) out[i] = { ...out[i], work_day: day, night_out: 1 };
-			days.set(next, there.filter((i) => !moved.includes(i)));
-		}
-	}
-	return out;
-}
-
 /** Every punch on the day it was worked for, as far as the punches alone can
-    say: the late leaving, then the night's. One call, so no screen applies
-    one rule and not the other. */
-export const placeOuts = (rows, settled, dayShift) => placeNightOuts(placeLateOuts(rows), settled, dayShift);
+    say: only the late leaving after midnight (`placeLateOuts`). Which day a
+    night belongs to is the shift's to say — HR's dated Shift Assignment, else
+    the person's own — through `workDateOf`, never a guess from the punches.
+
+    There was a guess here from 8 to 10 December 2026 (`placeNightOuts`): an
+    evening punch with nothing before it on the day was read as a night, and
+    it took the next morning. It chained, and day workers read as nights —
+    29 people on 57 days of 1–8 December, RAJEN PHUKAN (MRP-044) among them,
+    where Factor HR and the site's own Attendance had their days right. HR's
+    decision (10 December 2026): the shift HR gives decides, and nothing is
+    picked from the punches. */
+export const placeOuts = (rows) => placeLateOuts(rows);
 
 /** Hours between two `YYYY-MM-DD HH:MM:SS` stamps, as `H:MM`.
 
@@ -449,7 +375,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 	};
 	const dayShift = (iso) => onDayShift(iso, assignments, windows);
 	const byDay = new Map();
-	for (const c of placeOuts(punches || [], null, (emp, iso) => dayShift(iso))) {
+	for (const c of placeOuts(punches || [])) {
 		const d = workDateOf(c, shiftOf, dayShift);
 		if (!d) continue;
 		if (!byDay.has(d)) byDay.set(d, []);
