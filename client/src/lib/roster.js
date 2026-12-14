@@ -48,6 +48,7 @@ import { autoOtMinutes, otCounts, otDay as otOf, shiftMinutes } from "./overtime
     `label` is their word where they have one. */
 export const ROSTER_STATES = [
 	{ key: "full", label: "Fullday" },
+	{ key: "halfleave", label: "Half-day leave approved" },
 	{ key: "partial", label: "Partial" },
 	{ key: "absent", label: "Absent" },
 	{ key: "leave", label: "Approved leave" },
@@ -313,9 +314,8 @@ export function spanHours(inAt, outAt) {
     would then read as absent on a screen somebody is paid from.
 
     So: granted beats undecided beats anything else, which is the same order
-    `resolveDayStatus` weighs them in. Half days are not resolved here — the
-    site records `half_day_date` and nothing on this screen has a column for
-    half of one. */
+    `resolveDayStatus` weighs them in. Whether it is half of the day is
+    `halfDayOn`'s question. */
 function leaveOn(iso, leave) {
 	const on = (leave || []).filter((r) =>
 		String(r.from_date || "") <= iso && iso <= String(r.to_date || ""));
@@ -323,6 +323,20 @@ function leaveOn(iso, leave) {
 	return on.find((r) => r.status === "Approved")
 		|| on.find((r) => UNDECIDED_LEAVE.includes(r.status))
 		|| on[0];
+}
+
+/** Whether `lv` is an approved half day on `iso`, which the register draws as
+    FD (HR, 14 December 2026). hrms marks one date of the range with
+    `half_day_date`; a one-day application without it is that day.
+
+    Whatever the punches say. A punch hrms set aside after the leave made the
+    day (CLAUDE.md §5) is invisible here, and the person who came in for the
+    other half would read as on leave or absent — the expensive mistake. */
+export function halfDayOn(lv, iso) {
+	if (!lv || lv.status !== "Approved" || !Number(lv.half_day)) return false;
+	const half = String(lv.half_day_date || "").slice(0, 10);
+	if (half) return half === iso;
+	return String(lv.from_date || "").slice(0, 10) === iso && String(lv.to_date || "").slice(0, 10) === iso;
 }
 
 /**
@@ -449,7 +463,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 		   November 2026). Only what is shown changes: `status` is still the
 		   rule's answer, and the punches and times stay on the day. */
 		const weekOff = (h && h.weekly_off) || isSunday(iso);
-		const display = weekOff ? "weekoff" : DISPLAY[status];
+		const display = weekOff ? "weekoff" : halfDayOn(lv, iso) ? "halfleave" : DISPLAY[status];
 
 		/* A dated Shift Assignment beats the default shift for its days. */
 		const asg = assignmentOn(iso, assignments);
@@ -530,7 +544,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
     letter alone is identity by memory. "Not yet" prints nothing: a future day
     with a dot in it reads as data. */
 export const REGISTER_CODE = {
-	full: "P", partial: "½", absent: "A", leave: "L",
+	full: "P", halfleave: "FD", partial: "½", absent: "A", leave: "L",
 	unappr: "L?", holiday: "H", weekoff: "WO", unmarked: "",
 };
 
@@ -539,7 +553,7 @@ export const OT_STATE = { key: "full ot", label: "Sunday OT" };
 
 /** A day's state, and the code its cell prints — OT for a worked Sunday. */
 export const stateOf = (d) => (d.offWorked ? OT_STATE
-	: ROSTER_STATES.find((x) => x.key === d.display) || ROSTER_STATES[7]);
+	: ROSTER_STATES.find((x) => x.key === d.display) || ROSTER_STATES.find((x) => x.key === "unmarked"));
 export const registerCode = (d) => (d.offWorked ? OT_DAY : REGISTER_CODE[d.display]);
 
 const byEmployee = (rows) => {
