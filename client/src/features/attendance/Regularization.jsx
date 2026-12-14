@@ -362,6 +362,7 @@ function cellTitle(d) {
    whether it is paid is the policy question nobody has answered yet. */
 const GRID_TOTALS = [
 	["P", "Fullday", (c) => fmt(c.full)],
+	["FD", "Half-day leave approved", (c) => fmt(c.halfleave)],
 	["½", "Partial — a punch-in with no punch-out, or a punch-out with no punch-in", (c) => fmt(c.partial)],
 	["A", "Absent", (c) => fmt(c.absent)],
 	["L", "Approved leave", (c) => fmt(c.leave)],

@@ -3916,6 +3916,7 @@
 
   .rdot { @apply inline-block w-[.55rem] h-[.55rem] rounded-full shrink-0; }
   .rdot.full     { background: rgb(var(--chart-1)); }
+  .rdot.halfleave { background: rgb(var(--chart-1)); }
   .rdot.partial  { background: rgb(var(--chart-3)); }
   .rdot.absent   { background: rgb(var(--bad)); }
   .rdot.leave    { background: rgb(var(--chart-2)); }
@@ -4024,6 +4025,9 @@
   .rgwho:hover b { @apply underline; }
 
   .rgc.full    { @apply bg-live-wash text-live; }
+  /* An approved half-day leave: paid as a full day, so a full day's green,
+     and bold so it is not read as P. */
+  .rgc.halfleave { @apply bg-live-wash text-live font-semibold; }
   .rgc.partial { @apply bg-part-wash text-part font-semibold; }
   .rgc.absent  { @apply bg-bad-wash text-bad font-semibold; }
   .rgc.leave   { @apply bg-accent-wash text-accent; }
