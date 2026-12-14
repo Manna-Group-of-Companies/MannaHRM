@@ -49,7 +49,7 @@ export const MONTHLY_LEAVE = { type: LEAVE_TYPE_NAME, annual: ANNUAL_ALLOCATION,
 /** The letter each state carries in a calendar cell, beside its dot — so a
     month can be read without matching seven colours against the key. */
 export const LV_CODE = {
-  present: "P", absent: "A", autocl: "CL", weekoff: "WO", unappr: "L?", partial: "½",
+  present: "P", absent: "A", autocl: "CL", weekoff: "WO", unappr: "L?", fd: "FD", partial: "½",
   holiday: "H", appr: "L", opthol: "OH",
 };
 
@@ -66,6 +66,9 @@ export const LV_LEGEND = [
   ["absent",   "A — salary cut", "#EF6C6C", "Attendance rows marked Absent, and approved Leave Without Pay — days payroll does not pay"],
   ["weekoff",  "WeekOff",          "#26252A", "the employee's holiday list, rows flagged weekly off"],
   ["unappr",   "UnApprovedLeave",  "#F2D24B", "a Leave Application still Open"],
+  /* HR, 14 December 2026: an approved half-day leave is FD, as on the
+     attendance register (lib/roster.js `halfDayOn`). Not yet approved, ½. */
+  ["fd",       "FD — half-day leave approved", "#2BA88F", "an approved Leave Application for half of the day — <code>half_day_date</code>"],
   ["partial",  "Partial",          "#F0932B", "a half day — <code>half_day_date</code> on the application, or an Attendance row marked Half Day"],
   ["holiday",  "Holiday",          "#6C63FF", "the employee's holiday list, named holidays"],
   ["appr",     "ApprovedLeave",    "#918D93", "a Leave Application that has been Approved, or an Attendance row marked On Leave"],

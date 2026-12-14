@@ -339,6 +339,10 @@ function gridPeople(s) {
 		.sort((a, b) => String(a.employee_name || "").localeCompare(String(b.employee_name || "")));
 }
 
+/** The punches hrms set aside on a day, as one line — "" for none. */
+const asideTitle = (a) => (a && (a.inAt || a.outAt)
+	? `Set aside: In ${clock(a.inAt)} · Out ${clock(a.outAt)}` : "");
+
 /** What a cell's title says — the day in words, because the code alone is a
     letter somebody has to remember. */
 function cellTitle(d) {
@@ -354,6 +358,7 @@ function cellTitle(d) {
 		d.holiday || "",
 		d.leave ? `${d.leave.leave_type || "Leave"} · ${d.leave.status}` : "",
 		d.ar ? `Correction ${d.ar.status}` : "",
+		asideTitle(d.setAside),
 	].filter(Boolean).join("\n");
 }
 
@@ -443,6 +448,13 @@ function recordedText(time, stamp, iso) {
 	return d && d !== iso ? `${time} (${dmy(d).slice(0, 6)})` : time;
 }
 
+/** A recorded side, or the punch hrms set aside for it (lib/roster.js
+    `setAsideOn`): seen on the day, not counted on it. */
+function sideText(time, stamp, aside, iso) {
+	if (time || !aside) return recordedText(time, stamp, iso);
+	return `${recordedText(clock(aside).replace("—", ""), aside, iso)} (set aside)`;
+}
+
 /**
  * Where the form starts: the recorded times, and the Punch Out Date the rule
  * gives them (lib/punchedit.js `outDayFor`). A recorded next-morning out the
@@ -524,6 +536,10 @@ function DayPopup({ pick, onClose, onDone }) {
 	const dirty = c.any || (Boolean(f.file) && fileHome);
 
 	const span = spanMinutes(iso, f.in, f.outDay, f.out);
+	/* With nothing typed, the hours between the punches hrms set aside. */
+	const aside = pick.aside || {};
+	const asideSpan = !f.in && !f.out && aside.inAt && aside.outAt
+		? spanMinutes(iso, clock(aside.inAt), String(aside.outAt).slice(0, 10), clock(aside.outAt)) : 0;
 	const nextMorning = Boolean(f.out) && f.outDay > iso;
 	/* A next-morning out only comes back to this day on a shift that runs past
 	   midnight (`endsNextDay`). Said when the day's shift is known not to, or
@@ -592,10 +608,10 @@ function DayPopup({ pick, onClose, onDone }) {
 			extra={
 				<div className="daypop" role="group" aria-label={`Edit ${emp.employee_name}, ${dmy(iso)}`}>
 					<div className="dpform">
-						{shown("Punch In", recordedText(pick.in, pick.inAt, iso))}
-						{shown("Punch Out", recordedText(pick.out, pick.outAt, iso))}
+						{shown("Punch In", sideText(pick.in, pick.inAt, aside.inAt, iso))}
+						{shown("Punch Out", sideText(pick.out, pick.outAt, aside.outAt, iso))}
 						{shown("Roster Shift", pick.shift || "No shift on the record", pick.shift || undefined)}
-						{shown("Total Hours", span > 0 ? minutesText(span) : "--",
+						{shown("Total Hours", span > 0 ? minutesText(span) : asideSpan > 0 ? `${minutesText(asideSpan)} (set aside)` : "--",
 							"From Punch In to Punch Out, with the Punch Out Date — a night shift's next morning counted")}
 
 						<div className="dpfield">
@@ -807,7 +823,7 @@ function RegGrid({ s, cyc, onPick }) {
 																	emp, iso: d.iso, focus: "in", ar: d.ar,
 																	in: clock(d.inAt).replace("—", ""),
 																	out: clock(d.outAt).replace("—", ""),
-																	inAt: d.inAt, outAt: d.outAt,
+																	inAt: d.inAt, outAt: d.outAt, aside: d.setAside,
 																	/* The register reads no dated shifts, so the
 																	   working time is the day's shift here. */
 																	shift: shiftLabel(emp.default_shift, s.shiftWindows),
@@ -989,7 +1005,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 									emp, iso: r.iso, focus, ar: r.ar,
 									in: clock(r.inAt).replace("—", ""),
 									out: clock(r.outAt).replace("—", ""),
-									inAt: r.inAt, outAt: r.outAt,
+									inAt: r.inAt, outAt: r.outAt, aside: r.setAside,
 									/* The day's own shift — a dated one where it has one. */
 									shift: shiftLabel(r.shift, s.shiftWindows),
 									window: (s.shiftWindows || {})[r.shift] || null,

@@ -80,7 +80,7 @@ function dayState(s, iso, hol) {
 			&& (r.status === "Open" || r.status === "Approved"),
 	);
 	if (app) {
-		if (app.half_day && String(app.half_day_date || "").slice(0, 10) === iso) return "partial";
+		if (app.half_day && String(app.half_day_date || "").slice(0, 10) === iso) return app.status === "Approved" ? "fd" : "partial";
 		if (app.status === "Approved" && isAuto(app.description)) return "autocl";
 		if (app.status === "Approved" && /without pay/i.test(app.leave_type || "")) return "absent";
 		return app.status === "Approved" ? "appr" : "unappr";

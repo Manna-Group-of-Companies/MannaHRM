@@ -139,6 +139,23 @@ export function workDayPunches(rows, iso) {
 	return p.inAt && p.inAt.slice(0, 10) > iso ? { inAt: "", outAt: p.outAt || p.inAt } : p;
 }
 
+/** The set-aside punches of the work day `iso`, for a side the day has no
+    punch of its own — shown on the day, never counted on it.
+
+    hrms sets aside a punch whose day was already made — JIJU KRISHNAN's
+    08:01 and 13:08 on 12 December 2026, after his half-day leave's approval
+    had made the day — and the server leaves a day made from leave as it is
+    (manna_hr/latepunch.py). HR asked to see those times on the day (14
+    December 2026). A side the day already has, a correction's new punch say,
+    keeps its own: the punch it replaced is not offered beside it. */
+export function setAsideOn(rows, iso, kept) {
+	const aside = (rows || []).filter((c) => c.time && Number(c.skip_auto_attendance))
+		.map((c) => ({ ...c, skip_auto_attendance: 0 }));
+	if (!aside.length) return { inAt: "", outAt: "" };
+	const p = workDayPunches(aside, iso);
+	return { inAt: kept.inAt ? "" : p.inAt, outAt: kept.outAt ? "" : p.outAt };
+}
+
 const nextIso = (iso, n = 1) => {
 	const d = new Date(iso + "T00:00:00");
 	d.setDate(d.getDate() + n);
@@ -485,6 +502,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			/* Every punch of the day, so a row that looks wrong can be opened
 			   rather than argued about. A double-read shows as four stamps. */
 			punches: mine.length,
+			setAside: setAsideOn(mine, iso, { inAt, outAt }),
 			holiday: h ? h.description || "" : "",
 			leave: lv || null,
 			ar: ar.get(iso) || null,
