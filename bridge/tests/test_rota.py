@@ -6,6 +6,7 @@ measured every night against the day shift."""
 
 from mannabridge.main import drain
 from mannabridge.queue import PunchQueue
+from mannabridge import rota as rota_rule
 from mannabridge.rota import NIGHT_OF, Rota, arrival, plan
 
 DAY = "Manna Rubber Products Pvt.Ltd-Production12hrshift1"
@@ -192,3 +193,15 @@ def test_each_day_shift_worked_with_overtime_has_its_night_and_tyre_retreads_is_
 	assert not any(k.startswith("Manna Tyre Retreads") for k in NIGHT_OF)
 	# A night is never somebody's day as well: that would make every arrival both.
 	assert not set(NIGHT_OF) & set(NIGHT_OF.values())
+
+
+def test_the_bridge_gives_no_shift_from_a_punch_since_hr_assigns_every_shift(tmp_path):
+	# 15 Dec 2026: Manna Rubber Products' shifts were still being changed by
+	# the bridge three weeks after the site's copy of this rule went off.
+	assert rota_rule.NIGHT_FROM_PUNCH is False
+	assert rota_rule.for_bridge("https://site.invalid", "k", "s") is None
+	queue = PunchQueue(str(tmp_path / "q.sqlite3"))
+	queue.offer("BIO-MRP-GATE1", "298", "2026-09-28 20:24:31", "IN")
+	site = Site()
+	assert drain(queue, site, rota=rota_rule.for_bridge("https://site.invalid", "k", "s")) == (1, 0)
+	assert site.got == ["2026-09-28 20:24:31"]

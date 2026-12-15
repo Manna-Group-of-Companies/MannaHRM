@@ -29,7 +29,7 @@ from mannabridge.device import Device
 from mannabridge.queue import PunchQueue
 from mannabridge.autoenrol import AutoEnrol, EmployeeSite
 from mannabridge.roster import EnrolmentSite, EnrolmentStore, sync_enrolments
-from mannabridge.rota import Rota
+from mannabridge import rota as rota_rule
 from mannabridge.sink import DeliveryError, ErpSink, UnmappedEmployee
 
 log = logging.getLogger("mannabridge")
@@ -454,7 +454,8 @@ def main():
 
 	queue = PunchQueue(config.queue_path)
 	sink = ErpSink(config.erp_url, config.api_key, config.api_secret)
-	rota = Rota(config.erp_url, config.api_key, config.api_secret)
+	# None while rota.NIGHT_FROM_PUNCH is off: HR assigns every shift.
+	rota = rota_rule.for_bridge(config.erp_url, config.api_key, config.api_secret)
 	enrolments = EnrolmentStore(config.queue_path)
 	enrolment_site = EnrolmentSite(config.erp_url, config.api_key, config.api_secret)
 	command_site = commands.CommandSite(config.erp_url, config.api_key, config.api_secret)

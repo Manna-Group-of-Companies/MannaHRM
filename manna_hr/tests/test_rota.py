@@ -235,3 +235,19 @@ def test_no_shift_is_given_from_a_punch_since_hr_assigns_every_shift():
 	from manna_hr import rota
 
 	assert rota.NIGHT_FROM_PUNCH is False
+
+
+def test_the_bridge_is_off_whenever_the_site_is():
+	# The site's switch went off on 27 Nov 2026 and the bridge's copy, which
+	# had none, kept changing Manna Rubber Products' shifts until 15 Dec.
+	import ast
+	import pathlib
+
+	from manna_hr import rota
+
+	src = (pathlib.Path(__file__).resolve().parents[2] / "bridge" / "mannabridge" / "rota.py").read_text(encoding="utf-8")
+	bridge = next(
+		ast.literal_eval(n.value) for n in ast.parse(src).body
+		if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "NIGHT_FROM_PUNCH" for t in n.targets)
+	)
+	assert bridge is rota.NIGHT_FROM_PUNCH
