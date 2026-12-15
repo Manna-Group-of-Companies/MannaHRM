@@ -48,6 +48,14 @@ import requests
 
 log = logging.getLogger(__name__)
 
+#: Whether a punch-in gives the night shift at all. **Off** — the site's copy
+#: (manna_hr/rota.py) went off on 27 November 2026, when HR took over assigning
+#: every shift, but this one kept running on every machine the bridge still
+#: reads, and went on changing Manna Rubber Products' shifts by itself (asked
+#: to stop, 15 December 2026). A test pins it to the site's. `main` builds no
+#: Rota while it is off; the rule and its tests stay for the day it is wanted.
+NIGHT_FROM_PUNCH = False
+
 # Working time → the night shift it alternates with, for every company (HR,
 # 1 October 2026). Each day starts in MORNING and its night in EVENING; a pair
 # with nobody on it yet costs nothing and is ready the day somebody is.
@@ -144,6 +152,11 @@ def plan(assignments, on, kind, night):
 		return out
 
 	return []
+
+
+def for_bridge(base_url, api_key, api_secret):
+	"""The Rota `main` hands to `drain`, or None while NIGHT_FROM_PUNCH is off."""
+	return Rota(base_url, api_key, api_secret) if NIGHT_FROM_PUNCH else None
 
 
 class Rota:
