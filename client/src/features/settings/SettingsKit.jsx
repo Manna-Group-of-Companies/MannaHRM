@@ -11,6 +11,7 @@
  */
 
 import { shiftsOfCompany } from "@/lib/bulkshift";
+import { listedFor, pickerText } from "@/lib/companyshifts";
 import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
@@ -323,7 +324,9 @@ export const Titles = () => {
 export function Schedules() {
 	const s = useApp();
 	/* The company on the top bar's shifts; every one on All (9 Dec 2026). */
-	const shifts = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name).sort();
+	/* A company's fixed list keeps its own order and reads by hours (lib/companyshifts.js). */
+	const named = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name);
+	const shifts = listedFor(s.company) ? named : named.sort();
 	const active = (s.employees || []).filter((e) => e.status === "Active");
 	return (
 		<SettingsFrame>
@@ -331,7 +334,7 @@ export function Schedules() {
 				{shifts.length ? shifts.map((n) => (
 					<div className="k-list-row" key={n}>
 						<span className="k-icon-sq"><KitIcon name="clock" size={18} stroke={2} /></span>
-						<div className="k-grow"><b>{n}</b><small>{active.filter((e) => e.default_shift === n).length} people on it by default</small></div>
+						<div className="k-grow"><b>{pickerText(n)}</b><small>{active.filter((e) => e.default_shift === n).length} people on it by default</small></div>
 						<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => navigate("attendance", "settings")}>Hours</button>
 					</div>
 				)) : <EmptyState icon="clock" title="No shifts yet" sub="" />}
