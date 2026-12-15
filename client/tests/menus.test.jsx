@@ -247,8 +247,8 @@ describe("Monthly Basic Attendance fills itself from the site", () => {
 import { isSupervisor, shiftChoices, shiftOptions } from "@/lib/worktime";
 
 describe("Day or Night, and supervisors have three shifts", () => {
-	const types = ["HRI-Day Shift", "HRI-Night Shift", "HRI-General Shift", "MT-Day Shift", "MT-Night Shift", "MT-General Shift", "Old Office"].map((name) => ({ name }));
-	const cos = [{ name: "Hi-Tech Rubber Industries", abbr: "HRI" }, { name: "Manna Treads", abbr: "MT" }, { name: "Manna Tyre UAE", abbr: "MRU" }];
+	const types = ["HRI-Day Shift", "HRI-Night Shift", "HRI-General Shift", "MTR-Day Shift", "MTR-Night Shift", "MTR-General Shift", "Old Office"].map((name) => ({ name }));
+	const cos = [{ name: "Hi-Tech Rubber Industries", abbr: "HRI" }, { name: "Manna Tyre Retreads", abbr: "MTR" }, { name: "Manna Tyre UAE", abbr: "MRU" }];
 
 	it("a worker is offered their company's Day and Night", () => {
 		expect(shiftChoices({ company: "Hi-Tech Rubber Industries", designation: "Operator" }, types, cos, []))
@@ -256,30 +256,30 @@ describe("Day or Night, and supervisors have three shifts", () => {
 	});
 
 	it("a supervisor is offered Day, Night and General", () => {
-		const sup = { company: "Manna Treads", designation: "Shift Supervisor" };
+		const sup = { company: "Manna Tyre Retreads", designation: "Shift Supervisor" };
 		expect(isSupervisor(sup)).toBe(true);
-		expect(shiftChoices(sup, types, cos, [])).toEqual(["MT-Day Shift", "MT-Night Shift", "MT-General Shift"]);
+		expect(shiftChoices(sup, types, cos, [])).toEqual(["MTR-Day Shift", "MTR-Night Shift", "MTR-General Shift"]);
 	});
 
 	it("keeps a shift the person or company is already on, and offers everything where a company has none of its own", () => {
-		expect(shiftChoices({ company: "Manna Treads", designation: "Helper", default_shift: "Old Office" }, types, cos, []))
-			.toEqual(["MT-Day Shift", "MT-Night Shift", "Old Office"]);
+		expect(shiftChoices({ company: "Manna Tyre Retreads", designation: "Helper", default_shift: "Old Office" }, types, cos, []))
+			.toEqual(["MTR-Day Shift", "MTR-Night Shift", "Old Office"]);
 		expect(shiftChoices({ company: "Manna Tyre UAE" }, types, cos, [])).toHaveLength(7);
 	});
 
 	it("after HR's sheet, a company's shifts are the ones named for it, whatever the Company record calls it", () => {
 		const sheet = ["Manna Rubber Products Pvt.Ltd-Office Shift", "Manna Rubber Products Pvt.Ltd-HK shift",
-			"Hi-Tech Pretreads-Office shift (08:30-17:30)", "MANNA TREADS PVT.LTD-SHIFT"].map((name) => ({ name }));
-		const mrp = [{ name: "Manna Rubber Products Private Limited", abbr: "MRPPL" }, { name: "Manna Treads", abbr: "MT" }];
+			"Hi-Tech Pretreads-Office shift (08:30-17:30)", "Manna Tyre Retreads-Shift"].map((name) => ({ name }));
+		const mrp = [{ name: "Manna Rubber Products Private Limited", abbr: "MRPPL" }, { name: "Manna Tyre Retreads", abbr: "MTR" }];
 		expect(shiftChoices({ company: "Manna Rubber Products Private Limited" }, sheet, mrp, []))
 			.toEqual(["Manna Rubber Products Pvt.Ltd-HK shift", "Manna Rubber Products Pvt.Ltd-Office Shift"]);
-		expect(shiftChoices({ company: "Manna Treads" }, sheet, mrp, [])).toEqual(["MANNA TREADS PVT.LTD-SHIFT"]);
+		expect(shiftChoices({ company: "Manna Tyre Retreads" }, sheet, mrp, [])).toEqual(["Manna Tyre Retreads-Shift"]);
 	});
 
 	it("the picker lists every shift on the site, the person's own first", () => {
 		const { suggested, others } = shiftOptions({ company: "Hi-Tech Rubber Industries", designation: "Operator" }, types, cos, []);
 		expect(suggested).toEqual(["HRI-Day Shift", "HRI-Night Shift"]);
-		expect(others).toEqual(["HRI-General Shift", "MT-Day Shift", "MT-General Shift", "MT-Night Shift", "Old Office"]);
+		expect(others).toEqual(["HRI-General Shift", "MTR-Day Shift", "MTR-General Shift", "MTR-Night Shift", "Old Office"]);
 		expect(shiftOptions({ company: "Manna Tyre UAE" }, types, cos, []).others).toEqual([]);
 	});
 });

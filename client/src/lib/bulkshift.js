@@ -1,3 +1,5 @@
+import { hoursOfListed, listedFor } from "./companyshifts.js";
+
 /* ---------------------------------------------------------------------------
    A shift for several people at once (asked for 16 October 2026): tick them on
    Manage Shift, choose the shift, and each is given it the way one person is
@@ -29,8 +31,30 @@ export function candidates(people, { q = "", dept = "" } = {}) {
     that company's (`Shift Type.custom_company`); with none, anybody's. So with
     people from two companies picked, only shifts open to both are offered. */
 export function shiftsFor(shiftTypes, picked) {
-	const companies = new Set((picked || []).map((e) => e.company).filter(Boolean));
-	return (shiftTypes || []).filter((t) => !t.company || [...companies].every((c) => c === t.company));
+	const companies = [...new Set((picked || []).map((e) => e.company).filter(Boolean))];
+	const rows = (shiftTypes || []).filter((t) => companies.every((c) => offered(t, c)));
+	return companies.length === 1 ? inListOrder(rows, companies[0]) : rows;
+}
+
+/* Whether a company's pickers offer this shift: its fixed list where it has
+   one (lib/companyshifts.js), else its own shifts and anybody's. */
+function offered(t, company, kept) {
+	const name = typeof t === "string" ? t : t.name;
+	if (kept && kept.has(name)) return true;
+	const listed = listedFor(company);
+	if (listed) return listed.includes(name);
+	return typeof t === "string" || !t.company || t.company === company;
+}
+
+/* A fixed list is offered in its own order — by hours, as HR wrote it. */
+function inListOrder(rows, company) {
+	const listed = listedFor(company);
+	if (!listed) return rows;
+	const at = (t) => {
+		const i = listed.indexOf(typeof t === "string" ? t : t.name);
+		return i < 0 ? listed.length : i;
+	};
+	return rows.slice().sort((a, b) => at(a) - at(b));
 }
 
 /**
@@ -39,7 +63,9 @@ export function shiftsFor(shiftTypes, picked) {
  * is that company's; one with none is anybody's. With no company — group HR on
  * All — every shift. `keep` names a shift to offer whatever its company: a
  * person's current shift, so nobody already on another company's shift loses
- * it from their own picker.
+ * it from their own picker. A company with a fixed list (lib/companyshifts.js,
+ * Manna Treads) is offered that list alone, in its order, and a bare name is
+ * held to it like any other.
  *
  * Accepts `[{name, company}]` or bare names (a bare name has no company, so it
  * is kept). Returns the rows as given.
@@ -52,10 +78,7 @@ export function shiftsOfCompany(shiftTypes, company, keep = []) {
 	const rows = shiftTypes || [];
 	if (!company) return rows.slice();
 	const kept = new Set((keep || []).filter(Boolean));
-	return rows.filter((t) => {
-		if (typeof t === "string") return true;
-		return !t.company || t.company === company || kept.has(t.name);
-	});
+	return inListOrder(rows.filter((t) => offered(t, company, kept)), company);
 }
 
 /** What stops Assign, or "". */
@@ -85,8 +108,11 @@ export function hoursOf(win) {
 	return a && b ? `${a}–${b}` : "";
 }
 
-/** A shift as the list shows it: the name and, where known, its hours. */
+/** A shift as the list shows it: the name and, where known, its hours. A
+    shift on a company's fixed list reads as its hours alone. */
 export const shiftLabel = (name, windows) => {
+	const listed = hoursOfListed(name);
+	if (listed) return listed;
 	const h = hoursOf((windows || {})[name]);
 	return h ? `${name} · ${h}` : name;
 };

@@ -13,6 +13,7 @@
    --------------------------------------------------------------------------- */
 
 import { shiftsOfCompany } from "./bulkshift.js";
+import { listedFor } from "./companyshifts.js";
 
 /* ---------------------------------------------------------------------------
    Day, Night — and for supervisors, General (16 September 2026).
@@ -72,6 +73,9 @@ export function shiftChoices(e, shiftTypes, companies, employees) {
 	/* Only the person's own company's shifts, and their current one (9 Dec 2026). */
 	const names = shiftsOfCompany(shiftTypes, e && e.company, [e && e.default_shift])
 		.map((x) => (typeof x === "string" ? x : x.name));
+	/* A company with a fixed list (Manna Treads) is offered exactly that,
+	   already in its order, and the person's current shift. */
+	if (listedFor(e && e.company)) return names;
 	const abbr = abbrOf(e && e.company, companies);
 	const kinds = isSupervisor(e) ? SHIFT_KINDS : SHIFT_KINDS.slice(0, 2);
 	const prefix = (SHIFT_PREFIX[abbr] || "").toLowerCase();
