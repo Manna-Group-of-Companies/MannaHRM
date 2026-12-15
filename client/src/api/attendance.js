@@ -3,6 +3,7 @@ import { getState, set } from "@/store";
 import { lastOfMonth } from "@/lib/format";
 import { LATE_OUT_BEFORE, dayAfter, dayBefore } from "@/lib/roster";
 import { byMachine } from "@/lib/direction";
+import { hoursOfListed } from "@/lib/companyshifts";
 
 /* ---------------------------------------------------------------------------
    One person's month, read from the site.
@@ -260,9 +261,14 @@ export const hhmm = (t) => {
     Some names carry a window of their own — HR's sheet of 8 October 2026 named
     them that way — and it is not always the one the site runs: `Cook shift
     (08:00-04:00)` is 08:00–16:00. So a bracket at the end of a name gives way to
-    the window the site holds, rather than printing two that disagree. */
+    the window the site holds, rather than printing two that disagree.
+
+    A shift on a company's fixed list (lib/companyshifts.js, Manna Treads)
+    reads as its hours alone, as HR asked. */
 export function shiftLabel(name, windows) {
 	if (!name) return "";
+	const listed = hoursOfListed(name);
+	if (listed) return listed;
 	const w = windows && windows[name];
 	return w && w.start_time && w.end_time
 		? `${name.replace(/\s*\([^()]*\)$/, "")} (${hhmm(w.start_time)}-${hhmm(w.end_time)})`

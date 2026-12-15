@@ -20,22 +20,22 @@ vi.mock("@/api/shiftassign", () => ({
 
 const E = (name, employee_name, company, department, status = "Active") => ({ name, employee_name, employee_number: name, company, department, status });
 const PEOPLE = [
-	E("E1", "Anu Joseph", "Manna Treads", "Stores - MT"),
-	E("E2", "Ravi Varma", "Manna Treads", "Maintenance - MT"),
+	E("E1", "Anu Joseph", "Manna Tyre Retreads", "Stores - MTR"),
+	E("E2", "Ravi Varma", "Manna Tyre Retreads", "Maintenance - MTR"),
 	E("E3", "Bindu Paul", "Manna Rubber", "Accounts - MR"),
-	E("E4", "Gone Person", "Manna Treads", "Stores - MT", "Left"),
+	E("E4", "Gone Person", "Manna Tyre Retreads", "Stores - MTR", "Left"),
 ];
-const SHIFTS = [{ name: "General", company: "" }, { name: "MT Night", company: "Manna Treads" }, { name: "MR Day", company: "Manna Rubber" }];
+const SHIFTS = [{ name: "General", company: "" }, { name: "MTR Night", company: "Manna Tyre Retreads" }, { name: "MR Day", company: "Manna Rubber" }];
 
 describe("who can be picked, and which shift fits them", () => {
 	it("offers active people only, by name, narrowed by search and department", () => {
 		expect(candidates(PEOPLE).map((e) => e.name)).toEqual(["E1", "E3", "E2"]);
-		expect(candidates(PEOPLE, { dept: "Stores - MT" }).map((e) => e.name)).toEqual(["E1"]);
+		expect(candidates(PEOPLE, { dept: "Stores - MTR" }).map((e) => e.name)).toEqual(["E1"]);
 		expect(candidates(PEOPLE, { q: "ravi" }).map((e) => e.name)).toEqual(["E2"]);
 	});
 
 	it("offers a company's own shift only when everybody ticked is in that company", () => {
-		expect(shiftsFor(SHIFTS, [PEOPLE[0], PEOPLE[1]]).map((t) => t.name)).toEqual(["General", "MT Night"]);
+		expect(shiftsFor(SHIFTS, [PEOPLE[0], PEOPLE[1]]).map((t) => t.name)).toEqual(["General", "MTR Night"]);
 		expect(shiftsFor(SHIFTS, [PEOPLE[0], PEOPLE[2]]).map((t) => t.name)).toEqual(["General"]);
 	});
 
@@ -82,9 +82,9 @@ describe("the Assign shift window", () => {
 		const view = await draw();
 		fireEvent.click(view.getByLabelText("Tick Anu Joseph"));
 		fireEvent.click(view.getByLabelText("Tick Ravi Varma"));
-		fireEvent.change(view.getByLabelText("Shift"), { target: { value: "MT Night" } });
+		fireEvent.change(view.getByLabelText("Shift"), { target: { value: "MTR Night" } });
 		await act(async () => { button(view, /^Assign to 2 people$/).click(); });
-		expect(calls).toEqual([[["E1", "E2"], { shift: "MT Night", mode: "dates", from: expect.any(String), to: "" }]]);
+		expect(calls).toEqual([[["E1", "E2"], { shift: "MTR Night", mode: "dates", from: expect.any(String), to: "" }]]);
 		expect(view.container.textContent).toContain("1 of 2 assigned.");
 		expect(view.container.textContent).toContain("Anu Joseph: the site refused: overlapping");
 		expect(view.getByLabelText("Tick Anu Joseph").checked).toBe(true);
@@ -94,19 +94,19 @@ describe("the Assign shift window", () => {
 	it("shows each shift's hours in the list, and the chosen one's under it", async () => {
 		act(() => set({ shiftWindowState: "ok", shiftWindows: {
 			General: { name: "General", start_time: "9:00:00", end_time: "17:30:00" },
-			"MT Night": { name: "MT Night", start_time: "20:00:00", end_time: "8:00:00" },
+			"MTR Night": { name: "MTR Night", start_time: "20:00:00", end_time: "8:00:00" },
 		} }));
 		const view = await draw();
 		fireEvent.click(view.getByLabelText("Tick Anu Joseph"));
 		const box = view.getByLabelText("Shift");
-		expect([...box.options].map((o) => o.textContent)).toEqual(["Choose…", "General · 09:00–17:30", "MT Night · 20:00–08:00"]);
-		fireEvent.change(box, { target: { value: "MT Night" } });
+		expect([...box.options].map((o) => o.textContent)).toEqual(["Choose…", "General · 09:00–17:30", "MTR Night · 20:00–08:00"]);
+		fireEvent.change(box, { target: { value: "MTR Night" } });
 		expect(view.container.querySelector(".bshhours").textContent).toBe("20:00–08:00");
 	});
 
 	it("ticks everybody shown at once, and only those shown", async () => {
 		const view = await draw();
-		fireEvent.change(view.getByLabelText("Department"), { target: { value: "Stores - MT" } });
+		fireEvent.change(view.getByLabelText("Department"), { target: { value: "Stores - MTR" } });
 		fireEvent.click(view.getByLabelText("Tick everybody shown"));
 		expect(view.container.textContent).toContain("1 ticked");
 	});

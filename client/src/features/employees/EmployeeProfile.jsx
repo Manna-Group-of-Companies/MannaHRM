@@ -1,4 +1,5 @@
 import { shiftsOfCompany } from "@/lib/bulkshift";
+import { hoursOfListed } from "@/lib/companyshifts";
 import { getState, set, useApp } from "@/store";
 import { go } from "@/routes/router";
 import { loadEmployeeFiles, loadOnBoard } from "@/api/load";
@@ -207,7 +208,7 @@ function EditField({ doc, label, field, kind, edit }) {
 				<div className="ctl">
 					<input type="text" list={listId} {...box} />
 					<datalist id={listId}>
-						{(linkRows || []).map((o) => <option key={o.name} value={o.name} />)}
+						{(linkRows || []).map((o) => <option key={o.name} value={o.name} label={field === "default_shift" && hoursOfListed(o.name) || undefined} />)}
 					</datalist>
 				</div>
 			</div>

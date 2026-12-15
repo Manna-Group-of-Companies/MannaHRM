@@ -1,6 +1,7 @@
 import { patch, useApp } from "@/store";
 import { load } from "@/api/load";
 import { scoped } from "@/lib/scope";
+import { PLANT, PLANT_LABEL, categoryLabel, inCategory, onPlant } from "@/lib/plant";
 import { useEffect, useRef, useState } from "react";
 import { attachFile, saveDayEdit, saveOvertime } from "@/api/punchedit";
 import { addShiftForDates, removeShiftForDates, setWorkingTime } from "@/api/shiftassign";
@@ -56,7 +57,7 @@ function regMatches(s) {
 	const q = (s.reg.q || "").trim().toLowerCase();
 	let rows = scoped(s);
 	if (s.reg.status) rows = rows.filter((e) => e.status === s.reg.status);
-	if (s.reg.cat) rows = rows.filter((e) => e.department === s.reg.cat);
+	if (s.reg.cat) rows = rows.filter((e) => inCategory(e, s.reg.cat));
 	if (!q) return { rows: [], all: rows.length };
 	return {
 		rows: rows
@@ -150,6 +151,8 @@ function RegBar({ s, cyc }) {
 				title="Factor HR’s Categories is a master of masters — eight category types, three of them ours. Department is the one both systems hold, so it is what this box can offer."
 				onChange={(e) => patch("reg", { cat: e.target.value })}>
 				<option value="">Select Categories</option>
+				{/* Manna Treads' plant helpers (lib/plant.js). */}
+				{scoped(s).some(onPlant) && <option value={PLANT}>{PLANT_LABEL}</option>}
 				{depts.map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}
 			</select>
 
@@ -332,7 +335,7 @@ function gridPeople(s) {
 	const q = (s.reg.q || "").trim().toLowerCase();
 	return scoped(s)
 		.filter((e) => !s.reg.status || e.status === s.reg.status)
-		.filter((e) => !s.reg.cat || e.department === s.reg.cat)
+		.filter((e) => inCategory(e, s.reg.cat))
 		.filter((e) => !q || [e.employee_number, e.employee_name, e.designation]
 			.some((v) => (v || "").toLowerCase().includes(q)))
 		.slice()
@@ -1113,7 +1116,7 @@ export default function Regularization() {
 							<span className="none">
 								Nobody matches, out of {fmt(all)} searched
 								{s.reg.status ? ` · status ${s.reg.status}` : ""}
-								{s.reg.cat ? ` · ${tidyDept(s.reg.cat)}` : ""}
+								{s.reg.cat ? ` · ${categoryLabel(s.reg.cat, tidyDept)}` : ""}
 							</span>
 						</div>
 					)
