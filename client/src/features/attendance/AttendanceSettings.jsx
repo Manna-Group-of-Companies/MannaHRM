@@ -19,6 +19,7 @@
  */
 
 import { shiftsOfCompany } from "@/lib/bulkshift";
+import { listedFor, pickerText } from "@/lib/companyshifts";
 import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
@@ -37,7 +38,9 @@ import { toast } from "@/components/kit/overlay";
 function General() {
 	const s = useApp();
 	/* The company on the top bar's shifts; every one on All (9 Dec 2026). */
-	const shifts = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name).sort();
+	/* A company's fixed list keeps its own order and reads by hours (lib/companyshifts.js). */
+	const named = shiftsOfCompany(s.shiftTypes, s.company).map((r) => r.name);
+	const shifts = listedFor(s.company) ? named : named.sort();
 	const [pick, setPick] = useState("");
 	const [doc, setDoc] = useState(null);
 	const [f, setF] = useState(null);
@@ -90,7 +93,7 @@ function General() {
 				<div className="k-field k-full">
 					<label htmlFor="as-shift">Shift</label>
 					<select id="as-shift" className="k-sel" value={name} onChange={(e) => setPick(e.target.value)}>
-						{shifts.map((n) => <option key={n}>{n}</option>)}
+						{shifts.map((n) => <option key={n} value={n}>{pickerText(n)}</option>)}
 					</select>
 				</div>
 				{!f ? <div className="k-sk k-full" style={{ height: 120 }} /> : (

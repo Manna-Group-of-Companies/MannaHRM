@@ -7,6 +7,8 @@ import KitIcon from "@/components/kit/KitIcon";
 import { EmptyState, Seg } from "@/components/kit/ui";
 import { deskNew, deskUrl } from "@/lib/desk";
 import { active, scoped } from "@/lib/scope";
+import { shiftsOfCompany } from "@/lib/bulkshift";
+import { hoursOfListed, pickerText } from "@/lib/companyshifts";
 import ShiftWizard, { openShiftWizard } from "@/features/attendance/ShiftWizard";
 
 /* SHIFT & WORK PATTERN — Factor HR's screen, over what this site holds.
@@ -171,13 +173,12 @@ function ShiftPattern({ s }) {
 	const q = (s.shq || "").trim().toLowerCase();
 	const per = s.shper || 20;
 	/* Under a company in the top bar, that company's shifts and the ones left
-	   blank — blank is "any company may use it", not somebody else's. */
+	   blank — blank is "any company may use it", not somebody else's. Manna
+	   Treads has a fixed seven, shown by their hours (lib/companyshifts.js). */
 	const coCol = s.shiftCo === true;
-	const inScope = coCol && s.company
-		? s.shiftTypes.filter((r) => !r.company || r.company === s.company)
-		: s.shiftTypes;
+	const inScope = coCol && s.company ? shiftsOfCompany(s.shiftTypes, s.company) : s.shiftTypes;
 	const matched = q
-		? inScope.filter((r) => `${r.name || ""} ${r.company || ""}`.toLowerCase().includes(q))
+		? inScope.filter((r) => `${r.name || ""} ${hoursOfListed(r.name)} ${r.company || ""}`.toLowerCase().includes(q))
 		: inScope;
 	const rows = matched.slice(0, per);
 	/* How many people fall back to each shift, off the employee list that is
@@ -249,7 +250,7 @@ function ShiftPattern({ s }) {
 							{/* Active people whose own record names this as their default
 							    shift: a fallback, not a roster — Work Pattern is the roster. */}
 							<div className="k-grow">
-								<b>{r.name}</b>
+								<b>{pickerText(r.name)}</b>
 								<small>
 									{fmt(byShift[r.name] || 0)} people on it by default
 									{coCol ? ` · ${r.company || "any company"}` : ""}
