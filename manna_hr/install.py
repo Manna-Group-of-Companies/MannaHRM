@@ -760,6 +760,9 @@ def after_install():
 	_seed_asset_categories()
 	_seed_casual_leave()
 	_set_payroll_settings()
+	from manna_hr.shiftexpiry_site import stop_hrms_expiry
+
+	stop_hrms_expiry()
 	frappe.db.commit()
 
 

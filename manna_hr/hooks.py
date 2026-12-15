@@ -400,3 +400,7 @@ scheduler_events = {
 # --------------------------------------------------------------------- setup ---
 
 after_install = "manna_hr.install.after_install"
+# hrms switches a Shift Assignment off two days after it ends, and a night
+# week then reads as the default day shift everywhere. Stopped on every
+# migrate, so a scheduler sync cannot start it again. shiftexpiry.py.
+after_migrate = ["manna_hr.shiftexpiry_site.after_migrate"]
