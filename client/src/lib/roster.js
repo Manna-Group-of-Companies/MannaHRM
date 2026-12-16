@@ -253,8 +253,53 @@ export function placeLateOuts(rows) {
 	});
 }
 
+/** A typed In and Out are one stretch of work, whatever the clock between
+ * them says (16 December 2026, asked for by HR).
+ *
+ * ELDHO KURIAKOSE (HPT-077), a driver, pressed In on Manna Fleet at 08:19 on
+ * 7 December and Out at 07:09 on the 8th: one trip of 22h 50m, which is how
+ * Fleet draws it. Left on its own date, the 07:09 Out sat on the 8th and the
+ * 7th read ½ with no leaving. A key somebody pressed on the phone is the one
+ * key this app believes (`typedOut`), so: an Out that is not a fingerprint
+ * machine's goes on the day of the punch before it when that punch is the
+ * same person's typed In, on an earlier day, no more than TYPED_SPAN_MS
+ * before. Anything already placed is left alone, and a machine's punches —
+ * which carry no key worth believing — are never moved by this.
+ *
+ * Any number of people, any order; hands back the same rows, those it moved
+ * with `work_day` set. Anything that is not a list is handed back. */
+export const TYPED_SPAN_MS = 24 * 60 * 60 * 1000;
+
+const typedIn = (r) => Boolean(r) && r.log_type === "IN" && !String(r.device_id || "").startsWith("BIO-");
+
+export function placeTypedOuts(rows) {
+	if (!Array.isArray(rows)) return rows;
+	const before = new Map();
+	const byPerson = new Map();
+	for (const r of rows) {
+		if (!r || !r.time || Number(r.skip_auto_attendance)) continue;
+		const k = r.employee || "";
+		if (!byPerson.has(k)) byPerson.set(k, []);
+		byPerson.get(k).push(r);
+	}
+	for (const list of byPerson.values()) {
+		list.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+		for (let i = 1; i < list.length; i++) before.set(list[i], list[i - 1]);
+	}
+	return rows.map((r) => {
+		if (!r || r.work_day || !typedOut(r) || Number(r.skip_auto_attendance)) return r;
+		const p = before.get(r);
+		if (!typedIn(p)) return r;
+		const day = String(p.time).slice(0, 10);
+		if (day >= String(r.time).slice(0, 10)) return r;
+		const gap = stampMs(String(r.time)) - stampMs(String(p.time));
+		return gap > 0 && gap <= TYPED_SPAN_MS ? { ...r, work_day: p.work_day || day } : r;
+	});
+}
+
 /** Every punch on the day it was worked for, as far as the punches alone can
-    say: only the late leaving after midnight (`placeLateOuts`). Which day a
+    say: the late leaving after midnight (`placeLateOuts`), and a typed Out on
+    its typed In's day (`placeTypedOuts`). Which day a
     night belongs to is the shift's to say — HR's dated Shift Assignment, else
     the person's own — through `workDateOf`, never a guess from the punches.
 
@@ -265,7 +310,7 @@ export function placeLateOuts(rows) {
     where Factor HR and the site's own Attendance had their days right. HR's
     decision (10 December 2026): the shift HR gives decides, and nothing is
     picked from the punches. */
-export const placeOuts = (rows) => placeLateOuts(rows);
+export const placeOuts = (rows) => placeTypedOuts(placeLateOuts(rows));
 
 /** Hours between two `YYYY-MM-DD HH:MM:SS` stamps, as `H:MM`.
 

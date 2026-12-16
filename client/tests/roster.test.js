@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, monthRoster, spanHours, workDateOf, workDayPunches,
+	ROSTER_STATES, registerCode, stateOf, dayAfter, dayMinutes, dayPunches, daysOf, placeLateOuts, placeTypedOuts, monthRoster, spanHours, workDateOf, workDayPunches,
 } from "../src/lib/roster.js";
 
 /* ---------------------------------------------------------------------------
@@ -194,6 +194,65 @@ describe("the shift HR gave decides which day a punch is for (10 December 2026)"
 			punches: [P("2026-12-01 20:21:00"), P("2026-12-02 08:33:00")] });
 		const d = out.rows.find((r) => r.iso === "2026-12-01");
 		expect([d.inAt, d.outAt]).toEqual(["2026-12-01 20:21:00", "2026-12-02 08:33:00"]);
+	});
+});
+
+describe("a typed In and Out are one stretch of work (16 December 2026)", () => {
+	/* ELDHO KURIAKOSE (HPT-077), a driver, on Manna Fleet, as the site holds
+	   them: In 08:19 on the 7th, Out 07:09 on the 8th, then the 8th's own
+	   presses. Fleet draws the 7th as 08:19–07:09; the grid read it ½. */
+	const F = (t, key, trip) => ({ employee: "HR-EMP-00027", time: t, log_type: key, device_id: trip });
+	const ELDHO = [
+		F("2026-12-07 08:19:24", "IN", "FLEET-DATT-2026-00957"),
+		F("2026-12-08 07:09:25", "OUT", "FLEET-DATT-2026-00957"),
+		F("2026-12-08 07:09:37", "IN", "FLEET-DATT-2026-00988"),
+		F("2026-12-08 07:09:46", "OUT", "FLEET-DATT-2026-00988"),
+		F("2026-12-08 07:09:52", "IN", "FLEET-DATT-2026-00988"),
+		F("2026-12-08 17:39:33", "OUT", "FLEET-DATT-2026-00988"),
+		F("2026-12-09 08:52:15", "IN", "FLEET-DATT-2026-01012"),
+		F("2026-12-09 18:03:37", "OUT", "FLEET-DATT-2026-01012"),
+	];
+	const S1 = { shift: "Hi-Tech Pretreads-Production shift1", window: { start_time: "8:30:00", end_time: "17:00:00" } };
+
+	it("the next morning's Out ends the day its In began, as Fleet draws it", () => {
+		const out = monthRoster({ ...base, ...S1, ym: "2026-12", today: "2026-12-16", punches: ELDHO });
+		const day = (iso) => { const r = out.rows.find((x) => x.iso === iso); return [r.inAt.slice(5, 16), r.outAt.slice(5, 16)]; };
+		expect(day("2026-12-07")).toEqual(["12-07 08:19", "12-08 07:09"]);
+		expect(day("2026-12-08")).toEqual(["12-08 07:09", "12-08 17:39"]);
+		expect(day("2026-12-09")).toEqual(["12-09 08:52", "12-09 18:03"]);
+	});
+
+	it("moves only that one Out", () => {
+		const moved = placeTypedOuts(ELDHO).filter((r) => r.work_day);
+		expect(moved.map((r) => [r.time, r.work_day])).toEqual([["2026-12-08 07:09:25", "2026-12-07"]]);
+	});
+
+	it("never moves a fingerprint machine's punch, whatever key it carries", () => {
+		const gate = [F("2026-12-07 08:19:24", "IN", "BIO-NYU7262002047"), F("2026-12-08 07:09:25", "OUT", "BIO-NYU7262002047")];
+		expect(placeTypedOuts(gate).every((r) => !r.work_day)).toBe(true);
+	});
+
+	it("leaves an Out whose punch before it is not a typed In", () => {
+		expect(placeTypedOuts([F("2026-12-07 08:19:24", "IN", "BIO-GATE"), F("2026-12-08 07:09:25", "OUT", "FLEET-1")])
+			.every((r) => !r.work_day)).toBe(true);
+		expect(placeTypedOuts([F("2026-12-07 08:19:24", "OUT", "FLEET-1"), F("2026-12-08 07:09:25", "OUT", "FLEET-1")])
+			.every((r) => !r.work_day)).toBe(true);
+	});
+
+	it("leaves an Out more than a day after its In on its own day", () => {
+		/* In on the 7th, the Out forgotten, Out on the 8th at 17:39: two days, not one trip. */
+		expect(placeTypedOuts([F("2026-12-07 08:19:24", "IN", "FLEET-1"), F("2026-12-08 17:39:33", "OUT", "FLEET-1")])
+			.every((r) => !r.work_day)).toBe(true);
+	});
+
+	it("never joins two people's punches", () => {
+		const other = { ...F("2026-12-08 07:09:25", "OUT", "FLEET-2"), employee: "HR-EMP-99999" };
+		expect(placeTypedOuts([F("2026-12-07 08:19:24", "IN", "FLEET-1"), other]).every((r) => !r.work_day)).toBe(true);
+	});
+
+	it("leaves a set-aside punch where it is", () => {
+		const aside = { ...F("2026-12-08 07:09:25", "OUT", "FLEET-1"), skip_auto_attendance: 1 };
+		expect(placeTypedOuts([F("2026-12-07 08:19:24", "IN", "FLEET-1"), aside])[1].work_day).toBeUndefined();
 	});
 });
 
