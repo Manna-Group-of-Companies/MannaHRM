@@ -28,15 +28,19 @@ import { CASUAL_LEAVE_FIELD, LEAVE_TYPE_NAME, notMonthly, perMonthProblem } from
     that is true of every record this form will ever create — a required box
     whose answer is never in doubt is a click charged for nothing. `leave_type`
     is seeded for the same reason — Casual Leave is HR's rule for everybody
-    (24 September 2026) — and how many a month is left empty, because that is
-    the question. Nothing else is: a default on a name, a code or a date would be a guess, and a guess
+    (24 September 2026) — and so is how many a month, at the policy's one
+    (HR, 17 December 2026): left empty, it was skipped, and a person created
+    with no leave reads "No leave has been given" until somebody notices. A
+    string, because that is what the number box hands back, and `isBlank`
+    compares as text. HR can still type another number, or 0 for none.
+    Nothing else is: a default on a name, a code or a date would be a guess, and a guess
     pre-filled into a form is a guess that gets saved.
 
     The store holds one of these and the page resets to another, which is why it
     is a function rather than an object — two screens sharing one mutable
     literal is how a cleared form comes back holding the last hire's typing. */
 export const NEW_EMP_BLANK = () => ({
-	step: 0, f: { status: "Active", leave_type: LEAVE_TYPE_NAME }, busy: "", done: null, err: "",
+	step: 0, f: { status: "Active", leave_type: LEAVE_TYPE_NAME, leaves_a_month: "1" }, busy: "", done: null, err: "",
 });
 
 /** Whether nothing has been typed yet, seeded values not counting as typing.

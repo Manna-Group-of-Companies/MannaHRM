@@ -153,6 +153,21 @@ describe("the leave type asked beside leaves a month", () => {
 		expect(isBlank(NEW_EMP_BLANK().f)).toBe(true);
 	});
 
+	it("a_new_form_gives_one_casual_leave_a_month_unless_hr_changes_it", () => {
+		const f = NEW_EMP_BLANK().f;
+		expect(f.leave_type).toBe("Casual Leave");
+		expect(f.leaves_a_month).toBe("1");
+		/* Untouched, the person is ticked for Casual Leave as they are made. */
+		expect(employeeDoc({ ...f, first_name: "A" })).toEqual({ first_name: "A", status: "Active", custom_casual_leave: 1 });
+		expect(problemsOf({ ...f, first_name: "A" }, [], []).bad).toEqual([]);
+	});
+
+	it("hr_typing_zero_leaves_a_month_still_gives_no_leave", () => {
+		const f = { ...NEW_EMP_BLANK().f, first_name: "A", leaves_a_month: "0" };
+		expect(employeeDoc(f)).not.toHaveProperty("custom_casual_leave");
+		expect(isBlank({ ...NEW_EMP_BLANK().f, leaves_a_month: "0" })).toBe(false);
+	});
+
 	it("the_type_is_never_sent_to_employee_either", () => {
 		expect(employeeDoc({ first_name: "A", leave_type: "Sick Leave" })).toEqual({ first_name: "A" });
 	});
