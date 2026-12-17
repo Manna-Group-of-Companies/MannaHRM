@@ -4820,6 +4820,14 @@
   .prodeact { @apply inline-flex flex-wrap items-center gap-[.3rem]; }
   .prodeactdate { @apply inline-flex items-center gap-[.4rem] text-fine text-ink-2; }
   .prodeactdate .k-inp { @apply w-auto py-[.2rem]; }
+  /* Hand over reports: the old manager's people, moved to the new one. */
+  .prohand { @apply flex flex-col items-center gap-[.4rem] w-full; }
+  .prohandask { @apply flex flex-col gap-[.5rem] w-full; }
+  .prohandpick { @apply flex flex-col gap-[.25rem] text-fine text-ink-2; }
+  .prohandpick .k-inp { @apply w-full py-[.3rem]; }
+  .prohandask .prodeact { @apply justify-center; }
+  .prohandnote { @apply text-fine text-ink-2 text-center; overflow-wrap: anywhere; }
+  .prohandnote.bad { @apply text-bad; }
   /* Somebody who is not Active: the header alone, quieter than a live one. */
   .prohead.prooff { @apply bg-wash; }
   .prohead.prooff .ava { @apply opacity-60 grayscale; }

@@ -14,6 +14,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Desk, Empty, Scroll } from "@/components/ui";
 import { saveEmployee, saveEmployeePhoto } from "@/api/employee";
 import { activatePatch, deactivateDateProblem, deactivatePatch } from "@/lib/deactivate";
+import { handoverChoices, handoverPlan, reportsOf } from "@/lib/handover";
 import {
 	CHOICES, LINK_LISTS, approverOptions, boxValue, changedCount, controlFor, patchFrom, reportsToOptions, whyNotEditable, withEdit,
 } from "@/lib/profedit";
@@ -964,6 +965,83 @@ function Photo({ doc, pic, onPick }) {
 	);
 }
 
+/** Hand this person's reports to the manager who replaces them (asked for by
+    HR, 17 December 2026). On the old manager's profile whether or not they are
+    still Active — a manager who has gone is the usual case. One `reports_to`
+    write per person, as the signed-in login; the site's refusal names who.
+    Rules in lib/handover.js. */
+function HandOver({ doc }) {
+	const s = useApp();
+	const [open, setOpen] = useState(false);
+	const [next, setNext] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+	const old = doc.name;
+	const people = reportsOf(s.employees, old);
+	if (!people.length || editAccess("reports_to") !== "write") return null;
+	const { list, tagged } = handoverChoices(s.employees, old);
+	const n = people.length;
+	const many = (k) => `${k} ${k === 1 ? "person" : "people"}`;
+
+	async function move() {
+		const to = getState().byName[next];
+		const plan = handoverPlan(getState().employees, old, next);
+		setBusy(true);
+		setErr("");
+		const refused = [];
+		let done = 0;
+		for (const { name, patch } of plan) {
+			const who = getState().byName[name]?.employee_name || name;
+			const r = await saveEmployee(name, patch);
+			if (!r.ok) { refused.push(`${who}: ${r.error}`); continue; }
+			done++;
+			const { employees, byName } = getState();
+			const row = { ...byName[name], ...patch };
+			set({ employees: employees.map((e) => (e.name === name ? row : e)), byName: { ...byName, [name]: row } });
+			forgetEmployeeDoc(name);
+		}
+		setBusy(false);
+		if (refused.length) setErr(`The site refused ${refused.length}: ${refused.join("; ")}`);
+		else { setOpen(false); setNext(""); }
+		if (done) toast(`${many(done)} now report to ${to?.employee_name || next}.`);
+	}
+
+	return (
+		<div className="prohand">
+			{!open ? (
+				<button className="k-btn k-btn-line k-btn-sm" onClick={() => { setOpen(true); setErr(""); }}
+					title={`Move everybody who reports to ${doc.employee_name || old} to another manager`}>
+					<KitIcon name="users" size={14} stroke={2} />Hand over {many(n)}
+				</button>
+			) : (
+				<div className="prohandask" role="group" aria-label="Hand over reports">
+					<label className="prohandpick">
+						<span>New Reporting Manager</span>
+						<select className="k-inp" value={next} disabled={busy} aria-label="New Reporting Manager"
+							onChange={(e) => setNext(e.target.value)}>
+							<option value="">—</option>
+							{list.map((e) => (
+								<option key={e.name} value={e.name}>
+									{e.employee_name + (e.designation ? ` · ${e.designation}` : "")}
+								</option>
+							))}
+						</select>
+					</label>
+					<span className="prodeact">
+						<button className="k-btn k-btn-ink k-btn-sm" disabled={busy || !next} onClick={() => void move()}>
+							{busy ? "Moving…" : `Move ${many(n)}`}
+						</button>
+						<button className="k-btn k-btn-line k-btn-sm" disabled={busy} onClick={() => { setOpen(false); setErr(""); }}>Cancel</button>
+					</span>
+					{!list.length && <p className="prohandnote">{tagged ? "Nobody else" : "Nobody"} in {doc.company} is tagged as a Manager.</p>}
+					<p className="prohandnote">{people.map((e) => e.employee_name || e.name).join(", ")}</p>
+					{err && <p className="prohandnote bad" role="alert">{err}</p>}
+				</div>
+			)}
+		</div>
+	);
+}
+
 function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto, deact }) {
 	const nulls = keepsNulls(doc);
 	const on = doc.status === "Active";
@@ -1027,6 +1105,7 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 						</Desk>
 					</span>
 				</div>
+				{!editing && deact && <HandOver doc={doc} />}
 
 				{(pic.busy || pic.msg) && (
 					<div className={"propic" + (pic.bad ? " bad" : "")} role="status">
@@ -1137,6 +1216,9 @@ function NotActive({ doc, deskHref, deact }) {
 						? `This person has been deactivated${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden. Activate them to see their details again.`
 						: `This person's status is ${status}${doc.relieving_date ? ` from ${dmy(doc.relieving_date)}` : ""}, so their details are hidden.${deact ? " Activate them to see their details again." : " It is changed on the site."}`}
 				</p>
+				{/* The company logins get Activate's half of `deact` only, and
+				    change nobody's manager. */}
+				{deact?.onAsk && <HandOver doc={doc} />}
 				{asking && deact && (
 					<div className="proneeds" role="alertdialog" aria-label={`Activate ${doc.employee_name || doc.name}?`}>
 						<div>
