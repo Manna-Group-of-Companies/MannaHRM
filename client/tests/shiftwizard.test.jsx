@@ -67,7 +67,9 @@ beforeEach(() => {
 	writes = async () => ({ ok: true });
 	onSite = null;
 	rowsAfter = [];
-	act(() => set(loadedState()));
+	/* The shift times already read, as on any page after the first: the list's
+	   own read of them is not what these tests count. */
+	act(() => set({ ...loadedState(), shiftWindowState: "ok" }));
 });
 
 describe("+ creates a Shift Type", () => {

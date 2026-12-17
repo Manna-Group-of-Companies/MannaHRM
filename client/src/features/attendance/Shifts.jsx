@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { set, useApp } from "@/store";
 import AssignShift from "@/features/attendance/AssignShift";
 import { dmy, fmt, tidyDept } from "@/lib/format";
@@ -8,7 +8,8 @@ import { EmptyState, Seg } from "@/components/kit/ui";
 import { deskNew, deskUrl } from "@/lib/desk";
 import { active, scoped } from "@/lib/scope";
 import { shiftsOfCompany } from "@/lib/bulkshift";
-import { hoursOfListed, pickerText } from "@/lib/companyshifts";
+import { hoursOfListed, pickerText, windowHours } from "@/lib/companyshifts";
+import { loadShiftWindows } from "@/api/attendance";
 import ShiftWizard, { openShiftWizard } from "@/features/attendance/ShiftWizard";
 
 /* SHIFT & WORK PATTERN — Factor HR's screen, over what this site holds.
@@ -172,13 +173,18 @@ function ShiftPattern({ s }) {
 	const [assigning, setAssigning] = useState(false);
 	const q = (s.shq || "").trim().toLowerCase();
 	const per = s.shper || 20;
+	/* Each shift's start and end, read once and kept — the same read the
+	   roster uses. A shift saved here clears it (api/shifttype.js), and this
+	   reads it again, so an edited time shows without a reload. */
+	useEffect(() => { void loadShiftWindows(); }, [s.shiftWindowState]);
+	const hoursOf = (name) => hoursOfListed(name) || windowHours((s.shiftWindows || {})[name]);
 	/* Under a company in the top bar, that company's shifts and the ones left
 	   blank — blank is "any company may use it", not somebody else's. Manna
 	   Treads has a fixed seven, shown by their hours (lib/companyshifts.js). */
 	const coCol = s.shiftCo === true;
 	const inScope = coCol && s.company ? shiftsOfCompany(s.shiftTypes, s.company) : s.shiftTypes;
 	const matched = q
-		? inScope.filter((r) => `${r.name || ""} ${hoursOfListed(r.name)} ${r.company || ""}`.toLowerCase().includes(q))
+		? inScope.filter((r) => `${r.name || ""} ${hoursOf(r.name)} ${r.company || ""}`.toLowerCase().includes(q))
 		: inScope;
 	const rows = matched.slice(0, per);
 	/* How many people fall back to each shift, off the employee list that is
@@ -252,6 +258,8 @@ function ShiftPattern({ s }) {
 							<div className="k-grow">
 								<b>{pickerText(r.name)}</b>
 								<small>
+									{/* A listed shift's name already is its hours. */}
+									{!hoursOfListed(r.name) && hoursOf(r.name) ? `${hoursOf(r.name)} · ` : ""}
 									{fmt(byShift[r.name] || 0)} people on it by default
 									{coCol ? ` · ${r.company || "any company"}` : ""}
 								</small>

@@ -43,6 +43,27 @@ describe("Manage Shift under Manna Treads", () => {
 		expect(titles(view)).toContain("Manna Rubber Products Pvt.Ltd-Production12hrshift1");
 	});
 
+	it("shows each shift's start and end under its name, and a listed shift's hours once", () => {
+		set({ company: "", shiftWindowState: "ok", shiftWindows: {
+			"Unassigned shift": { start_time: "8:30:00", end_time: "16:30:00" },
+			"Hi-Tech Pretreads-Production shift1": { start_time: "8:30:00", end_time: "17:00:00" },
+		} });
+		const view = render(<Provider store={store}><Shifts /></Provider>);
+		const row = (title) => [...view.container.querySelectorAll(".k-list-row")]
+			.find((r) => r.querySelector("b").textContent === title).querySelector("small").textContent;
+		expect(row("Unassigned shift")).toMatch(/^08:30 AM – 04:30 PM · /);
+		expect(row("08:30 AM – 05:00 PM")).not.toMatch(/AM/);
+		expect(row("Hi-Tech Pretreads-Cook shift")).toMatch(/^0 people/);
+	});
+
+	it("finds a shift by its hours", () => {
+		set({ company: "", shq: "04:30 pm", shiftWindowState: "ok", shiftWindows: {
+			"Unassigned shift": { start_time: "8:30:00", end_time: "16:30:00" },
+		} });
+		const view = render(<Provider store={store}><Shifts /></Provider>);
+		expect(titles(view)).toEqual(["Unassigned shift"]);
+	});
+
 	it("leaves another company's list as it was", () => {
 		set({ company: "Manna Rubber Products Private Limited" });
 		const view = render(<Provider store={store}><Shifts /></Provider>);

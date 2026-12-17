@@ -50,6 +50,24 @@ export function hoursOfListed(name) {
 	return HOURS.get(name) || "";
 }
 
+/** `"8:30:00"` → `"08:30 AM"`, or "" for nothing. The site answers a Time
+    with or without its leading zero, so the hour is read as a number. */
+function ampm(t) {
+	const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+	if (!m) return "";
+	const h = Number(m[1]) % 24;
+	return `${String(h % 12 || 12).padStart(2, "0")}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** A Shift Type's `{start_time, end_time}` as Manage Shift shows it — the same
+    spelling as the fixed lists above, so a list holding both reads as one —
+    or "" while the times are not known. */
+export function windowHours(win) {
+	const a = ampm(win && win.start_time);
+	const b = ampm(win && win.end_time);
+	return a && b ? `${a} – ${b}` : "";
+}
+
 /** How a picker shows a shift: a listed shift by its hours, else `fallback`. */
 export function pickerText(name, fallback = name) {
 	return hoursOfListed(name) || fallback;
