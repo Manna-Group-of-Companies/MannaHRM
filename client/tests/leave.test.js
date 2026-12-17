@@ -162,8 +162,18 @@ describe("the leave type asked beside leaves a month", () => {
 		expect(problemsOf({ ...f, first_name: "A" }, [], []).bad).toEqual([]);
 	});
 
+	it("a_new_form_has_the_casual_leave_box_ticked_and_unticking_it_needs_zero_leave", () => {
+		const f = { ...NEW_EMP_BLANK().f, first_name: "A" };
+		expect(f.custom_casual_leave).toBe(1);
+		expect(employeeDoc(f).custom_casual_leave).toBe(1);
+		const off = { ...f, custom_casual_leave: "" };
+		expect(employeeDoc(off)).not.toHaveProperty("custom_casual_leave");
+		expect(leaveProblems(off, []).join(" ")).toMatch(/not ticked/);
+		expect(leaveProblems({ ...off, leaves_a_month: "0" }, [])).toEqual([]);
+	});
+
 	it("hr_typing_zero_leaves_a_month_still_gives_no_leave", () => {
-		const f = { ...NEW_EMP_BLANK().f, first_name: "A", leaves_a_month: "0" };
+		const f = { ...NEW_EMP_BLANK().f, first_name: "A", leaves_a_month: "0", custom_casual_leave: "" };
 		expect(employeeDoc(f)).not.toHaveProperty("custom_casual_leave");
 		expect(isBlank({ ...NEW_EMP_BLANK().f, leaves_a_month: "0" })).toBe(false);
 	});

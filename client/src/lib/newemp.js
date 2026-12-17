@@ -40,7 +40,7 @@ import { CASUAL_LEAVE_FIELD, LEAVE_TYPE_NAME, notMonthly, perMonthProblem } from
     is a function rather than an object — two screens sharing one mutable
     literal is how a cleared form comes back holding the last hire's typing. */
 export const NEW_EMP_BLANK = () => ({
-	step: 0, f: { status: "Active", leave_type: LEAVE_TYPE_NAME, leaves_a_month: "1" }, busy: "", done: null, err: "",
+	step: 0, f: { status: "Active", leave_type: LEAVE_TYPE_NAME, leaves_a_month: "1", [CASUAL_LEAVE_FIELD]: 1 }, busy: "", done: null, err: "",
 });
 
 /** Whether nothing has been typed yet, seeded values not counting as typing.
@@ -113,8 +113,10 @@ export function employeeDoc(f) {
 	}
 	/* Casual Leave a month typed on the wizard is HR saying this person gets
 	   it, so the record is ticked for it as it is made — the site refuses the
-	   leave to anybody not ticked (manna_hr/casualleave.py). */
-	if ((f.leave_type || LEAVE_TYPE_NAME) === LEAVE_TYPE_NAME && Number(f.leaves_a_month) > 0) {
+	   leave to anybody not ticked (manna_hr/casualleave.py). The box on the
+	   form is ticked by default; a form without it (older drafts) still ticks. */
+	if (f[CASUAL_LEAVE_FIELD] === undefined
+		&& (f.leave_type || LEAVE_TYPE_NAME) === LEAVE_TYPE_NAME && Number(f.leaves_a_month) > 0) {
 		doc[CASUAL_LEAVE_FIELD] = 1;
 	}
 	return doc;
@@ -337,6 +339,9 @@ export function leaveProblems(f, leaveTypes) {
 	const p = perMonthProblem(f.leaves_a_month);
 	if (p) return [p];
 	if (!(Number(f.leaves_a_month) > 0)) return [];
+	if ((f.leave_type || LEAVE_TYPE_NAME) === LEAVE_TYPE_NAME && f[CASUAL_LEAVE_FIELD] !== undefined && f[CASUAL_LEAVE_FIELD] !== 1) {
+		return ["Casual Leave is not ticked — tick it, or make Leaves A Month 0."];
+	}
 	const t = notMonthly(f.leave_type, leaveTypes);
 	return t ? [t] : [];
 }

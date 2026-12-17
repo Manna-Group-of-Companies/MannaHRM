@@ -235,6 +235,9 @@ export const NEW_EMP_STEPS = [
 			   no leave — Give monthly leave on Apply Leave can do it later. */
 			["leave_type",     "Leave Type",     "select", 0, "leavetype", 8],
 			["leaves_a_month", "Leaves A Month", "number", 0, "",          8],
+			/* Ticked on a new form (HR, 17 December 2026): the site refuses
+			   Casual Leave to anybody not ticked, and the tick was missed. */
+			["custom_casual_leave", "Casual Leave", "check", 0, "", 8],
 		]],
 		/* Filled in at the start for a fixed-term hire and empty for everybody
 		   else. Here rather than on a later screen because a contract that ends is
