@@ -21,6 +21,7 @@ import { deskUrl } from "@/lib/desk";
 import People from "@/components/People";
 import KitIcon from "@/components/kit/KitIcon";
 import { PageHead } from "@/components/kit/ui";
+import { toast } from "@/components/kit/overlay";
 import Avatar from "@/components/Avatar";
 import { LocCell } from "@/components/PunchMap";
 import { DATE_FIELD } from "@/data/employees";
@@ -1261,7 +1262,10 @@ export default function EmployeeProfile() {
 		}
 		forgetEmployeeDoc(who);
 		if (getState().empSel !== who) return;
-		set({ profmsg: { ok: true, text: said } });
+		/* A success is the toast at the foot of the screen (asked for by HR,
+		   17 December 2026): drawn over the record, it covered the tab strip.
+		   A refusal stays on the record, where it waits to be read. */
+		toast(said);
 	}
 	const setStatus = (status) => writeOne(status === "Active" ? activatePatch() : deactivatePatch(deactDate), status === "Active"
 		? "Activated. Their details are shown again."
@@ -1345,8 +1349,9 @@ export default function EmployeeProfile() {
 			profedit: false,
 			profdraft: {},
 			profsaving: false,
-			profmsg: { ok: true, text: `Saved. ${Object.keys(patch).length} field(s) written to the site.` },
+			profmsg: "",
 		});
+		toast(`Saved. ${Object.keys(patch).length} field(s) written to the site.`);
 	}
 
 	const chooser = (
