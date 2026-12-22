@@ -195,6 +195,26 @@ def test_the_tick_is_a_field_install_makes_on_employee():
 	assert "lp.CASUAL_LEAVE_FIELD" in guard
 
 
+def test_everybody_tagged_office_is_office_whatever_their_designation():
+	for d in ("PLANT HELPER", "SHIFT SUPERVISOR", "DRIVER", "", None):
+		assert lp.is_office(d, 1), d
+		assert lp.is_office(d, "1"), d
+
+
+def test_nobody_loses_office_for_not_being_tagged():
+	for untagged in (0, "0", "", None):
+		assert lp.is_office("ACCOUNTANT", untagged)
+		assert not lp.is_office("PLANT HELPER", untagged)
+		assert not lp.is_office("SHIFT SUPERVISOR", untagged)
+
+
+def test_the_office_tag_is_a_field_install_makes_and_a_patch_puts_on_the_site():
+	here = os.path.dirname(__file__)
+	for path in ("install.py", os.path.join("patches", "install_office_tag.py")):
+		assert lp.OFFICE_FIELD in open(os.path.join(here, "..", path), encoding="utf-8").read(), path
+	assert "manna_hr.patches.install_office_tag" in open(os.path.join(here, "..", "patches.txt"), encoding="utf-8").read()
+
+
 def test_every_office_designation_is_already_in_the_form_it_is_compared_in():
 	# An entry with a stray lower-case letter or double space would never match.
 	for d in lp.OFFICE_DESIGNATIONS:

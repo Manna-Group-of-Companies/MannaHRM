@@ -1117,6 +1117,13 @@
     font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
     background: rgb(var(--part)); color: rgb(var(--card));
   }
+  /* The Office tag (22 December 2026), quieter than Manager: it is most of an
+     office, where a manager is one of a few. */
+  .k-office {
+    margin-left: .4rem; padding: .05rem .5rem; border-radius: 9999px;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+    background: rgb(var(--info-wash)); color: rgb(var(--info-ink));
+  }
   .ecard .eneeds { @apply ml-[.4rem] px-[.45rem] py-[.05rem] rounded-full text-tiny font-semibold bg-part-wash text-part; }
   .empneeds {
     @apply flex flex-wrap items-center justify-between gap-[.6rem] px-[.9rem] py-[.6rem] rounded-md

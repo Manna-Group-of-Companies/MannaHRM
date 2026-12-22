@@ -10,16 +10,15 @@
    Pure: no React, no network. Days are `YYYY-MM-DD` strings.
    --------------------------------------------------------------------------- */
 
-import { LEAVE_TYPE_NAME, casualLeaveGroup } from "./monthlyleave.js";
+import { LEAVE_TYPE_NAME, isOffice } from "./monthlyleave.js";
 import { MON } from "./format.js";
 
 export const LEAVE_TYPE = LEAVE_TYPE_NAME;
 
-/** Office staff — sundayleave.GROUPS. Not the absence rule's list, which
-    was widened to supervisors and drivers on 6 October 2026. */
-export const GROUPS = ["Office"];
-
-export const appliesTo = (designation) => GROUPS.includes(casualLeaveGroup(designation));
+/** Office staff, by the Office tag or the designation — sundayleave.applies_to.
+    Not the absence rule's list, which was widened to supervisors and drivers
+    on 6 October 2026. Takes the employee. */
+export const appliesTo = isOffice;
 
 export const AUTO_MARK = "[Sunday leave]";
 

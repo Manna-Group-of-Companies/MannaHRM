@@ -243,6 +243,7 @@ export function makeData({ today = new Date(), month = process.env.DEMO_MONTH, s
 			   Plant Manager and the Production Supervisor in the first company,
 			   the Manager in the second. */
 			custom_is_manager: /Manager|Supervisor/.test(p.desig) ? 1 : 0,
+			custom_is_office: 0,
 		});
 		add("Salary Structure Assignment", {
 			name: next("HR-SSA"), employee: p.id, employee_name: p.name, salary_structure: structureOf(p.co), company: p.co.name,

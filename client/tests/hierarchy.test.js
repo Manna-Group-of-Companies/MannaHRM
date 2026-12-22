@@ -95,6 +95,12 @@ describe("the group chart: head office on top, companies under it", () => {
 		expect(isOfficeStaff({ designation: "Driver" }, casualLeaveGroup)).toBe(false);
 	});
 
+	it("anybody_tagged_office_is_office_staff_whatever_their_designation", () => {
+		expect(isOfficeStaff({ designation: "Plant Helper", custom_is_office: 1 }, casualLeaveGroup)).toBe(true);
+		expect(isOfficeStaff({ designation: "Driver", custom_is_office: 1 }, casualLeaveGroup)).toBe(true);
+		expect(isOfficeStaff({ designation: "Plant Helper", custom_is_office: 0 }, casualLeaveGroup)).toBe(false);
+	});
+
 	it("a_company_s_people_are_its_active_ones_only", () => {
 		const rows = [
 			{ name: "A", employee_name: "Zed", company: "Manna Treads", status: "Active" },

@@ -271,7 +271,9 @@ export const NEW_EMP_STEPS = [
 			   are created, and Reporting Manager above offers only the tagged
 			   managers of the company being typed in, and nobody else (managerChoices in
 			   lib/newemp.js). */
-			["custom_is_manager", "Manager", "check", 0, "", 24],
+			["custom_is_manager", "Manager", "check", 0, "", 12],
+			/* HR, 22 December 2026: everybody tagged is an office employee. */
+			["custom_is_office", "Office", "check", 0, "", 12],
 		]],
 		/* Two to a row rather than three. There is no third field to put beside
 		   them — Machine Code is on step 1, where their screenshot puts it — and a

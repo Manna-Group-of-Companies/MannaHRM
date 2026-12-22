@@ -12,6 +12,8 @@
    somebody acts on.
    --------------------------------------------------------------------------- */
 
+import { isTaggedOffice } from "./monthlyleave.js";
+
 /** Top down. The index is the rank. */
 export const LEVELS = [
 	"Executive Director",
@@ -107,12 +109,13 @@ export const branchesOf = (companies) => {
 };
 
 /**
- * Office staff: the same people Casual Leave calls office (lib/monthlyleave.js),
- * plus anybody the ladder has a rung for — so a Head of Maintenance is office
- * staff even though the leave rule does not list the designation.
+ * Office staff: whoever carries the Office tag (HR, 22 December 2026), the
+ * office designations (lib/monthlyleave.js), and anybody the ladder has a rung
+ * for — so a Head of Maintenance is office staff even though the leave rule
+ * does not list the designation.
  */
 export const isOfficeStaff = (e, officeGroup) =>
-	Boolean(levelOf(e.designation)) || officeGroup(e.designation) === "Office";
+	isTaggedOffice(e) || Boolean(levelOf(e.designation)) || officeGroup(e.designation) === "Office";
 
 export const activeOf = (employees, company) =>
 	(employees || []).filter((e) => e.status === "Active" && e.company === company).sort(byName);

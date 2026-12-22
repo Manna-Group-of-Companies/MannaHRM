@@ -13,6 +13,7 @@ import frappe
 from frappe.utils import getdate, nowdate
 
 from manna_hr import absencerule_site
+from manna_hr import leavepolicy as lp
 from manna_hr import sundayleave as sl
 
 
@@ -22,7 +23,7 @@ def run(today=None):
 	if not absencerule_site.ar.AUTO_LEAVE_RULES:
 		return
 	today = getdate(today or nowdate())
-	staff = {n: e for n, e in absencerule_site._covered().items() if sl.applies_to(e.designation)}
+	staff = {n: e for n, e in absencerule_site._covered().items() if sl.applies_to(e.designation, e.get(lp.OFFICE_FIELD))}
 	if not staff:
 		return
 	allocations = frappe.get_all(

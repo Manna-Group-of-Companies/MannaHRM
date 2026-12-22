@@ -30,7 +30,7 @@ function office() {
 	const out = {};
 	for (const e of getState().employees || []) {
 		if (e.status && e.status !== "Active") continue;
-		if (appliesTo(e.designation) && getsCasualLeave(e.custom_casual_leave)) out[e.name] = e;
+		if (appliesTo(e) && getsCasualLeave(e.custom_casual_leave)) out[e.name] = e;
 	}
 	return out;
 }

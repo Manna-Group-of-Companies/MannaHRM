@@ -1,6 +1,7 @@
 import Avatar from "@/components/Avatar";
 import { EICON } from "@/data/employees";
 import { tidyDept } from "@/lib/format";
+import { isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails } from "@/lib/scope";
 
 /* Employee Master, in the shape Factor HR draws it (screenshot 28 Aug 2026):
@@ -60,6 +61,7 @@ export default function EmployeeCard({ e, onOpen, boss = null }) {
 								★ Manager
 							</span>
 						)}
+						{on && isTaggedOffice(e) && <span className="k-office" title="Tagged as an office employee">Office</span>}
 						{/* Made by the bridge from a fingerprint punch, and not yet
 					    completed by HR — see lib/scope.js needsDetails. */}
 					{on && needsDetails(e) && (

@@ -95,6 +95,16 @@ export function casualLeaveGroup(designation) {
 	return OFFICE_DESIGNATIONS.has(key) ? "Office" : null;
 }
 
+/** The Office tag on the Employee record (HR, 22 December 2026).
+    leavepolicy.OFFICE_FIELD. */
+export const OFFICE_FIELD = "custom_is_office";
+
+export const isTaggedOffice = (e) => Number(e?.[OFFICE_FIELD]) === 1;
+
+/** An office employee: tagged Office, or on an office designation. The tag
+    only adds — see leavepolicy.is_office. */
+export const isOffice = (e) => isTaggedOffice(e) || casualLeaveGroup(e?.designation) === "Office";
+
 /** The most a month the Create Employee wizard takes — a ceiling on a typo,
     not a rule HR gave. leavepolicy.MAX_PER_MONTH. */
 export const MAX_PER_MONTH = 5;

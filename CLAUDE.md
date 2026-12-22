@@ -515,7 +515,24 @@ existing `Attendance Log` history should be migrated is still open.
   nobody tagged — and every company until the field is on the site — offers
   everybody and says so under the box, so a new person can always be created.
   A list, not a rule: hrms's `reports_to` still takes anybody.
-- **Employee import** (same day): Employee Master → Add New Employee ▾ → File
+- **Office staff are tagged** (asked for by HR, 22 December 2026): an
+  **Office** tick on Create Employee and Employee Profile, and Mark as Office /
+  Remove Office on Employee Master for everybody ticked, stored as
+  `Employee.custom_is_office` (`install.py`; patch `install_office_tag`).
+  Everybody tagged is an office employee whatever their designation. **The tag
+  only adds**: `OFFICE_DESIGNATIONS` still counts, so nobody stopped being
+  office the day it arrived with nobody tagged. One rule,
+  `leavepolicy.is_office` (`isOffice` in `client/src/lib/monthlyleave.js`),
+  read by the company chart and by Sunday leave (switched off). It gives no
+  Casual Leave — that is its own tick.
+- **Attendance Regularization's records** (22 December 2026) are narrowed by
+  date, company and employee, and Excel downloads what is on screen as three
+  sheets: all, company wise, employee wise (`lib/correctionsheet.js`,
+  `features/attendance/Corrections.jsx`). **MSP Report reads the range it is
+  asked about** since the same day (`MspReport` in `RangeReports.jsx`); it read
+  today's punches only, and said every past day paired up. Present, In / Out
+  Count and Head Count still read today only.
+- **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a
   test); rows match on Emp Code — a code on file is patched with only what

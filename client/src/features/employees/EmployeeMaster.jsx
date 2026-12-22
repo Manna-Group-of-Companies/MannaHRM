@@ -4,6 +4,7 @@ import { go } from "@/routes/router";
 import { load } from "@/api/load";
 import { saveEmployee } from "@/api/employee";
 import { forgetEmployeeDoc } from "@/features/employees/useEmployeeDoc";
+import { OFFICE_FIELD, isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails, scoped, uniq } from "@/lib/scope";
 import { fmt, tidyDept, todayIso } from "@/lib/format";
 import EmployeeCard from "@/components/EmployeeCard";
@@ -208,6 +209,20 @@ const FILTER_GROUPS = [
 	["Status", "empstatus", "status"],
 	["Employment type", "emptype", "employment_type"],
 ];
+/* The tags HR puts on people here, by the key `ask` carries ("mgr-on",
+   "office-off"), and what each one's Confirm says. */
+const TAGS = {
+	mgr: {
+		field: "custom_is_manager", label: "Manager",
+		on: "A Manager's card is drawn in gold, and they are offered as Reporting Manager when somebody new is added to their company.",
+		off: "They are no longer offered as Reporting Manager to new people. Whoever already reports to them still does.",
+	},
+	office: {
+		field: OFFICE_FIELD, label: "Office",
+		on: "They are office employees, whatever their designation, and are drawn on their company's Org Chart.",
+		off: "They are office employees only if their designation is an office one.",
+	},
+};
 const DEV_OPTS = [["", "Any"], ["yes", "Enrolled on a machine"], ["no", "Phone or nothing"]];
 const PER = { list: 10, grid: 12 };
 
@@ -310,6 +325,8 @@ export default function EmployeeMaster() {
 	const [sel, setSel] = useState(() => new Set());
 	const [drawer, setDrawer] = useState(false);
 	const [ask, setAsk] = useState("");
+	const tag = TAGS[ask.replace(/-(on|off)$/, "")];
+	const tagOn = ask.endsWith("-on");
 	const [offDate, setOffDate] = useState(todayIso());
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState("");
@@ -343,18 +360,26 @@ export default function EmployeeMaster() {
 	   may, and a refusal names who it was. Never a delete (D11). */
 	/* Deactivate asks which day it took effect (18 Nov 2026) — one date for
 	   everybody ticked, stored as their Leaving Date; see lib/deactivate.js. */
-	/* Manager tag for every ticked person (26 November 2026, asked for by HR:
-	   nobody was tagged, so Reporting Manager offered nobody). One field,
-	   `custom_is_manager`, written as the signed-in login like the status. */
-	async function setManagerAll(on) {
+	/* A tag for every ticked person: Manager (26 November 2026, asked for by
+	   HR: nobody was tagged, so Reporting Manager offered nobody) and Office
+	   (22 December 2026). One field, written as the signed-in login like the
+	   status. */
+	async function setTagAll({ field, label }, on) {
+		/* Frappe takes a field it does not have, drops it and answers OK, so a
+		   tag the site cannot hold would look saved until the next load. */
+		if (field === OFFICE_FIELD && !s.employees.some((e) => field in e)) {
+			setAsk("");
+			setErr(`The ${label} tag is not on the site yet, so nothing was saved.`);
+			return;
+		}
 		setBusy(true);
 		setErr("");
 		const refused = [];
 		let done = 0;
 		for (const name of sel) {
 			const who = s.byName[name]?.employee_name || name;
-			if ((Number(s.byName[name]?.custom_is_manager) === 1) === on) continue;
-			const patch = { custom_is_manager: on ? 1 : 0 };
+			if ((Number(s.byName[name]?.[field]) === 1) === on) continue;
+			const patch = { [field]: on ? 1 : 0 };
 			const r = await saveEmployee(name, patch);
 			if (!r.ok) { refused.push(`${who}: ${r.error}`); continue; }
 			done++;
@@ -366,8 +391,8 @@ export default function EmployeeMaster() {
 		setBusy(false);
 		setAsk("");
 		setSel(new Set());
-		if (done) toast(`${done} ${done === 1 ? "person" : "people"} ${on ? "tagged as Manager" : "no longer tagged as Manager"}`);
-		else if (!refused.length) toast(on ? "Already tagged as Manager." : "None of them was tagged as Manager.");
+		if (done) toast(`${done} ${done === 1 ? "person" : "people"} ${on ? "tagged as" : "no longer tagged as"} ${label}`);
+		else if (!refused.length) toast(on ? `Already tagged as ${label}.` : `None of them was tagged as ${label}.`);
 		if (refused.length) setErr(`The site refused ${refused.length}: ${refused.join("; ")}`);
 	}
 
@@ -504,10 +529,12 @@ export default function EmployeeMaster() {
 						) : null}
 					</div>
 					{sel.size && !readOnly ? (
-						<div className="k-row-act">
+						<div className="k-row-act" style={{ flexWrap: "wrap" }}>
 							<span style={{ alignSelf: "center", fontWeight: 600, color: "rgb(var(--ink))" }}>{sel.size} selected</span>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("mgr-on")}>★ Mark as Manager</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("mgr-off")}>Remove Manager</button>
+							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-on")}>Mark as Office</button>
+							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-off")}>Remove Office</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("Active")}>Activate</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" style={{ color: "rgb(var(--bad))" }}
 								onClick={() => setAsk("Inactive")}>Deactivate</button>
@@ -580,7 +607,12 @@ export default function EmployeeMaster() {
 												</td>
 											) : null}
 											<td className="k-title-cell"><Who name={e.employee_name || e.name} sub={on ? mailOf(e) : ""}
-												tag={on && Number(e.custom_is_manager) === 1 ? <span className="k-mgr" title="Tagged as a Manager">★ Manager</span> : null} /></td>
+												tag={on ? (
+													<>
+														{Number(e.custom_is_manager) === 1 ? <span className="k-mgr" title="Tagged as a Manager">★ Manager</span> : null}
+														{isTaggedOffice(e) ? <span className="k-office" title="Tagged as an office employee">Office</span> : null}
+													</>
+												) : null} /></td>
 											<td data-label="Employee ID" className="k-num">{on ? e.employee_number || "—" : hid}</td>
 											<td data-label="Job Title">{on ? e.designation || "—" : hid}</td>
 											<td data-label="Line Manager">{on ? atName(s, e) : hid}</td>
@@ -598,6 +630,9 @@ export default function EmployeeMaster() {
 														Number(e.custom_is_manager) === 1
 															? { label: "Remove Manager", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("mgr-off"); } }
 															: { label: "Mark as Manager", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("mgr-on"); } },
+														isTaggedOffice(e)
+															? { label: "Remove Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-off"); } }
+															: { label: "Mark as Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-on"); } },
 														"-",
 														on
 															? { label: "Deactivate", icon: "door", danger: true, onClick: () => { setSel(new Set([e.name])); setAsk("Inactive"); } }
@@ -616,15 +651,13 @@ export default function EmployeeMaster() {
 			</div>
 
 			{drawer ? <FilterDrawer s={s} all={all} onClose={() => { setDrawer(false); setPage(1); }} /> : null}
-			{ask === "mgr-on" || ask === "mgr-off" ? (
+			{tag ? (
 				<Confirm
-					title={`${ask === "mgr-on" ? "Tag" : "Untag"} ${sel.size} ${sel.size === 1 ? "person" : "people"} as Manager?`}
-					sub={ask === "mgr-on"
-						? "A Manager's card is drawn in gold, and they are offered as Reporting Manager when somebody new is added to their company."
-						: "They are no longer offered as Reporting Manager to new people. Whoever already reports to them still does."}
-					ok={busy ? "Working…" : ask === "mgr-on" ? "Mark as Manager" : "Remove Manager"}
+					title={`${tagOn ? "Tag" : "Untag"} ${sel.size} ${sel.size === 1 ? "person" : "people"} as ${tag.label}?`}
+					sub={tagOn ? tag.on : tag.off}
+					ok={busy ? "Working…" : `${tagOn ? "Mark as" : "Remove"} ${tag.label}`}
 					onClose={() => { if (!busy) { setAsk(""); } }}
-					onOk={() => setManagerAll(ask === "mgr-on")} />
+					onOk={() => setTagAll(tag, tagOn)} />
 			) : ask ? (
 				<Confirm
 					title={`${ask === "Inactive" ? "Deactivate" : "Activate"} ${sel.size} ${sel.size === 1 ? "person" : "people"}?`}

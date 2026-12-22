@@ -127,6 +127,27 @@ def casual_leave_group(designation):
 	return "Office" if key in OFFICE_DESIGNATIONS else None
 
 
+#: The Employee tick that says somebody is office staff (HR, 22 December 2026).
+#: `install.py` makes it.
+OFFICE_FIELD = "custom_is_office"
+
+
+def is_office(designation, tagged=None):
+	"""Whether somebody is an office employee: tagged Office, or an office job.
+
+	The tag only adds. Untagged is not "not office", because nobody was tagged
+	on the day it arrived and the office designations were right without it. A
+	supervisor or driver who is tagged is office too — the tag is a person, the
+	designation is a guess about one.
+	"""
+	try:
+		if int(str(tagged or 0).strip() or 0) == 1:
+			return True
+	except ValueError:
+		pass
+	return casual_leave_group(designation) == "Office"
+
+
 #: Twelve a year is what hrms is given; it divides by the frequency itself, so
 #: "one a month" is this number and `earned_leave_frequency`, never a 1 typed
 #: anywhere else.

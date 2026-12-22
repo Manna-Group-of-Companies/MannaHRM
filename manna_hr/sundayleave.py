@@ -41,15 +41,16 @@ from manna_hr import leavepolicy as lp
 
 LEAVE_TYPE = lp.LEAVE_TYPE_NAME
 
-#: Who it is for: office staff, HR's word of 3 October 2026. Its own list, not
-#: the absence rule's — that one was widened to supervisors and drivers on
-#: 6 October, and a Sunday worked by them was not part of the decision.
-GROUPS = ("Office",)
 
+def applies_to(designation, tagged=None):
+	"""Whether a Sunday worked earns this person a day of Casual Leave.
 
-def applies_to(designation):
-	"""Whether a Sunday worked earns this person a day of Casual Leave."""
-	return lp.casual_leave_group(designation) in GROUPS
+	Office staff, HR's word of 3 October 2026: an office designation, or the
+	Office tag (`leavepolicy.is_office`). Not the absence rule's people — that
+	one was widened to supervisors and drivers on 6 October, and a Sunday
+	worked by them was not part of the decision.
+	"""
+	return lp.is_office(designation, tagged)
 
 #: The start of the adjustment's `reason_for_adjustment`. How the rule knows
 #: its own adjustment, and the only one it will ever cancel.

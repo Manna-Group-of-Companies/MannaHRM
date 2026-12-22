@@ -195,6 +195,37 @@ describe("the reference's Employees controls", () => {
 		expect(rowsOf(r).find((row) => row.dataset.emp === first.dataset.emp).querySelector(".k-mgr").textContent).toBe("★ Manager");
 	});
 
+	const markOffice = async (r) => {
+		const first = rowsOf(r)[0];
+		await act(async () => { first.querySelector('input[type="checkbox"]').click(); });
+		await act(async () => { [...r.container.querySelectorAll("button")].find((b) => b.textContent === "Mark as Office").click(); });
+		expect(document.body.textContent).toContain("as Office?");
+		await act(async () => { fireEvent.submit(document.querySelector(".k-modal form")); });
+		return first.dataset.emp;
+	};
+
+	it("tags the people ticked as Office, and the badge shows on their row (22 December 2026)", async () => {
+		const st = loadedState();
+		const employees = st.employees.map((e) => ({ ...e, custom_is_office: 0 }));
+		set({ ...st, employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
+		const wrote = [];
+		vi.spyOn(http, "put").mockImplementation((url, body) => { wrote.push([decodeURIComponent(url), body]); return Promise.resolve({ data: {} }); });
+		const r = await draw();
+		const emp = await markOffice(r);
+		expect(wrote).toEqual([[`/api/resource/Employee/${emp}`, { custom_is_office: 1 }]]);
+		expect(getState().byName[emp].custom_is_office).toBe(1);
+		expect(rowsOf(r).find((row) => row.dataset.emp === emp).querySelector(".k-office").textContent).toBe("Office");
+	});
+
+	it("says the Office tag is not on the site rather than look saved, when the site has no such field", async () => {
+		set(loadedState());
+		const put = vi.spyOn(http, "put").mockResolvedValue({ data: {} });
+		const r = await draw();
+		await markOffice(r);
+		expect(put).not.toHaveBeenCalled();
+		expect(r.container.textContent).toContain("The Office tag is not on the site yet");
+	});
+
 	it("offers no ticking and no Deactivate to a login that only reads employees", async () => {
 		set({ ...loadedState(), user: "mannarubber@gmail.com" });
 		const r = await draw();

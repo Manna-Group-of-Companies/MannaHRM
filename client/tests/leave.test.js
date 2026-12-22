@@ -212,7 +212,7 @@ describe("the leave type asked beside leaves a month", () => {
 });
 
 import {
-	CASUAL_LEAVE_FIELD, DESIGNATION_WORDS, OFFICE_DESIGNATIONS, casualLeaveGroup, casualLeaveRefusal, getsCasualLeave,
+	CASUAL_LEAVE_FIELD, DESIGNATION_WORDS, OFFICE_DESIGNATIONS, OFFICE_FIELD, isOffice, casualLeaveGroup, casualLeaveRefusal, getsCasualLeave,
 } from "@/lib/monthlyleave";
 import { leaveProblems as wizardLeaveProblems } from "@/lib/newemp";
 
@@ -245,6 +245,14 @@ describe("who gets Casual Leave", () => {
 
 	it("a_plant_helper_is_not_an_office_job", () => {
 		expect(casualLeaveGroup("PLANT HELPER")).toBeNull();
+	});
+
+	it("the_office_tag_is_the_same_field_and_the_same_rule_on_both_sides", () => {
+		expect(py).toContain(`OFFICE_FIELD = "${OFFICE_FIELD}"`);
+		expect(isOffice({ designation: "PLANT HELPER", custom_is_office: 1 })).toBe(true);
+		expect(isOffice({ designation: "SHIFT SUPERVISOR", custom_is_office: 1 })).toBe(true);
+		expect(isOffice({ designation: "ACCOUNTANT", custom_is_office: 0 })).toBe(true);
+		expect(isOffice({ designation: "PLANT HELPER" })).toBe(false);
 	});
 
 	it("supervisors_drivers_and_office_staff_do", () => {

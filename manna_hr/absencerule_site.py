@@ -86,7 +86,7 @@ def _covered():
 	"""Active employees the absence rule covers — everybody who earns Casual
 	Leave, office or not. Sunday leave narrows this to the office itself."""
 	rows = frappe.get_all("Employee", filters={"status": "Active"},
-		fields=["name", "designation", "company", lp.CASUAL_LEAVE_FIELD])
+		fields=["name", "designation", "company", lp.CASUAL_LEAVE_FIELD, lp.OFFICE_FIELD])
 	return {r.name: r for r in rows if ar.applies_to(r.get(lp.CASUAL_LEAVE_FIELD))}
 
 

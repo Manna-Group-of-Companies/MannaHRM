@@ -116,6 +116,7 @@ def test_only_office_staff_earn_it():
 	assert sl.applies_to("PRODUCTION MANAGER")
 	assert not sl.applies_to("DRIVER")
 	assert not sl.applies_to("WELDER")
+	assert sl.applies_to("WELDER", 1)
 
 
 def test_an_allocation_that_ended_last_month_is_still_looked_at_for_a_late_correction():

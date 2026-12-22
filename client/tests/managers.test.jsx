@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import CreateEmployee from "@/features/employees/CreateEmployee";
 import { NEW_EMP_STEPS } from "@/data/employees";
 import { PROFILE_CHECKS } from "@/data/profile";
-import { EMP_FIELDS_TAGGED } from "@/api/load";
+import { EMP_FIELDS_OFFICE, EMP_FIELDS_TAGGED } from "@/api/load";
 import { NEW_EMP_BLANK, approverChoices, employeeDoc, managerChoices } from "@/lib/newemp";
 import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
@@ -45,6 +45,16 @@ describe("who Reporting Manager offers", () => {
 
 	it("reads a site that has no Manager field as nobody tagged", () => {
 		expect(managerChoices([person("Biju", "Manna Rubber")]).tagged).toBe(false);
+	});
+});
+
+describe("the Office tick", () => {
+	it("is beside Manager on Create Employee, sent when ticked, and Yes / No on the profile", () => {
+		const group = NEW_EMP_STEPS.find((st) => st[0] === "org")[2].find(([, rows]) => rows.some((r) => r[0] === "custom_is_manager"));
+		expect(group[1].map((r) => r[0])).toContain("custom_is_office");
+		expect(employeeDoc({ ...NEW_EMP_BLANK().f, custom_is_office: 1 }).custom_is_office).toBe(1);
+		expect(EMP_FIELDS_OFFICE).toContain("custom_is_office");
+		expect(PROFILE_CHECKS.has("custom_is_office")).toBe(true);
 	});
 });
 

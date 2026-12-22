@@ -4,7 +4,7 @@ import { go } from "@/routes/router";
 import { dmy, fmt, tidyDept } from "@/lib/format";
 import Avatar from "@/components/Avatar";
 import { HEAD_OFFICE_CHART, LEVELS, flowOf, headOfficeOf, headOfficeSeats, peopleOf } from "@/lib/hierarchy";
-import { casualLeaveGroup } from "@/lib/monthlyleave";
+import { OFFICE_FIELD, casualLeaveGroup } from "@/lib/monthlyleave";
 import { makeGrades, readGrades, saveSuggested } from "@/api/hierarchy";
 import { loadSeparations } from "@/api/load";
 import { applicantCounts, loadOpenings, readCriteriaNotes } from "@/api/recruitment";
@@ -186,7 +186,8 @@ export default function CompanyChart() {
 		} catch { /* no openings read; every seat still opens its panel */ }
 	};
 	useEffect(() => { void loadSeparations(); void readOpenings(); }, []);
-	const seps = s.sepState === "ok" ? s.seps : [];
+	/* The separations read does not carry the Office tag; the directory does. */
+	const seps = s.sepState === "ok" ? s.seps.map((e) => ({ ...e, [OFFICE_FIELD]: s.byName?.[e.name]?.[OFFICE_FIELD] })) : [];
 	const today = new Date().toISOString().slice(0, 10);
 	const vacated = vacatedSeats(seps, company, today, openings.rows, { officeOnly: !isHead, officeGroup: casualLeaveGroup });
 	const flow = flowOf(people, { officeOnly: !isHead, officeGroup: casualLeaveGroup, keep: vacated.map((v) => v.level) });
