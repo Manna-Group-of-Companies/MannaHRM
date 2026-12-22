@@ -90,6 +90,9 @@ doc_events = {
 		# A punch in a submitted month is kept, and the day it would have made
 		# is what `freeze.guard_attendance` refuses. See manna_hr/freeze.py.
 		"before_validate": "manna_hr.checkin.validate",
+		# hrms chooses the shift in its own validate and falls back to the
+		# default one on dates HR gave another (22 Dec 2026). hrshift.py.
+		"validate": "manna_hr.hrshift_site.keep",
 		# A punch for a day the shift job has already made rebuilds that day.
 		# Without it hrms sets the punch aside, and the day — and the
 		# dashboard — never show it (26 Nov 2026: 64 punches). latepunch.py.
@@ -118,6 +121,8 @@ doc_events = {
 	"Attendance": {
 		"validate": [
 			"manna_hr.freeze.guard_attendance",
+			# No Absent on the default shift for a date HR gave another.
+			"manna_hr.hrshift_site.guard_absent",
 			# The attendance policy reads the day hrms is making from the
 			# punches: late, early, net hours, OT, missed punch and the status
 			# the policy gives. Never raises — attpolicy_site.py.

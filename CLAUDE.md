@@ -222,6 +222,14 @@ November 2026). Start the shift job through `reprocess_site.enqueue_shifts`
 (one job per shift), and after the last day of a batch, never per day. The
 sweep takes the flag off a punch its own day counts.
 
+**hrms puts a punch on the default shift on dates HR gave another.** Out late,
+the first night's in and the last night's out all fell to the default, and the
+shift job marked an Absent on it beside the real day (Manna Rubber Products,
+22 December 2026: 167 such rows in the month). `hrshift.py` keeps HR's dated
+shift, on Employee Checkin `validate`, on Attendance `validate` and in every
+rebuild; anything new that asks hrms for a punch's shift must go through
+`hrshift_site.timings`. After the last date HR gave, the default still stands.
+
 **The bridge must never clear a device's log.** `pyzk` offers
 `clear_attendance()` and every tutorial calls it. The device's memory is the
 last copy of a punch that failed to deliver. The ADMS server has its own version

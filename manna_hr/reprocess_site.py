@@ -27,7 +27,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, get_datetime, getdate, today
 
-from manna_hr import freeze
+from manna_hr import freeze, hrshift_site
 from manna_hr import reprocess as rp
 
 ROLES = ("HR Manager", "HR User", "System Manager")
@@ -158,8 +158,6 @@ def _punches(employee, start, end):
 	into the next day. Punches set aside (`skip_auto_attendance`) are left
 	alone: somebody set them aside on purpose.
 	"""
-	from hrms.hr.doctype.shift_assignment.shift_assignment import get_actual_start_end_datetime_of_shift
-
 	rows = frappe.get_all(
 		"Employee Checkin",
 		filters={
@@ -171,10 +169,12 @@ def _punches(employee, start, end):
 		order_by="time asc",
 		limit_page_length=0,
 	)
+	standing = set()
 	for p in rows:
-		timings = get_actual_start_end_datetime_of_shift(employee, get_datetime(p.time), True)
+		timings = hrshift_site.timings(employee, p.time, standing)
 		p["new_shift"] = timings.shift_type.name if timings else None
 		p["new_start"] = timings.start_datetime if timings else None
+		standing.add((p["new_shift"], p["new_start"]))
 	return rows
 
 
@@ -220,6 +220,7 @@ def _write(plan, result):
 			# would run the punch rules again (server clock, window, fence)
 			# against a punch that was taken long ago.
 			doc.fetch_shift()
+			hrshift_site.keep(doc)
 			doc.db_update()
 		except Exception as exc:  # one punch never stops the rest
 			result["errors"].append({"name": name, "why": str(exc)[:300]})
