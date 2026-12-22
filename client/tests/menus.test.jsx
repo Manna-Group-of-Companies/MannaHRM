@@ -8,7 +8,7 @@ import { isHidden } from "@/data/sections";
 import SubNav from "@/layout/SubNav";
 import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
-import { OtReport, WeeklyReport, AbsentReport } from "@/features/attendance/RangeReports";
+import { OtReport, WeeklyReport, AbsentReport, MspReport } from "@/features/attendance/RangeReports";
 import { reportsFor } from "@/features/attendance/DownloadReport";
 
 const MRP = "mannarubber@gmail.com";
@@ -64,7 +64,7 @@ describe("the Manna Rubber Products login's Attendance menu", () => {
 		expect(tabsFor("settings", MODULES.settings.tabs, "hr@mannarubber.com", true).map((t) => t[0])).toContain("shifts");
 	});
 
-	it.each([["OT", OtReport], ["Weekly", WeeklyReport], ["Absent", AbsentReport]])("%s report draws", async (_, C) => {
+	it.each([["OT", OtReport], ["Weekly", WeeklyReport], ["Absent", AbsentReport], ["MSP", MspReport]])("%s report draws", async (_, C) => {
 		set(loadedState());
 		await act(async () => { render(<Provider store={store}><C /></Provider>); });
 		expect(document.body.textContent.length).toBeGreaterThan(0);

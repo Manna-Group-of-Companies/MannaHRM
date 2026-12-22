@@ -44,7 +44,11 @@ import { cell } from "@/features/records/cell";
    lines instead of a table that scrolls sideways — asked for on Actual Salary,
    where the column that matters was off the screen. Opt-in, so no other page
    changes shape under somebody. */
-export default function RecordList({ doctype, title, stack = false }) {
+/* `more`, `keep`, `filters` and `tools` (22 December 2026) are for a page that
+   narrows this list its own way — Corrections.jsx: fields read but not drawn,
+   which rows stay, a bar of controls given every row read, and buttons given
+   the rows on screen. */
+export default function RecordList({ doctype, title, stack = false, more = [], keep = null, filters = null, tools = null }) {
 	const spec = SCHEMA[doctype];
 	const [rows, setRows] = useState(null);
 	const [err, setErr] = useState("");
@@ -60,7 +64,11 @@ export default function RecordList({ doctype, title, stack = false }) {
 		setBusy(true);
 		setErr("");
 		try {
-			setRows(await listAll(doctype, fields));
+			/* A site without one of `more` refuses the whole read, and the list
+			   matters more than what the extra fields are for. */
+			setRows(more.length
+				? await listAll(doctype, [...fields, ...more]).catch(() => listAll(doctype, fields))
+				: await listAll(doctype, fields));
 		} catch (e) {
 			/* A doctype this app installs but the site has not got answers 417,
 			   which is the same code a missing *field* answers — so the site's own
@@ -89,7 +97,8 @@ export default function RecordList({ doctype, title, stack = false }) {
 
 	/* Matches any column on screen, because the column somebody is searching by
 	   is the one they can see. Theirs searches the loaded page the same way. */
-	const shown = (rows || []).filter((r) => {
+	const kept = keep ? (rows || []).filter(keep) : rows || [];
+	const shown = kept.filter((r) => {
 		if (!find.trim()) return true;
 		const hay = [r.name, ...cols.map((f) => r[f.name])].join(" ").toLowerCase();
 		return hay.includes(find.trim().toLowerCase());
@@ -123,8 +132,10 @@ export default function RecordList({ doctype, title, stack = false }) {
 		<>
 			<div className="legend">
 				<b className="font-display">{title || doctype}</b>
-				<span>{rows == null ? "reading…" : `${rows.length} ${rows.length === 1 ? "record" : "records"}`}</span>
+				<span>{rows == null ? "reading…" : `${kept.length < rows.length ? `${kept.length} of ` : ""}${rows.length} ${rows.length === 1 ? "record" : "records"}`}</span>
 			</div>
+
+			{filters ? filters(rows || []) : null}
 
 			<div className="embar">
 				<label className="find">
@@ -139,6 +150,7 @@ export default function RecordList({ doctype, title, stack = false }) {
 				<button type="button" className="embtn" onClick={csv} disabled={shown.length === 0}>
 					Export CSV
 				</button>
+				{tools ? tools(shown) : null}
 				<span className="grow" />
 				{creatable.ok ? (
 					<button type="button" className="embtn pri" onClick={() => setOpen({})}>New</button>
@@ -154,8 +166,8 @@ export default function RecordList({ doctype, title, stack = false }) {
 
 			{rows && rows.length && shown.length === 0 ? (
 				<Empty title="Nothing matches that">
-					{rows.length} {rows.length === 1 ? "record" : "records"} were read; none of them has
-					“{find}” in a column shown here.
+					{rows.length} {rows.length === 1 ? "record" : "records"} were read; none of them
+					{kept.length === 0 ? " is inside the filters above." : ` has “${find}” in a column shown here.`}
 				</Empty>
 			) : null}
 

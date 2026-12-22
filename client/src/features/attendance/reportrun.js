@@ -10,7 +10,7 @@
    The muster (Monthly Basic) and App Punches stay pages: the first is a grid
    somebody reads across, the second a map and photographs.
 
-   **Five of them read today's punches and nothing older** (Present, MSP,
+   **Three of them read today's punches and nothing older** (Present,
    In / Out Count, Head Count — api/load.js holds only today's) and one reads
    nobody's punches at all (Employee Shift Report). Their dates are fixed to
    today rather than offered and quietly ignored.
@@ -24,7 +24,7 @@ import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { sheetsPdf, sheetsXlsx } from "@/lib/export";
 import { askText, reportFor, reportInput, specSheet } from "@/data/reports";
 import { dmy, fmt, monthStart, todayIso } from "@/lib/format";
-import { absentSheet, otSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
+import { absentSheet, mspSheet, otSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
 import { ddaDownload } from "@/features/attendance/DailyDetail";
 import { ioDownloadFor } from "@/features/attendance/InOut";
 import { msDownload } from "@/features/attendance/MonthlySummary";
@@ -37,7 +37,7 @@ export const ATT_REPORTS = [
 	["summary", "Monthly Summary Attendance", "range"],
 	["present", "Present Report", "today"],
 	["absent", "Absent Report", "day"],
-	["msp", "MSP Report", "today"],
+	["msp", "MSP Report", "range"],
 	["iocount", "In / Out Count Report", "today"],
 	/* A range since 17 November 2026: Factor HR's has a column per day. */
 	["shiftrep", "Employee Shift Report", "range"],
@@ -103,6 +103,9 @@ export async function runReport(key, kind, ask) {
 	} else if (key === "absent") {
 		const { rows } = await rangeRows(ask.day, ask.day);
 		sheet = absentSheet(rows, ask.day);
+	} else if (key === "msp") {
+		const { rows } = await rangeRows(ask.from, ask.to);
+		sheet = mspSheet(rows, ask.from, ask.to);
 	} else if (key === "ot") {
 		const { rows } = await rangeRows(ask.from, ask.to);
 		sheet = otSheet(rows, ask.from, ask.to);

@@ -1,0 +1,70 @@
+import { useState } from "react";
+
+import { useApp } from "@/store";
+import EmpPick from "@/components/EmpPick";
+import RecordList from "@/features/records/RecordList";
+import { CORRECTION, CORRECTION_MORE, companyOf, correctionFile, correctionSheets, inFilter } from "@/lib/correctionsheet";
+import { sheetsXlsx } from "@/lib/export";
+import { todayIso } from "@/lib/format";
+import { scoped } from "@/lib/scope";
+
+/* Attendance → Attendance Regularization's records, with the filters and the
+   Excel file HR asked for on 22 December 2026. The list, the form and every
+   write are RecordList's own; this only says which rows and what file. */
+export default function Corrections() {
+	const s = useApp();
+	const [f, setF] = useState({ from: "", to: "", company: "", employee: "" });
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+
+	/* The company picked in the top bar wins, as it does on every page. */
+	const filter = { ...f, company: s.company || f.company };
+	const people = scoped(s).filter((e) => !filter.company || e.company === filter.company);
+	const put = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+	async function excel(rows) {
+		setBusy(true);
+		setErr("");
+		try {
+			await sheetsXlsx(correctionSheets(rows, filter, s.byName), correctionFile(filter, todayIso()));
+		} catch (e) {
+			setErr(`Could not build the Excel file: ${e?.message || e}`);
+		}
+		setBusy(false);
+	}
+
+	const set = Object.values(f).some(Boolean);
+	return (
+		<RecordList doctype={CORRECTION} title="Attendance Regularization" more={CORRECTION_MORE}
+			keep={(r) => inFilter(r, filter, s.byName)}
+			tools={(rows) => (
+				<button type="button" className="embtn" disabled={busy || !rows.length} onClick={() => void excel(rows)}>
+					{busy ? "Preparing…" : "Excel"}
+				</button>
+			)}
+			filters={(all) => (
+				<div className="embar">
+					<label className="inline"><span>From</span>
+						<input type="date" value={f.from} max={f.to || undefined} onChange={put("from")} />
+					</label>
+					<label className="inline"><span>To</span>
+						<input type="date" value={f.to} min={f.from || undefined} onChange={put("to")} />
+					</label>
+					{s.company ? null : (
+						<select aria-label="Company" value={f.company}
+							/* The person picked may not be in the company picked next. */
+							onChange={(e) => setF({ ...f, company: e.target.value, employee: "" })}>
+							<option value="">All companies</option>
+							{[...new Set(all.map((r) => companyOf(r, s.byName)).filter(Boolean))].sort()
+								.map((c) => <option key={c} value={c}>{c}</option>)}
+						</select>
+					)}
+					<EmpPick people={people} value={f.employee} all="All employees" onChange={(employee) => setF({ ...f, employee })} />
+					{set ? (
+						<button type="button" className="embtn" onClick={() => setF({ from: "", to: "", company: "", employee: "" })}>Clear</button>
+					) : null}
+					{err ? <span className="k-err" role="alert">{err}</span> : null}
+				</div>
+			)} />
+	);
+}

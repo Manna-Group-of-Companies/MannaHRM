@@ -37,12 +37,13 @@ import { FACTOHR_MENU } from "@/data/factohr";
 /* The reports built off `s.checkins`, which holds today's punches and nothing
    older (api/load.js). A date other than today reads as nobody punching, so
    the table says so rather than letting the file say it quietly. */
-const TODAYS_PUNCHES = new Set(["attendance/present", "attendance/msp", "attendance/iocount", "attendance/headcount"]);
+const TODAYS_PUNCHES = new Set(["attendance/present", "attendance/iocount", "attendance/headcount"]);
 
-/* Absent's tab is the range report in features/attendance/RangeReports, which
-   reads the day it is asked about; the spec behind this address read today's
-   punches whatever date was picked, and is not offered here for that reason. */
-const REPLACED = new Set(["attendance/absent"]);
+/* Absent's and MSP's tabs are the range reports in features/attendance/RangeReports, which
+   read the days they are asked about; the specs behind these addresses read
+   today's punches whatever date was picked, and are not offered here for that
+   reason. */
+const REPLACED = new Set(["attendance/absent", "attendance/msp"]);
 
 const SECTION_LABEL = {
 	dashboard: "Dashboard", onboard: "On Board", employees: "Employees", attendance: "Attendance",
@@ -67,6 +68,7 @@ const DOWNLOADS = {
 	"attendance/monthly": "Excel",
 	"attendance/summary": "Excel",
 	"attendance/absent": "CSV · Excel · PDF",
+	"attendance/msp": "CSV · Excel · PDF",
 	"attendance/ot": "CSV · Excel · PDF",
 	"attendance/weekly": "CSV · Excel · PDF",
 	"attendance/app": "CSV · Excel",

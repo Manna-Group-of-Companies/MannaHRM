@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   OT Report, Weekly Report and Absent Report — read off the range they are
+   OT, Weekly, Absent and MSP Report — read off the range they are
    about, not off today's punches.
 
    Asked for on 16 September 2026 for the Manna Rubber Products login, whose
@@ -326,6 +326,56 @@ export function AbsentReport() {
 			{!ready ? <div className="regload">Reading {dmy(day)}…</div>
 				: !list.length ? <Empty title="Nobody absent" />
 					: <Table cols={ABSENT_COLS} rows={list} keyOf={(r) => r.emp.name} />}
+		</>
+	);
+}
+
+/* ----------------------------------------------------------- MSP Report --- */
+
+const MSP_COLS = [["Date", (r) => dmy(r.date), "mono"]].concat(WHO, [
+	["Company", (r) => r.emp.company || ""],
+	["Shift", (r) => (r.shift || "") + (r.shiftWindow ? ` (${r.shiftWindow})` : "")],
+	["In", (r) => r.in, "mono"],
+	["Out", (r) => r.out, "mono"],
+	["Missing", (r) => (r.in ? "OUT" : "IN")],
+	["Status", (r) => r.statusText || r.status],
+]);
+
+/** The days with one side of a pair only, newest first. Somebody in today and
+    not out yet is still at work, not missing a punch. */
+export const missedDays = (rows, today = todayIso()) => rows
+	.filter((r) => Boolean(r.in) !== Boolean(r.out) && !(r.date === today && r.in))
+	.sort((a, b) => b.date.localeCompare(a.date) || (a.emp.employee_name || "").localeCompare(b.emp.employee_name || ""));
+
+/** The MSP Report's file. */
+export const mspSheet = (rows, from, to) =>
+	sheetOf("MSP Report", `${dmy(from)} to ${dmy(to)}`, MSP_COLS, missedDays(rows));
+
+/** Missed punches over a range. Until 22 December 2026 this was the one-page
+    report over `s.checkins`, today's punches only, so every past date said
+    that every punch paired up. */
+export function MspReport() {
+	const [from, setFrom] = useState(monthStart());
+	const [to, setTo] = useState(todayIso());
+	const { ready, rows, err } = useRange(from, to);
+	const list = missedDays(rows);
+	const bad = !from || !to || to < from;
+
+	return (
+		<>
+			<Legend ico="⚠" title="MSP Report" n={list.length} extra={ready ? `${fmt(new Set(list.map((r) => r.emp.name)).size)} people` : ""} />
+			<div className="embar">
+				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<span className="grow" />
+				<Csv name="msp-report" cols={MSP_COLS} rows={list} title="MSP Report" sub={`${dmy(from)} to ${dmy(to)}`} />
+			</div>
+			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
+			{bad ? <Empty title="Pick a From date on or before the To date" />
+				: err ? null
+					: !ready ? <div className="regload">Reading {dmy(from)} – {dmy(to)}…</div>
+						: !list.length ? <Empty title="No missed punches in this range" />
+							: <Table cols={MSP_COLS} rows={list} keyOf={(r) => r.emp.name + r.date} />}
 		</>
 	);
 }

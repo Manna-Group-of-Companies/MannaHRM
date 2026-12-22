@@ -24,6 +24,7 @@ import moduleAll from "@/features/shared/ModuleAll";
 import report from "@/features/reports/makeReport";
 import { blueprintPages } from "@/features/reports/makeBlueprint";
 import { managedPages, managedTabs } from "@/features/records/makeManaged";
+import Corrections from "@/features/attendance/Corrections";
 import Approvals from "@/features/approvals/Approvals";
 import Onboarding from "@/features/onboard/Onboarding";
 import LetterForm from "@/features/onboard/LetterForm";
@@ -45,7 +46,7 @@ import TeamAttendance from "@/features/attendance/TeamAttendance";
 import EmployeeAttendance from "@/features/attendance/EmployeeAttendance";
 import AttendanceSettings from "@/features/attendance/AttendanceSettings";
 import AttendancePolicy from "@/features/attendance/AttendancePolicy";
-import { AbsentReport, OtReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import { AbsentReport, MspReport, OtReport, WeeklyReport } from "@/features/attendance/RangeReports";
 import SubmitAttendance from "@/features/attendance/SubmitAttendance";
 import InOut from "@/features/attendance/InOut";
 import AppPunches from "@/features/attendance/AppPunches";
@@ -321,11 +322,11 @@ const PAGES = {
 		   punches whatever date was picked. */
 		present: report("attendance", "present"), absent: AbsentReport,
 		ot: OtReport, weekly: WeeklyReport,
-		msp: report("attendance", "msp"), iocount: report("attendance", "iocount"),
+		msp: MspReport, iocount: report("attendance", "iocount"),
 		shiftrep: report("attendance", "shiftrep"), headcount: report("attendance", "headcount"),
 		app: AppPunches,
 		all: moduleAll("attendance", "Attendance"),
-		...managedPages("attendance"), ...blueprintPages("attendance") },
+		...managedPages("attendance"), corrections: Corrections, ...blueprintPages("attendance") },
 	leave: { team: TeamTimeOff, settings: TimeOffSettings, mine: MyTimeOff,
 		overview: ApplyLeave, balances: LeaveBalances,
 		history: report("leave", "history"), pending: report("leave", "pending"),
