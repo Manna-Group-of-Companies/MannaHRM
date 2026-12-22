@@ -77,6 +77,32 @@ describe("the register", () => {
 		expect(REGISTER_CODE.unmarked).toBe("");
 	});
 
+	it("reads a dated night shift as the person's own month does: HPT-047, 14 December 2026", () => {
+		const DAY = { name: "Day", start_time: "8:30:00", end_time: "17:00:00" };
+		const NIGHT = { name: "Night", start_time: "17:00:00", end_time: "5:00:00" };
+		const gate = (employee, time) => ({ employee, time, log_type: "", device_id: "BIO-GATE" });
+		const shifts = {
+			assignments: [{ employee: "E1", shift_type: "Night", start_date: "2026-12-14", end_date: "2026-12-14" }],
+			windows: { Day: DAY, Night: NIGHT },
+		};
+		const [e1, e2] = monthRegister({
+			...base, ...shifts, ym: "2026-12", today: "2026-12-22", leave: [], corrections: [], holidaysOf: () => [],
+			people: PEOPLE.map((p) => ({ ...p, default_shift: "Day" })), windowOf: () => DAY,
+			punches: [
+				gate("E1", "2026-12-14 17:04:00"), gate("E1", "2026-12-15 08:32:00"),
+				gate("E2", "2026-12-14 08:28:00"), gate("E2", "2026-12-14 17:04:00"), gate("E2", "2026-12-15 08:32:00"),
+			],
+		});
+		const on = (r, iso) => r.rows.find((d) => d.iso === iso);
+		expect(on(e1, "2026-12-14")).toMatchObject({
+			display: "full", shift: "Night", inAt: "2026-12-14 17:04:00", outAt: "2026-12-15 08:32:00", hours: "15:28",
+		});
+		// The morning is the night's leaving, not an arrival on the 15th.
+		expect(on(e1, "2026-12-15").inAt).toBe("");
+		// Somebody else's dated shift moves nobody else's punches.
+		expect(on(e2, "2026-12-15").inAt).toBe("2026-12-15 08:32:00");
+	});
+
 	it("uses each person's own calendar", () => {
 		const reg = monthRegister({
 			...base,

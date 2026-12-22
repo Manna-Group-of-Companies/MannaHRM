@@ -1,6 +1,6 @@
 import { apiCreateSubmitted, apiWrite, listAll } from "@/api/client";
 import { load, loadShiftAssignments } from "@/api/load";
-import { set } from "@/store";
+import { getState, set } from "@/store";
 import { ASG_FIELDS, loadRegMonth } from "@/api/attendance";
 import { dmy, todayIso } from "@/lib/format";
 import { dayBefore } from "@/lib/roster";
@@ -25,6 +25,10 @@ import { spliceShift, spliceText } from "@/lib/shiftsplice";
    The site checks everything: roles, and hrms refuses an assignment that still
    overlaps an active one. Its words are shown as they came.
    --------------------------------------------------------------------------- */
+
+/** The register is cached by month and draws each day on its dated shift, so a
+    changed one makes the next visit read it again. */
+const forgetGrid = () => set({ regGrid: { ...getState().regGrid, state: "" } });
 
 export async function setWorkingTime(emp, shift, ym) {
 	const r = await apiWrite("Employee", emp.name, { default_shift: shift || null });
@@ -71,6 +75,7 @@ export async function assignShiftMany(emps, { shift, mode, from, to }, onStep = 
 export async function removeShiftForDates(emp, a, ym) {
 	const r = await apiWrite("Shift Assignment", a.name, { status: "Inactive" });
 	if (!r.ok) return { ok: false, msg: `The site refused to remove ${a.name}: ${r.error}` };
+	forgetGrid();
 	if (ym) await loadRegMonth(emp.name, ym, true);
 	return { ok: true, msg: `${a.shift_type} from ${dmy(a.start_date)} (${a.name}) removed. Those days are on the working time again; days already marked keep the shift they were marked on.` };
 }
@@ -130,6 +135,8 @@ export async function addShiftForDates(emp, { shift, from, to }, ym) {
 		const stuck = await undo(done);
 		return { ok: false, msg: `The site refused the shift: ${e.message}` + (stuck.length ? ` — and ${stuck.join(", ")} could not be put back; check them on the desk.` : done.length ? " The shifts it overlapped were put back as they were." : "") };
 	}
+
+	forgetGrid();
 
 	/* The old shift's days after the new one. The new shift is in either way;
 	   a part that could not come back falls to the working time on those days,

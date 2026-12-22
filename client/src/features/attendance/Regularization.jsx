@@ -740,6 +740,8 @@ function RegGrid({ s, cyc, onPick }) {
 		leave: mine.leave,
 		corrections: mine.ar,
 		overtime: mine.overtime,
+		assignments: mine.assignments,
+		windows: s.shiftWindows,
 		holidaysOf: (e) => s.holidays[holidayListOf(s, e)] || [],
 		today,
 		windowOf: (e) => (s.shiftWindows || {})[e.default_shift] || null,
@@ -827,10 +829,9 @@ function RegGrid({ s, cyc, onPick }) {
 																	in: clock(d.inAt).replace("—", ""),
 																	out: clock(d.outAt).replace("—", ""),
 																	inAt: d.inAt, outAt: d.outAt, aside: d.setAside,
-																	/* The register reads no dated shifts, so the
-																	   working time is the day's shift here. */
-																	shift: shiftLabel(emp.default_shift, s.shiftWindows),
-																	window: (s.shiftWindows || {})[emp.default_shift] || null,
+																	/* The day's own shift — a dated one where it has one. */
+																	shift: shiftLabel(d.shift, s.shiftWindows),
+																	window: (s.shiftWindows || {})[d.shift] || null,
 																	ot: otText(d.otSec),
 																})}>
 																{registerCode(d) || "·"}

@@ -169,7 +169,7 @@ export async function loadRegMonth(emp, ym, force) {
  * Read everybody's month into `regGrid` — the register on Attendance before
  * anybody is picked.
  *
- * The same three reads as `loadRegMonth` without the employee filter, and the
+ * The same reads as `loadRegMonth` without the employee filter, and the
  * one place this app asks for a month of everybody's punches. That is the
  * widest read it makes, so it is paged a thousand at a time, keyed on the
  * month, and made only when the register is actually on screen.
@@ -192,7 +192,7 @@ export async function loadRegGrid(ym, force) {
 			.catch(() => listAll(dt, short, filters, 1000))
 			.catch(() => null);
 
-	const [punches, leave, ar, overtime] = await Promise.all([
+	const [punches, leave, ar, overtime, assignments] = await Promise.all([
 		/* `device_id` since 30 Sep 2026: lib/direction.js reads it to pair
 		   Manna Tyre Retreads' two machines by time. */
 		read("Employee Checkin", PUNCH_MIN.concat(["skip_auto_attendance", "device_id"]), PUNCH_MIN,
@@ -203,6 +203,10 @@ export async function loadRegGrid(ym, force) {
 			[["attendance_date", ">=", from], ["attendance_date", "<=", to]]),
 		read("Employee Overtime", OT_FIELDS, OT_FIELDS_MIN,
 			[["ot_date", ">=", from], ["ot_date", "<=", to]]),
+		/* Dated shifts, as the one-person month reads them: they decide which day
+		   a night's morning leaving is for. */
+		read("Shift Assignment", ASG_FIELDS, ASG_FIELDS,
+			[["docstatus", "=", 1], ["status", "=", "Active"], ["start_date", "<=", to]]),
 	]);
 
 	/* A second answer for a month already left behind is dropped: paging back
@@ -213,6 +217,7 @@ export async function loadRegGrid(ym, force) {
 		punches === null && "punches",
 		leave === null && "leave",
 		ar === null && "corrections",
+		assignments === null && "dated shifts",
 	].filter(Boolean);
 
 	set({
@@ -224,6 +229,7 @@ export async function loadRegGrid(ym, force) {
 			leave: leave || [],
 			ar: ar || [],
 			overtime: overtime || [],
+			assignments: (assignments || []).filter((a) => !a.end_date || String(a.end_date) >= from),
 		},
 	});
 }

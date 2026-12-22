@@ -612,9 +612,15 @@ const byEmployee = (rows) => {
  * `holidaysOf(emp)` rather than one list, because the calendar belongs to the
  * person — their own where the record names one, otherwise their company's —
  * and a group-wide register spans companies whose holidays differ.
+ *
+ * `assignments` is everybody's dated Shift Assignments and `windows` the Shift
+ * Types they name. Without them every day was read on the default shift: AJIT
+ * BORAH (HPT-047), on dated 17:00–05:00 nights, showed ½ on 14 December 2026
+ * where the person's own month showed 17:04 to 08:32, Fullday (22 December 2026).
  */
-export function monthRegister({ ym, people, punches, leave, corrections, holidaysOf, today, windowOf, overtime }) {
+export function monthRegister({ ym, people, punches, leave, corrections, holidaysOf, today, windowOf, overtime, assignments, windows }) {
 	const o = byEmployee(overtime);
+	const a = byEmployee(assignments);
 	const p = byEmployee(punches);
 	const l = byEmployee(leave);
 	const c = byEmployee(corrections);
@@ -630,6 +636,8 @@ export function monthRegister({ ym, people, punches, leave, corrections, holiday
 			today,
 			window: windowOf ? windowOf(emp) : null,
 			overtime: o.get(emp.name) || [],
+			assignments: a.get(emp.name) || [],
+			windows,
 		}),
 	}));
 }
