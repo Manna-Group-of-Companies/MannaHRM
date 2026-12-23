@@ -7,7 +7,7 @@ import { Provider } from "react-redux";
 import CreateEmployee from "@/features/employees/CreateEmployee";
 import EmployeeProfile from "@/features/employees/EmployeeProfile";
 import Security from "@/features/settings/Security";
-import { ACCESS_FIELDS, FORMS, LEVELS, accessFor, canLock, lockedFields, parseFieldAccess } from "@/lib/fieldaccess";
+import { ACCESS_FIELDS, FIXED_LOCKS, FORMS, LEVELS, accessFor, canLock, lockedFields, parseFieldAccess } from "@/lib/fieldaccess";
 import { createEmployee } from "@/api/employee";
 import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
@@ -86,6 +86,27 @@ describe("the rules", () => {
 		const tuple = (name) => [...py.match(new RegExp(`^${name} = \\(([^)]*)\\)`, "m"))[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 		expect(tuple("FIELD_ACCESS_FORMS")).toEqual(FORMS);
 		expect(tuple("FIELD_ACCESS_LEVELS")).toEqual(LEVELS.filter((l) => l !== "write"));
+	});
+});
+
+describe("the Office tag, which only the page admin sets (HR, 23 December 2026)", () => {
+	it("is_read_only_for_every_other_login_with_no_rule_set_in_Security", () => {
+		for (const form of FORMS) {
+			expect(accessFor({}, form, "custom_is_office", CLERK)).toBe("read");
+			expect(accessFor({ [form]: { custom_is_office: "hidden" } }, form, "custom_is_office", CLERK)).toBe("hidden");
+			expect(accessFor({}, form, "custom_is_office", ADMIN)).toBe("write");
+			expect(lockedFields({}, CLERK, form).has("custom_is_office")).toBe(true);
+			expect(lockedFields({}, ADMIN, form).has("custom_is_office")).toBe(false);
+		}
+	});
+
+	it("is_not_offered_on_the_Security_page_where_a_switch_would_change_nothing", () => {
+		expect(ACCESS_FIELDS.some((r) => r.fields.includes("custom_is_office"))).toBe(false);
+	});
+
+	it("is_the_same_list_the_site_holds", () => {
+		const py = fs.readFileSync(path.resolve(__dirname, "../../manna_hr/rules.py"), "utf8");
+		expect(/^FIXED_FIELD_LOCKS = \(([^)]*)\)/m.exec(py)[1].match(/[a-z_]+/g)).toEqual(FIXED_LOCKS);
 	});
 });
 

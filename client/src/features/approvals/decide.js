@@ -4,7 +4,7 @@ import { getState, set } from "@/store";
 import { dmy } from "@/lib/format";
 import { endsNextDay, nextDay, ownPunches, supersededBy } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
-import { queueScope, whyNotDecide } from "@/lib/correctionscope";
+import { officeRefusal, queueScope, whyNotDecide } from "@/lib/correctionscope";
 import { afterCorrection, giveBack } from "@/api/absencerule";
 
 /* ---------------------------------------------------------------------------
@@ -186,7 +186,8 @@ export async function decideCorrection(r, action, note, { reload = true } = {}) 
 	/* Group HR and the employee's own company decide (HR, 30 November 2026):
 	   the site's scope, or the companies this login reads where the site has
 	   not said. A sentence before the write; the site still decides. */
-	const no = whyNotDecide(queueScope(s.regScope, s.companies), r, s.byName);
+	const no = whyNotDecide(queueScope(s.regScope, s.companies), r, s.byName)
+		|| officeRefusal(user, (s.byName || {})[r.employee]);
 	if (no) return fail(no);
 
 	const wanted = punchesFor(r);

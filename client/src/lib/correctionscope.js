@@ -12,6 +12,23 @@
    (manna_hr not yet deployed) answers nothing, and the scope is `null`: the
    queue is then left as the site listed it. */
 
+import { isTaggedOffice } from "./monthlyleave.js";
+
+/** Who decides the corrections of somebody tagged Office (HR, 23 December
+    2026): the HR office's login, whichever company they are in.
+    permissions.OFFICE_DECIDERS. */
+export const OFFICE_DECIDERS = ["hr@mannarubber.com", "administrator"];
+
+/** Whether this login's change to `emp`'s day has to be approved first. */
+export const needsOfficeApproval = (user, emp) =>
+	isTaggedOffice(emp) && !OFFICE_DECIDERS.includes(String(user || "").trim().toLowerCase());
+
+/** Why this login may not decide a correction about `emp`, or "". The site's
+    own words, permissions.office_refusal. */
+export const officeRefusal = (user, emp) => (needsOfficeApproval(user, emp)
+	? "This is office staff. Their attendance corrections are decided only by hr@mannarubber.com."
+	: "");
+
 /**
  * The site's answer, as the shape the rules below read, or null.
  * @param {object|null|undefined} msg

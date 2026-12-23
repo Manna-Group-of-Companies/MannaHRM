@@ -110,3 +110,24 @@ def test_manna_hr_settings_has_somewhere_to_keep_employee_field_access():
 def test_employee_saves_are_checked_against_the_field_rules():
 	hooks = open(os.path.join(HERE, "..", "hooks.py"), encoding="utf-8").read()
 	assert '"validate": "manna_hr.fieldaccess.validate_employee"' in hooks
+
+
+# --- the Office tag (HR, 23 December 2026) ------------------------------------
+
+def test_only_the_page_admin_puts_the_office_tag_on_or_takes_it_off():
+	for before, after in ((0, 1), (1, 0)):
+		assert rules.employee_access_refusals({}, CLERK, False, {"custom_is_office": before}, {"custom_is_office": after}) == ["custom_is_office"]
+		assert rules.employee_access_refusals({}, "hr@mannarubber.com", False, {"custom_is_office": before}, {"custom_is_office": after}) == []
+	assert rules.employee_access_refusals({}, CLERK, True, {}, {"custom_is_office": 1}) == ["custom_is_office"]
+
+
+def test_an_office_tag_left_alone_never_stops_an_employee_being_saved():
+	for before, after in ((None, None), (None, 0), (0, None), (0, "0"), (1, "1"), ("", 0)):
+		assert rules.employee_access_refusals({}, CLERK, False, {"custom_is_office": before}, {"custom_is_office": after}) == []
+	for after in (None, "", 0, "0"):
+		assert rules.employee_access_refusals({}, CLERK, True, {}, {"custom_is_office": after}) == []
+
+
+def test_whoever_decides_office_corrections_is_who_sets_the_tag():
+	from manna_hr.permissions import OFFICE_DECIDERS
+	assert OFFICE_DECIDERS == {*rules.PAGE_ADMINS, "administrator"}

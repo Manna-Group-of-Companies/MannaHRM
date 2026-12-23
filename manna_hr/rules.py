@@ -1042,6 +1042,12 @@ def page_visibility_problem(text):
 FIELD_ACCESS_FORMS = ("new", "edit")
 FIELD_ACCESS_LEVELS = ("read", "hidden")
 
+#: Locked for every login but the page admins whatever Security says (HR, 23
+#: December 2026). The Office tag decides who may approve somebody's
+#: corrections (`permissions.office_refusal`), so a login that could untick it
+#: could approve them after all. FIXED_LOCKS in client/src/lib/fieldaccess.js.
+FIXED_FIELD_LOCKS = ("custom_is_office",)
+
 
 def _as_compared(value):
 	"""A value as two saves of the same field compare: blank is blank whatever
@@ -1065,11 +1071,18 @@ def employee_access_refusals(access, user, is_new, before, after, defaults=None)
 	if may_set_page_visibility(user):
 		return []
 	rules = (access or {}).get("new" if is_new else "edit") or {}
-	locked = [f for f, level in rules.items() if level in FIELD_ACCESS_LEVELS]
+	locked = {f for f, level in rules.items() if level in FIELD_ACCESS_LEVELS}.union(FIXED_FIELD_LOCKS)
 	defaults = defaults or {}
 	out = []
 	for field in locked:
 		now = _as_compared(after.get(field))
+		if field in FIXED_FIELD_LOCKS:
+			# Ticks. One never set reads as nothing or as 0, and taking those for
+			# a change would refuse every save of that Employee.
+			was = "" if is_new else _as_compared((before or {}).get(field))
+			if (now or repr(0.0)) != (was or repr(0.0)):
+				out.append(field)
+			continue
 		if is_new:
 			# 0 is how Frappe leaves an untouched Check, so it is not a value set.
 			if now not in ("", repr(0.0)) and now != _as_compared(defaults.get(field)):

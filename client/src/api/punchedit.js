@@ -5,6 +5,7 @@ import { dmy, nowStamp } from "@/lib/format";
 import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
 import { editPlan, nextDay } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
+import { needsOfficeApproval } from "@/lib/correctionscope";
 import { correctionSummary, localStamp, writeCorrection } from "@/features/approvals/decide";
 
 /* The write behind an edited day. What an edit is allowed to be, and why, is
@@ -16,6 +17,11 @@ import { correctionSummary, localStamp, writeCorrection } from "@/features/appro
    the correction as Approved, decided by whoever saved it, and then the punch —
    through `writeCorrection`, the same function Approve uses, so a saved day and
    an approved one are written identically.
+
+   **Except for somebody tagged Office** (HR, 23 December 2026): any login but
+   the HR office's own raises a Pending Approval correction and writes no
+   punch, and the day changes when hr@mannarubber.com approves it. A cleared
+   time has no correction to wait on, so that login is the one to clear it.
 
    What that gives up is a second pair of eyes on somebody's wages. What it
    keeps is the trail: the correction, who saved it and when, the reason, the
@@ -72,6 +78,10 @@ export async function saveDayEdit(emp, day, next) {
 	const plan = editPlan(day, punches, next);
 	if (!plan.ok) return { ok: false, msg: plan.why };
 	const times = Boolean(plan.requestedIn || plan.requestedOut);
+	const ask = needsOfficeApproval(user, emp);
+	if (ask && (plan.cleared.in || plan.cleared.out)) {
+		return { ok: false, msg: `${emp.employee_name || emp.name} is office staff, so only hr@mannarubber.com can clear a time. Nothing was saved.` };
+	}
 	/* Refused before anything is written: a clear alone makes no correction,
 	   so there would be nothing to put the file on. */
 	if (next.file && !times) {
@@ -79,7 +89,7 @@ export async function saveDayEdit(emp, day, next) {
 	}
 	const said = [];
 	if (times) {
-		const r = await saveTimes(emp, day, plan, reason, open, dt, user);
+		const r = await saveTimes(emp, day, plan, reason, open, dt, user, ask);
 		if (!r.ok) return r;
 		said.push(r.msg);
 		if (next.file) said.push(await attachFile(next.file, r.regName, dt));
@@ -134,14 +144,20 @@ async function clearSides(emp, day, plan, reason, user) {
 		+ (marked.length ? ` ${marked[0].name} already marks the day ${marked[0].status || "decided"}, and the shift job will not rebuild it until that row is cancelled on the desk.` : "");
 }
 
-/** The new times: an Approved correction, then the punches. */
-async function saveTimes(emp, day, plan, reason, open, dt, user) {
+/** The new times: an Approved correction, then the punches. `ask` raises the
+    correction for approval instead, and writes no punch. */
+async function saveTimes(emp, day, plan, reason, open, dt, user, ask) {
 	const times = {
 		requested_in: plan.requestedIn || null,
 		requested_out: plan.requestedOut || null,
 		reason,
 	};
-	const decided = { status: "Approved", decided_by: user || null, decided_on: localStamp() };
+	const decided = ask ? { status: "Pending Approval" }
+		: { status: "Approved", decided_by: user || null, decided_on: localStamp() };
+	/* A next-morning out says its date, or "Out 06:00" reads as that morning's. */
+	const outOn = plan.requestedOut && plan.requestedOut.slice(0, 10) !== day ? ` on ${dmy(plan.requestedOut)}` : "";
+	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}${outOn}`]
+		.filter(Boolean).join(", ");
 
 	/* One correction per person per day. A request still waiting from before
 	   Save changed the time directly is the one this saves, rather than leaving
@@ -169,6 +185,10 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
 		}
 	}
 
+	if (ask) {
+		return { ok: true, regName, msg: `${dmy(day)} (${said}) is sent to hr@mannarubber.com for approval. The day changes when it is approved.` };
+	}
+
 	const w = await writeCorrection({ employee: emp.name, attendance_date: day, ...times }, user,
 		plan.night == null ? {} : { night: plan.night });
 	if (!w.ok) {
@@ -191,10 +211,6 @@ async function saveTimes(emp, day, plan, reason, open, dt, user) {
 		set({ approvals: { ...cur, attendance: (cur.attendance || []).filter((r) => r.name !== regName) } });
 	}
 
-	/* A next-morning out says its date, or "Out 06:00" reads as that morning's. */
-	const outOn = plan.requestedOut && plan.requestedOut.slice(0, 10) !== day ? ` on ${dmy(plan.requestedOut)}` : "";
-	const said = [plan.requestedIn && `In ${plan.requestedIn.slice(11, 16)}`, plan.requestedOut && `Out ${plan.requestedOut.slice(11, 16)}${outOn}`]
-		.filter(Boolean).join(", ");
 	return {
 		ok: true,
 		regName,

@@ -31,6 +31,15 @@ export const LEVELS = ["write", "read", "hidden"];
 
 const login = (user) => String(user || "").trim().toLowerCase();
 
+/** Locked for every login but the page admin whatever Security says (HR, 23
+    December 2026): the Office tag decides who approves somebody's corrections
+    (lib/correctionscope.js). rules.FIXED_FIELD_LOCKS. */
+export const FIXED_LOCKS = ["custom_is_office"];
+
+/** Why a login may not set this field, or "" where Security is the reason. */
+export const fixedWhy = (fields) =>
+	([].concat(fields).some((f) => FIXED_LOCKS.includes(f)) ? `Only ${PAGE_ADMINS[0]} sets this.` : "");
+
 /** Whether the rules pass this login by. */
 export const exempt = (user) => PAGE_ADMINS.includes(login(user));
 
@@ -61,14 +70,14 @@ export function accessFor(rules, form, fields, user) {
 	if (exempt(user)) return "write";
 	const names = Array.isArray(fields) ? fields : [fields];
 	let most = 0;
-	for (const f of names) most = Math.max(most, LEVELS.indexOf(rules?.[form]?.[f] || "write"));
+	for (const f of names) most = Math.max(most, LEVELS.indexOf(rules?.[form]?.[f] || (FIXED_LOCKS.includes(f) ? "read" : "write")));
 	return LEVELS[most];
 }
 
 /** The fieldnames this login may not write on this form — what a payload has
     to leave out. */
 export const lockedFields = (rules, user, form) =>
-	exempt(user) ? new Set() : new Set(Object.keys(rules?.[form] || {}));
+	exempt(user) ? new Set() : new Set([...Object.keys(rules?.[form] || {}), ...FIXED_LOCKS]);
 
 /* ---------------------------------------------------------------------------
    The list the Security page draws: every Employee field either form has, once.
@@ -128,4 +137,5 @@ function buildList() {
 	return out;
 }
 
-export const ACCESS_FIELDS = buildList();
+/* Without the fixed ones: a switch that changes nothing is not offered. */
+export const ACCESS_FIELDS = buildList().filter((r) => !fixedWhy(r.fields));

@@ -29,13 +29,13 @@ def _access():
 def validate_employee(doc, method=None):
 	"""Employee `validate`: refuse a change to a field HR has locked for this login."""
 	flags = frappe.flags
-	if flags.in_install or flags.in_migrate or flags.in_patch or flags.in_import:
+	if flags.in_install or flags.in_migrate or flags.in_patch:
 		return
-	access = _access()
+	# A Data Import passes Security's locks and not the fixed ones: an Office tag
+	# taken off by a spreadsheet is still taken off.
+	access = {} if flags.in_import else _access()
 	is_new = doc.is_new()
-	fields = list((access.get("new" if is_new else "edit") or {}).keys())
-	if not fields:
-		return
+	fields = list({*(access.get("new" if is_new else "edit") or {}), *rules.FIXED_FIELD_LOCKS})
 	prev = None if is_new else doc.get_doc_before_save()
 	if not is_new and prev is None:
 		# Nothing to compare against is not evidence of a change.
@@ -44,6 +44,13 @@ def validate_employee(doc, method=None):
 	after = {f: doc.get(f) for f in fields}
 	defaults = {f: (doc.meta.get_field(f) or frappe._dict()).get("default") for f in fields}
 	refused = rules.employee_access_refusals(access, frappe.session.user, is_new, before, after, defaults)
+	fixed = [f for f in refused if f in rules.FIXED_FIELD_LOCKS]
+	if fixed:
+		labels = [doc.meta.get_label(f) or f for f in fixed]
+		frappe.throw(
+			_("Only {0} may set {1}.").format(rules.PAGE_ADMINS[0], ", ".join(labels)),
+			frappe.PermissionError,
+		)
 	if refused:
 		labels = [doc.meta.get_label(f) or f for f in refused]
 		frappe.throw(

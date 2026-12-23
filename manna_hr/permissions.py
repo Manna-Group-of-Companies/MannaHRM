@@ -286,6 +286,36 @@ def decision_refusal(scope, employee, company):
 	return "This correction is not one you decide."
 
 
+#: Who decides an office employee's corrections (HR, 23 December 2026): the HR
+#: office's own login, whichever company the person is in. Lower case, like
+#: `leavedecide.DECIDES_OVER_MARKED_DAYS`. Copied in
+#: client/src/lib/correctionscope.js, pinned by a test.
+OFFICE_DECIDERS = frozenset({"hr@mannarubber.com", "administrator"})
+
+
+def office_refusal(user, tagged):
+	"""Why `user` may not decide a correction for somebody with this Office tag, or "".
+
+	The tag alone (`leavepolicy.OFFICE_FIELD`), not the office designations
+	`is_office` also counts: HR gave this rule to the people it tags, and an
+	untagged person's company goes on deciding theirs.
+	"""
+	if str(tagged or 0).strip() != "1" or str(user or "").strip().lower() in OFFICE_DECIDERS:
+		return ""
+	return "This is office staff. Their attendance corrections are decided only by hr@mannarubber.com."
+
+
+def office_tag_of(employee):
+	"""The Office tick on an Employee, 0 on a site that has not got the field yet."""
+	import frappe
+
+	from manna_hr.leavepolicy import OFFICE_FIELD
+
+	if not employee or not frappe.get_meta("Employee").has_field(OFFICE_FIELD):
+		return 0
+	return frappe.db.get_value("Employee", employee, OFFICE_FIELD) or 0
+
+
 def correction_sql(scope, table="`tabEmployee Attendance Regularization`"):
 	"""`correction_scope`'s answer as an SQL fragment for Frappe to AND in.
 

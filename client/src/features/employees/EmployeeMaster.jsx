@@ -4,6 +4,7 @@ import { go } from "@/routes/router";
 import { load } from "@/api/load";
 import { saveEmployee } from "@/api/employee";
 import { forgetEmployeeDoc } from "@/features/employees/useEmployeeDoc";
+import { accessFor } from "@/lib/fieldaccess";
 import { OFFICE_FIELD, isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails, scoped, uniq } from "@/lib/scope";
 import { fmt, tidyDept, todayIso } from "@/lib/format";
@@ -318,6 +319,7 @@ const COLS = [
 export default function EmployeeMaster() {
 	const s = useApp();
 	const readOnly = employeesLocked(s.user);
+	const tagsOffice = accessFor(null, "edit", OFFICE_FIELD, s.user) === "write";
 	const { all, rows } = masterRows(s);
 	const view = s.empview === "grid" ? "grid" : "list";
 	const [sort, setSort] = useState({ k: "employee_name", d: 1 });
@@ -533,8 +535,12 @@ export default function EmployeeMaster() {
 							<span style={{ alignSelf: "center", fontWeight: 600, color: "rgb(var(--ink))" }}>{sel.size} selected</span>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("mgr-on")}>★ Mark as Manager</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("mgr-off")}>Remove Manager</button>
-							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-on")}>Mark as Office</button>
-							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-off")}>Remove Office</button>
+							{tagsOffice ? (
+								<>
+									<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-on")}>Mark as Office</button>
+									<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-off")}>Remove Office</button>
+								</>
+							) : null}
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("Active")}>Activate</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" style={{ color: "rgb(var(--bad))" }}
 								onClick={() => setAsk("Inactive")}>Deactivate</button>
@@ -630,9 +636,9 @@ export default function EmployeeMaster() {
 														Number(e.custom_is_manager) === 1
 															? { label: "Remove Manager", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("mgr-off"); } }
 															: { label: "Mark as Manager", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("mgr-on"); } },
-														isTaggedOffice(e)
+														...(!tagsOffice ? [] : [isTaggedOffice(e)
 															? { label: "Remove Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-off"); } }
-															: { label: "Mark as Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-on"); } },
+															: { label: "Mark as Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-on"); } }]),
 														"-",
 														on
 															? { label: "Deactivate", icon: "door", danger: true, onClick: () => { setSel(new Set([e.name])); setAsk("Inactive"); } }

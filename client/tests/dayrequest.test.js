@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveDayEdit } from "@/api/punchedit";
+import { decideCorrection } from "@/features/approvals/decide";
+import { OFFICE_DECIDERS, officeRefusal } from "@/lib/correctionscope";
 import { supersededBy } from "@/lib/punchedit";
 import { resetStore, set } from "@/store";
 import { loadedState } from "./fixture";
@@ -194,5 +198,67 @@ describe("editing a day whose leaving was punched with the IN key", () => {
 		expect(calls.made).toContainEqual(["Employee Checkin", expect.objectContaining({ time: "2026-11-03 18:02:00", log_type: "OUT" })]);
 		expect(calls.wrote).toContainEqual(["Employee Checkin", "EMP-CKIN-A", { skip_auto_attendance: 1 }]);
 		expect(res.msg).toContain("Time In cleared");
+	});
+});
+
+/* HR, 23 December 2026: somebody tagged Office is regularized only when the
+   HR office's login approves it. */
+describe("an office employee's day waits for the HR office", () => {
+	const OFFICE = { ...EMP, custom_is_office: 1 };
+
+	it("a_company_login_raises_a_pending_correction_and_writes_no_punch", async () => {
+		const res = await saveDayEdit(OFFICE, DAY, { in: "09:00", out: "18:00", reason: "Machine was fast" });
+		expect(res.ok).toBe(true);
+		expect(calls.made).toHaveLength(1);
+		expect(calls.made[0][0]).toBe(REG);
+		expect(calls.made[0][1]).toMatchObject({ status: "Pending Approval", requested_in: "2026-09-10 09:00:00" });
+		expect(calls.made[0][1]).not.toHaveProperty("decided_by");
+		expect(calls.wrote).toEqual([]);
+		expect(res.msg).toContain("for approval");
+	});
+
+	it("the_request_already_waiting_stays_waiting_with_the_new_times", async () => {
+		lists = (label) => (label === REG ? [{ name: "R4", status: "Pending Approval" }] : label === "Employee Checkin" ? [MACHINE_IN] : []);
+		await saveDayEdit(OFFICE, DAY, { in: "09:15", out: "", reason: "x" });
+		expect(calls.made).toEqual([]);
+		expect(calls.wrote).toEqual([[REG, "R4", expect.objectContaining({ status: "Pending Approval", requested_in: "2026-09-10 09:15:00" })]]);
+	});
+
+	it("a_company_login_cannot_clear_a_time_and_nothing_is_written", async () => {
+		const res = await saveDayEdit(OFFICE, DAY, { in: "", out: "18:00", reason: "x" });
+		expect(res.ok).toBe(false);
+		expect(res.msg).toContain("office staff");
+		expect([calls.made, calls.wrote]).toEqual([[], []]);
+	});
+
+	it("the_HR_office_login_saves_it_at_once", async () => {
+		set({ user: "hr@mannarubber.com" });
+		await saveDayEdit(OFFICE, DAY, { in: "09:00", out: "18:00", reason: "x" });
+		expect(calls.made[0][1].status).toBe("Approved");
+		expect(calls.made).toHaveLength(3);
+	});
+
+	it("only_the_HR_office_login_approves_or_rejects_it", async () => {
+		const row = { name: "R1", employee: OFFICE.name, company: OFFICE.company, status: "Pending Approval", attendance_date: DAY, requested_in: "2026-09-10 09:00:00", owner: "x@example.invalid" };
+		set({ byName: { [OFFICE.name]: OFFICE }, companies: [{ name: OFFICE.company }] });
+		for (const act of ["Approve", "Reject"]) {
+			const no = await decideCorrection(row, act);
+			expect(no.ok).toBe(false);
+			expect(no.msg).toContain("office staff");
+		}
+		expect([calls.made, calls.wrote]).toEqual([[], []]);
+		set({ user: "hr@mannarubber.com" });
+		expect((await decideCorrection(row, "Approve")).ok).toBe(true);
+	});
+
+	it("the_logins_and_the_words_are_the_sites_own", () => {
+		const py = readFileSync("../manna_hr/permissions.py", "utf8");
+		const named = /OFFICE_DECIDERS = frozenset\(\{([^}]*)\}\)/.exec(py)[1].match(/"[^"]+"/g).map((x) => x.slice(1, -1));
+		expect(named.sort()).toEqual([...OFFICE_DECIDERS].sort());
+		expect(py).toContain(officeRefusal("a@example.invalid", OFFICE));
+	});
+
+	it("somebody_not_tagged_is_decided_as_before_even_on_an_office_designation", () => {
+		expect(officeRefusal("a@example.invalid", { ...EMP, designation: "Accountant" })).toBe("");
 	});
 });

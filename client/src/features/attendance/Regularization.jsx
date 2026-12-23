@@ -1,4 +1,5 @@
 import { patch, useApp } from "@/store";
+import { needsOfficeApproval } from "@/lib/correctionscope";
 import { load } from "@/api/load";
 import { scoped } from "@/lib/scope";
 import { PLANT, PLANT_LABEL, categoryLabel, inCategory, onPlant } from "@/lib/plant";
@@ -515,6 +516,7 @@ async function saveDay(emp, iso, f, base, attachTo) {
    The Punch In Date is the day being corrected and does not move: a shift
    belongs to the day it started (CLAUDE.md §5). */
 function DayPopup({ pick, onClose, onDone }) {
+	const { user } = useApp();
 	const [base] = useState(() => startForm(pick));
 	const [f, setF] = useState(base);
 	const [busy, setBusy] = useState(false);
@@ -523,6 +525,8 @@ function DayPopup({ pick, onClose, onDone }) {
 	const fileBox = useRef(null);
 	const iso = pick.iso;
 	const c = dayChanges(f, base);
+	/* Office staff's times wait for the HR office (lib/correctionscope.js). */
+	const asks = c.times && needsOfficeApproval(user, pick.emp);
 	/* Only the shape is checked here — whether the times make a day. The punches
 	   themselves are read again on Save. */
 	const shape = c.times ? editPlan(iso, [], f) : null;
@@ -698,7 +702,7 @@ function DayPopup({ pick, onClose, onDone }) {
 			foot={
 				<button type="button" className="btn tpl" onClick={save}
 					disabled={busy || !dirty || otBad || fileBad || tooBig || Boolean(why && why !== "Nothing changed.")}>
-					{busy ? "Saving…" : "Save"}
+					{busy ? "Saving…" : asks ? "Send for approval" : "Save"}
 				</button>
 			}
 		/>

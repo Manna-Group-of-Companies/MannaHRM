@@ -3,7 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, today
 
-from manna_hr.permissions import correction_scope_of, decision_refusal
+from manna_hr.permissions import correction_scope_of, decision_refusal, office_refusal, office_tag_of
 from manna_hr.regularization import approver_type_for
 from manna_hr.workflow import (
 	STATUS_APPROVED,
@@ -84,7 +84,8 @@ class EmployeeAttendanceRegularization(Document):
 		self.company = frappe.db.get_value("Employee", self.employee, "company") or self.company
 
 	def _refuse_a_decision_from_another_company(self):
-		"""Approving or rejecting is for group HR and the employee's own company.
+		"""Approving or rejecting is for group HR and the employee's own company —
+		and, for somebody tagged Office, for the HR office's login alone.
 
 		The list and the URL already hide another company's correction
 		(`permissions.regularization_query` and `_has_permission`); this holds
@@ -99,7 +100,8 @@ class EmployeeAttendanceRegularization(Document):
 		user = frappe.session.user
 		if user == "Administrator":
 			return
-		why = decision_refusal(correction_scope_of(user), self.employee, self.company)
+		why = decision_refusal(correction_scope_of(user), self.employee, self.company) \
+			or office_refusal(user, office_tag_of(self.employee))
 		if why:
 			frappe.throw(_(why), frappe.PermissionError, title=_("Not yours to decide"))
 

@@ -525,6 +525,17 @@ existing `Attendance Log` history should be migrated is still open.
   `leavepolicy.is_office` (`isOffice` in `client/src/lib/monthlyleave.js`),
   read by the company chart and by Sunday leave (switched off). It gives no
   Casual Leave — that is its own tick.
+- **An Office-tagged person is regularized only by `hr@mannarubber.com`**
+  (HR, 23 December 2026; `permissions.OFFICE_DECIDERS`, Administrator beside
+  it). The tag alone, not the office designations. Any other login's Save on
+  their day raises a Pending Approval correction and writes no punch, and it
+  may not approve, reject or clear a time (`office_refusal` in the correction's
+  controller; `checkin._refuse_an_office_change_by_hand` for a punch typed or
+  set aside by hand — never one from a machine or a phone). Client copy:
+  `needsOfficeApproval` in `lib/correctionscope.js`. **The tag itself is set
+  only by the same login**, or a company login could untick it, approve and
+  tick it back: `rules.FIXED_FIELD_LOCKS`, held by `fieldaccess.py` on every
+  save of an Employee, Data Import included, whatever Settings → Security says.
 - **Attendance Regularization's records** (22 December 2026) are narrowed by
   date, company and employee, and Excel downloads what is on screen as three
   sheets: all, company wise, employee wise (`lib/correctionsheet.js`,

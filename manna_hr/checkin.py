@@ -16,7 +16,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
-from manna_hr import applogin_site, rules
+from manna_hr import applogin_site, permissions, rules
 from manna_hr.geo import format_distance, is_real_coordinate, metres_between
 from manna_hr.settings import hr_settings
 
@@ -41,12 +41,36 @@ def validate(doc, method=None):
 	settings = hr_settings()
 
 	doc.custom_source = _classify_source(doc, settings)
+	_refuse_an_office_change_by_hand(doc)
 	_apply_server_clock(doc, settings)
 	_check_punch_window(doc, settings)
 	_check_geofence(doc, settings)
 	_check_photo(doc)
 	_refuse_duplicate(doc)
 	_day_or_night(doc)
+
+
+# ------------------------------------------------------------ office staff ---
+
+
+def _refuse_an_office_change_by_hand(doc):
+	"""An office employee's day is changed by a correction the HR office approved.
+
+	Without this the approval is a suggestion: a company's login could type the
+	punch it was not allowed to approve, or set the machine's aside. Only what a
+	person does by hand is held to it. **A punch from a machine or a phone is
+	never refused here** — it is evidence, whoever it is about.
+	"""
+	if doc.flags.get("manna_regularization") or frappe.session.user in ("Administrator", "Guest"):
+		return
+	if doc.is_new():
+		if doc.custom_source not in (SOURCE_REGULARIZATION, SOURCE_MANUAL):
+			return
+	elif not any(doc.has_value_changed(f) for f in ("employee", "time", "log_type", "skip_auto_attendance")):
+		return
+	why = permissions.office_refusal(frappe.session.user, permissions.office_tag_of(doc.employee))
+	if why:
+		frappe.throw(_(why), frappe.PermissionError, title=_("Needs approval"))
 
 
 # ------------------------------------------------------------- night shift ---

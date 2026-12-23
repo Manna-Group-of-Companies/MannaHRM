@@ -16,7 +16,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, getdate, now_datetime
 
-from manna_hr import absencerule_site
+from manna_hr import absencerule_site, permissions
 
 # The workflow owns these — manna_hr/workflow.py is where the transitions
 # between them are, and this module imports the names rather than restating
@@ -165,6 +165,10 @@ def approver_type_for(employee):
 	goes to HR. Carried over from the sales system, where the rule exists
 	because an approver deciding their own attendance is not an approval.
 	"""
+	if permissions.office_tag_of(employee):
+		# Decided by the HR office alone (permissions.OFFICE_DECIDERS), so it is
+		# not shown as waiting for a manager who would be refused.
+		return "HR"
 	reports_to = frappe.db.get_value("Employee", employee, "reports_to")
 	return "Reporting Manager" if reports_to else "HR"
 

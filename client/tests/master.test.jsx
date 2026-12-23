@@ -207,7 +207,7 @@ describe("the reference's Employees controls", () => {
 	it("tags the people ticked as Office, and the badge shows on their row (22 December 2026)", async () => {
 		const st = loadedState();
 		const employees = st.employees.map((e) => ({ ...e, custom_is_office: 0 }));
-		set({ ...st, employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
+		set({ ...st, user: "hr@mannarubber.com", employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
 		const wrote = [];
 		vi.spyOn(http, "put").mockImplementation((url, body) => { wrote.push([decodeURIComponent(url), body]); return Promise.resolve({ data: {} }); });
 		const r = await draw();
@@ -217,8 +217,17 @@ describe("the reference's Employees controls", () => {
 		expect(rowsOf(r).find((row) => row.dataset.emp === emp).querySelector(".k-office").textContent).toBe("Office");
 	});
 
-	it("says the Office tag is not on the site rather than look saved, when the site has no such field", async () => {
+	it("offers the Office tag to the HR office's login alone", async () => {
 		set(loadedState());
+		const r = await draw();
+		await act(async () => { rowsOf(r)[0].querySelector('input[type="checkbox"]').click(); });
+		const said = [...r.container.querySelectorAll("button")].map((b) => b.textContent);
+		expect(said).toContain("★ Mark as Manager");
+		expect(said.filter((t) => /Office/.test(t))).toEqual([]);
+	});
+
+	it("says the Office tag is not on the site rather than look saved, when the site has no such field", async () => {
+		set({ ...loadedState(), user: "hr@mannarubber.com" });
 		const put = vi.spyOn(http, "put").mockResolvedValue({ data: {} });
 		const r = await draw();
 		await markOffice(r);

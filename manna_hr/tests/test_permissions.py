@@ -304,3 +304,21 @@ def test_a_company_lock_narrowed_to_another_doctype_does_not_lock_corrections():
 		{"doc": "Manna Tyre Retreads", "applicable_for": "Employee Attendance Regularization"},
 	]
 	assert companies_from(perms) == {TREADS, "Manna Tyre Retreads"}
+
+
+# ---- office staff (HR, 23 December 2026) --------------------------------------
+
+from manna_hr.permissions import office_refusal  # noqa: E402
+
+
+def test_an_office_employees_correction_is_decided_only_by_the_hr_office():
+	assert office_refusal("hr@mannarubber.com", 1) == ""
+	assert office_refusal("HR@MannaRubber.com", 1) == ""
+	assert office_refusal("Administrator", 1) == ""
+	assert "office staff" in office_refusal("company@example.invalid", 1)
+	assert "office staff" in office_refusal("", 1)
+
+
+def test_somebody_not_tagged_office_is_decided_by_their_company_as_before():
+	for tag in (0, None, "", "0"):
+		assert office_refusal("company@example.invalid", tag) == ""

@@ -15,7 +15,7 @@ import MachineNumber from "@/components/MachineNumber";
 import { deskUrl } from "@/lib/desk";
 import { createEmployee } from "@/api/employee";
 import { apiCall } from "@/api/client";
-import { accessFor, lockedFields } from "@/lib/fieldaccess";
+import { accessFor, fixedWhy, lockedFields } from "@/lib/fieldaccess";
 import { markCandidate, wizardFromCandidate } from "@/api/candidate";
 import { DEFAULT_SHEET, GOOGLE_CLIENT_ID, JOINING_SHEET, readGoogleSheet } from "@/lib/googlesheet";
 import { dateOrder, mapRow } from "@/lib/onboardimport";
@@ -154,7 +154,7 @@ function Field({ row, opts, value, onChange, readOnly }) {
 	   month into a page of reading — and the sentences people actually need are
 	   the ones they go looking for, not the ones sitting there on every visit.
 	   Hovering the label still gets them. */
-	const why = dead || (ro ? LOCKED_WHY : "") || NEW_EMP_HINT[label] || undefined;
+	const why = dead || (ro ? fixedWhy(name) || LOCKED_WHY : "") || NEW_EMP_HINT[label] || undefined;
 	const id = "ne-" + (name || label.toLowerCase().replace(/\W+/g, "-"));
 	const [list, strict] = opts[key] || [[], false];
 	const listId = key ? "nelist-" + key : undefined;

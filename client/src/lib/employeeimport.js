@@ -1,4 +1,5 @@
 import { ED_STATUSES, NEW_EMP_ELSEWHERE, NEW_EMP_STEPS, PUNCH_METHODS } from "../data/employees.js";
+import { fixedWhy } from "./fieldaccess.js";
 import { cellDate } from "./increments.js";
 import { clashes, dateProblems, punchGaps } from "./newemp.js";
 
@@ -181,7 +182,7 @@ export function planImport(rows, map, s, access = {}) {
 				v = String(raw).trim();
 			}
 			if (locked.has(f.field)) {
-				line.notes.push(`${f.label} left out — this login may not set it (Settings → Security)`);
+				line.notes.push(`${f.label} left out — ${fixedWhy(f.field) || "this login may not set it (Settings → Security)"}`);
 				continue;
 			}
 			vals[f.field] = v;

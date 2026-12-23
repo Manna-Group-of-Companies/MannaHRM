@@ -26,7 +26,7 @@ import { toast } from "@/components/kit/overlay";
 import Avatar from "@/components/Avatar";
 import { LocCell } from "@/components/PunchMap";
 import { DATE_FIELD } from "@/data/employees";
-import { accessFor } from "@/lib/fieldaccess";
+import { accessFor, fixedWhy } from "@/lib/fieldaccess";
 import { employeesLocked } from "@/data/menus";
 import AppAccess, { AppNames } from "@/features/employees/AppAccess";
 import { fieldLabel, PROFILE_CHECKS, PROFILE_CHIPS, PROFILE_FIRST_CHILD, PROFILE_HEAD, PROFILE_LONG, PROFILE_MAPPED, PROFILE_PANES, PROFILE_PLUMBING, PROFILE_TABS } from "@/data/profile";
@@ -127,7 +127,7 @@ function Field({ doc, row, nulls, edit }) {
 	   the same thing — so `absent` keeps its line and carries the rest in the
 	   tooltip. What is written out is the case nothing on the row explains:
 	   a field that exists, holds a value, and still cannot be typed. */
-	const locked = edit ? whyNotEditable(got.key, got.how) || (access === "read" ? LOCKED_WHY : "") : "";
+	const locked = edit ? whyNotEditable(got.key, got.how) || (access === "read" ? fixedWhy(field) || LOCKED_WHY : "") : "";
 	const sayLocked = locked && got.how !== "absent";
 
 	return (
