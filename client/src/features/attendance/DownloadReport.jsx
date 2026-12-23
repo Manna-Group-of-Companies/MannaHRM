@@ -8,7 +8,6 @@
 import { useState } from "react";
 import { useApp } from "@/store";
 import { allowedFor } from "@/data/menus";
-import { dmy, todayIso } from "@/lib/format";
 import KitIcon from "@/components/kit/KitIcon";
 import { Seg } from "@/components/kit/ui";
 import { KitModal } from "@/components/kit/overlay";
@@ -75,7 +74,7 @@ function DownloadDialog({ onClose }) {
 						</div>
 					) : (
 						<p className="k-muted k-full" style={{ margin: 0 }}>
-							{asks === "today" ? `Today, ${dmy(todayIso())} — this report reads today's punches.` : "Everybody, as they stand now."}
+							Everybody, as they stand now.
 						</p>
 					)}
 					<div className="k-field k-full">

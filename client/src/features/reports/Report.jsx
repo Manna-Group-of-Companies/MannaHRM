@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import { useApp } from "@/store";
 import { download, toCsv } from "@/lib/csv";
-import { isoAgo, todayIso } from "@/lib/format";
+import { dmy, isoAgo, todayIso } from "@/lib/format";
 import { Empty, Scroll } from "@/components/ui";
 import { LocCell } from "@/components/PunchMap";
+import { useDayInput } from "@/features/attendance/dayinput";
 import ExportButtons from "@/components/ExportButtons";
 import { LEAVE_STATUS_PICK, askText, daysBetween, reportFor, reportInput, specSheet } from "@/data/reports";
 
@@ -49,9 +50,13 @@ export default function Report({ section, id }) {
 		status: "",
 	});
 
+	const punched = Boolean(spec?.punches);
+	const day = useDayInput(punched ? ask.day : "");
+
 	if (!spec) return <Empty title="No such report">Nothing is registered at this address.</Empty>;
 
-	const rows = spec.build(reportInput(s, section), ask);
+	const waiting = punched && (!day.ready || Boolean(day.err));
+	const rows = waiting ? [] : spec.build(punched ? day.input : reportInput(s, section), ask);
 
 	const csv = () => download(
 		`${spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayIso()}.csv`,
@@ -79,7 +84,10 @@ export default function Report({ section, id }) {
 					sheets={() => [specSheet(spec, rows, askText(spec, ask, s.company))]} />
 			</div>
 
-			{rows.length === 0 ? (
+			{waiting ? (
+				day.err ? <div className="deerr" role="alert"><b>{day.err}</b></div>
+					: ask.day ? <div className="regload">Reading {dmy(ask.day)}…</div> : <Empty title="Pick a date" />
+			) : rows.length === 0 ? (
 				/* The title says what an empty result *means* here, because it is never
 				   the same thing twice: nobody joined this month, and no punch has
 				   reached the site today, are different problems. */

@@ -13,6 +13,15 @@ export const active = (s) => scoped(s).filter((e) => e.status === "Active");
 
 export const isOn = (e) => e.status === "Active";
 
+/** Whether somebody was on the books on `iso`: joined by then, and not yet gone.
+    Somebody no longer active with no leaving date is left out, as nothing says
+    when they went. */
+export const onBooks = (e, iso) => {
+	const joined = String(e.date_of_joining || "").slice(0, 10);
+	const left = String(e.relieving_date || "").slice(0, 10);
+	return (!joined || joined <= iso) && (left ? iso <= left : isOn(e));
+};
+
 /** The date of birth the bridge gives a record it made for somebody who
     punched and was on no record — `PLACEHOLDER_BIRTH` in
     bridge/mannabridge/autoenrol.py. Kept in step by hand. */

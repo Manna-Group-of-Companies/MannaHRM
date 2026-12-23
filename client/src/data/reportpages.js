@@ -27,7 +27,7 @@ export const ATT_TILES = [
 	["present", "Present Report", "Who punched in today, and where.", "tick"],
 	["absent", "Absent Report", "Who was absent on a day.", "x"],
 	["msp", "MSP Report", "The single punches somebody has to fix.", "info"],
-	["iocount", "In / Out Count Report", "How many ins and outs each person made today.", "list"],
+	["iocount", "In / Out Count Report", "How many ins and outs each person made on a day.", "list"],
 	["shiftrep", "Employee Shift Report", "Each person's shift.", "clock"],
 	["ot", "OT Report", "Overtime in a range.", "timer"],
 	["weekly", "Weekly Report", "A week at a glance, day by day.", "calendar"],

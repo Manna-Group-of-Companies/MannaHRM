@@ -530,8 +530,11 @@ existing `Attendance Log` history should be migrated is still open.
   sheets: all, company wise, employee wise (`lib/correctionsheet.js`,
   `features/attendance/Corrections.jsx`). **MSP Report reads the range it is
   asked about** since the same day (`MspReport` in `RangeReports.jsx`); it read
-  today's punches only, and said every past day paired up. Present, In / Out
-  Count and Head Count still read today only.
+  today's punches only, and said every past day paired up. **Present, In / Out
+  Count and Head Count do too** since 23 December 2026
+  (`features/attendance/dayinput.js`): Daily Detail's read and its work day,
+  everybody on the books that day, and approved leave — they used the approval
+  queue's open applications before.
 - **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a

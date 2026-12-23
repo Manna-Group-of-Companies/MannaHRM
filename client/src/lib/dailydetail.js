@@ -86,6 +86,24 @@ const byEmp = (rows) => {
 	return m;
 };
 
+/** Punches as `employee|day`, by the day each was worked for: a night shift's
+    morning leaving counts on the night it began (`workDateOf`). The shift is
+    the one hrms recorded for the day where it has, else the person's own. */
+export function punchesByWorkDay({ people, punches, attendance, windows }) {
+	const who = new Map((people || []).map((e) => [e.name, e]));
+	const shiftOf = new Map((attendance || []).filter((r) => Number(r.docstatus) === 1)
+		.map((r) => [r.employee + "|" + String(r.attendance_date).slice(0, 10), r.shift]));
+	const byDay = new Map();
+	for (const c of placeOuts(punches || [])) {
+		const e = who.get(c.employee);
+		const shiftOn = (iso) => (windows || {})[shiftOf.get(c.employee + "|" + iso) || (e && e.default_shift) || ""] || null;
+		const k = c.employee + "|" + workDateOf(c, shiftOn);
+		if (!byDay.has(k)) byDay.set(k, []);
+		byDay.get(k).push(c);
+	}
+	return byDay;
+}
+
 /**
  * The report's rows.
  *
@@ -112,24 +130,10 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 		if (Number(r.docstatus) !== 1) continue;
 		att.set(r.employee + "|" + String(r.attendance_date).slice(0, 10), r);
 	}
-	/* Punches grouped by person and the day they were worked for — the
-	   fallback only, used where hrms has not written the day. A night shift's
-	   morning leaving counts on the night it began (`workDateOf`); grouped by
-	   calendar day instead, that leaving was the next day's In, and the day
-	   read as a Day arrival at 08:30. The shift is the one hrms recorded for
-	   the day where it has, else the person's own. */
-	const who = new Map((people || []).map((e) => [e.name, e]));
-	const byDay = new Map();
-	for (const c of placeOuts(punches || [])) {
-		const e = who.get(c.employee);
-		const shiftOn = (iso) => {
-			const a = att.get(c.employee + "|" + iso);
-			return (windows || {})[(a && a.shift) || (e && e.default_shift) || ""] || null;
-		};
-		const k = c.employee + "|" + workDateOf(c, shiftOn);
-		if (!byDay.has(k)) byDay.set(k, []);
-		byDay.get(k).push(c);
-	}
+	/* The fallback only, used where hrms has not written the day. Grouped by
+	   calendar day instead, a night's leaving was the next day's In, and the
+	   day read as a Day arrival at 08:30. */
+	const byDay = punchesByWorkDay({ people, punches, attendance, windows });
 	const lv = byEmp(leave);
 
 	const rows = [];

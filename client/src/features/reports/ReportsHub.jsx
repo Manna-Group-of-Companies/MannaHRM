@@ -6,6 +6,7 @@ import { isHidden } from "@/data/sections";
 import { Scroll } from "@/components/ui";
 import ExportButtons from "@/components/ExportButtons";
 import Link from "@/routes/Link";
+import { useDayInput } from "@/features/attendance/dayinput";
 import { REPORTS, askText, reportInput, specSheet } from "@/data/reports";
 import { FACTOHR_MENU } from "@/data/factohr";
 
@@ -33,11 +34,6 @@ import { FACTOHR_MENU } from "@/data/factohr";
    Factor HR lives. A report whose module or page is hidden is left off both,
    for the reason below.
    --------------------------------------------------------------------------- */
-
-/* The reports built off `s.checkins`, which holds today's punches and nothing
-   older (api/load.js). A date other than today reads as nobody punching, so
-   the table says so rather than letting the file say it quietly. */
-const TODAYS_PUNCHES = new Set(["attendance/present", "attendance/iocount", "attendance/headcount"]);
 
 /* Absent's and MSP's tabs are the range reports in features/attendance/RangeReports, which
    read the days they are asked about; the specs behind these addresses read
@@ -117,7 +113,11 @@ export default function ReportsHub() {
 	   then offering its download one module over is not hiding it. */
 	const specs = REPORTS.filter((r) => !isHidden(r.section, r.id) && !REPLACED.has(r.section + "/" + r.id));
 	const { elsewhere } = reportTables(specs);
-	const built = specs.map((spec) => ({ spec, rows: spec.build(reportInput(s, spec.section), ask) }));
+	const day = useDayInput(specs.some((r) => r.punches) ? ask.day : "");
+	const built = specs.map((spec) => {
+		const waiting = Boolean(spec.punches) && (!day.ready || Boolean(day.err));
+		return { spec, waiting, rows: waiting ? [] : spec.build(spec.punches ? day.input : reportInput(s, spec.section), ask) };
+	});
 	const sheet = (b) => specSheet(b.spec, b.rows, askText(b.spec, ask, s.company));
 	const open = built.length + elsewhere.length;
 
@@ -143,9 +143,11 @@ export default function ReportsHub() {
 					<input type="date" value={ask.to} onChange={on("to")} />
 				</label>
 				<span className="grow" />
-				<ExportButtons name="manna-hr-reports" label="Download all — " disabled={!built.length}
+				<ExportButtons name="manna-hr-reports" label="Download all — " disabled={!built.length || built.some((b) => b.waiting)}
 					sheets={() => built.map(sheet)} />
 			</div>
+
+			{day.err ? <div className="deerr" role="alert"><b>{day.err}</b></div> : null}
 
 			<Scroll>
 				<table>
@@ -167,13 +169,11 @@ export default function ReportsHub() {
 								<td className="muted">{SECTION_LABEL[b.spec.section] || b.spec.section}</td>
 								<td className="muted">
 									{ASKS[b.spec.ask] || b.spec.ask}
-									{TODAYS_PUNCHES.has(b.spec.section + "/" + b.spec.id)
-										? <span className="text-fine"> · today's punches only</span> : null}
 								</td>
-								<td className="num">{fmt(b.rows.length)}</td>
+								<td className="num">{b.waiting ? "…" : fmt(b.rows.length)}</td>
 								<td>
 									<span className="inline-flex flex-wrap gap-[.4rem]">
-										<ExportButtons name={b.spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+										<ExportButtons name={b.spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")} disabled={b.waiting}
 											sheets={() => [sheet(b)]} />
 									</span>
 								</td>

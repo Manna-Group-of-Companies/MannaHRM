@@ -35,7 +35,9 @@ const day = (v) => String(v || "").slice(0, 10);
 export function punchesByEmployee(checkins, on) {
 	const by = new Map();
 	for (const c of checkins || []) {
-		if (on && day(c.time) !== on) continue;
+		/* `work_day` where the read placed the punch on one: a night's leaving is
+		   on the night it ends, not the morning it was made. */
+		if (on && (c.work_day || day(c.time)) !== on) continue;
 		const list = by.get(c.employee) || [];
 		list.push(c);
 		by.set(c.employee, list);

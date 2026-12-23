@@ -26,6 +26,8 @@ import {
      ask       what the reader has to choose — "day", "month", "window",
                "status", "" —
                and what the page draws to ask it
+     punches   true when it counts one day's punches: the page reads that day
+               (features/attendance/dayinput.js) instead of the store's today
      build     (store, ask) → rows. Pure; it lives in `lib/reports.js`
      cols      [heading, csv field, class, value, punch?] — the same shape InOut.jsx
                uses, and for the same reason: the table, the CSV and anything
@@ -117,6 +119,7 @@ export const REPORTS = [
 	/* ---- Attendance ---- */
 	{
 		id: "present", section: "attendance", title: "Present Report", ico: "✅", ask: "day",
+		punches: true,
 		build: (s, a) => present(s.rows, s.checkins, a.day)
 			.map((e) => ({ ...e, inWhere: placeText(e.punchIn, s.places) })),
 		cols: WHO.concat([
@@ -166,6 +169,7 @@ export const REPORTS = [
 	},
 	{
 		id: "iocount", section: "attendance", title: "In / Out Count Report", ico: "🔢", ask: "day",
+		punches: true,
 		build: (s, a) => inOutCount(s.rows, s.checkins, a.day),
 		cols: WHO.concat([
 			["In", "ins", "num", (e) => e.ins],
@@ -191,13 +195,14 @@ export const REPORTS = [
 	},
 	{
 		id: "headcount", section: "attendance", title: "Head Count And Attendance", ico: "🏭", ask: "day",
+		punches: true,
 		build: (s, a) => headCount(s.rows, s.checkins, s.leave, a.day, "company"),
 		cols: [
 			["Company", "group", "", (r) => r.group],
 			["Team size", "team", "num", (r) => r.team],
 			["In", "in", "num", (r) => r.in],
 			["On leave", "leave", "num", (r) => r.leave],
-			["Not yet in", "notIn", "num", (r) => r.notIn],
+			["Not in", "notIn", "num", (r) => r.notIn],
 		],
 		empty: "No employees have been read.",
 		note: "The one attendance number a manager reads without opening anybody's record. Grouped by "

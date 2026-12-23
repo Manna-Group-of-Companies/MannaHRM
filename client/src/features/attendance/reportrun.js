@@ -10,10 +10,8 @@
    The muster (Monthly Basic) and App Punches stay pages: the first is a grid
    somebody reads across, the second a map and photographs.
 
-   **Three of them read today's punches and nothing older** (Present,
-   In / Out Count, Head Count — api/load.js holds only today's) and one reads
-   nobody's punches at all (Employee Shift Report). Their dates are fixed to
-   today rather than offered and quietly ignored.
+   Every one of them reads the dates it is asked about (23 December 2026).
+   Employee Shift Report reads nobody's punches.
    --------------------------------------------------------------------------- */
 
 import { getState } from "@/store";
@@ -25,23 +23,24 @@ import { sheetsPdf, sheetsXlsx } from "@/lib/export";
 import { askText, reportFor, reportInput, specSheet } from "@/data/reports";
 import { dmy, fmt, monthStart, todayIso } from "@/lib/format";
 import { absentSheet, mspSheet, otSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
+import { readDayInput } from "@/features/attendance/dayinput";
 import { ddaDownload } from "@/features/attendance/DailyDetail";
 import { ioDownloadFor } from "@/features/attendance/InOut";
 import { msDownload } from "@/features/attendance/MonthlySummary";
 
-/** `[key, title, what it asks for]`. `today` is a day fixed to today, `none`
+/** `[key, title, what it asks for]`. `day` is one day, `none`
     asks nothing, `week` is any day in the week wanted. */
 export const ATT_REPORTS = [
 	["inout", "In Out Activities Report", "range"],
 	["daily", "Daily Detail Attendance Report", "range"],
 	["summary", "Monthly Summary Attendance", "range"],
-	["present", "Present Report", "today"],
+	["present", "Present Report", "day"],
 	["absent", "Absent Report", "day"],
 	["msp", "MSP Report", "range"],
-	["iocount", "In / Out Count Report", "today"],
+	["iocount", "In / Out Count Report", "day"],
 	/* A range since 17 November 2026: Factor HR's has a column per day. */
 	["shiftrep", "Employee Shift Report", "range"],
-	["headcount", "Head Count And Attendance", "today"],
+	["headcount", "Head Count And Attendance", "day"],
 	["ot", "OT Report", "range"],
 	["weekly", "Weekly Report", "week"],
 ];
@@ -115,9 +114,7 @@ export async function runReport(key, kind, ask) {
 		sheet = weeklySheet(rows, people, days);
 	} else {
 		const spec = reportFor("attendance", key);
-		const today = todayIso();
-		const a = { day: today, from: today, to: today };
-		sheet = specSheet(spec, spec.build(reportInput(s, "attendance"), a), askText(spec, a, s.company));
+		sheet = specSheet(spec, spec.build(await readDayInput(ask.day), ask), askText(spec, ask, s.company));
 	}
 	if (!sheet.rows.length) return `Nothing to put in the ${title} for ${asks === "range" ? `${dmy(ask.from)} to ${dmy(ask.to)}` : dmy(ask.day)}.`;
 	const name = file(title, kind);
