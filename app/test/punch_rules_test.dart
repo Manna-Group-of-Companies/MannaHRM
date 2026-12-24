@@ -73,6 +73,33 @@ void main() {
       expect(pair.outAt, '2026-09-09 17:30:06');
     });
 
+    test('one finger read twice at the gate is not a punch-out', () {
+      for (final keys in [('IN', 'OUT'), ('OUT', 'IN'), ('', 'OUT')]) {
+        final pair = dayPunches([
+          punch('2026-12-22 17:50:05', keys.$1),
+          punch('2026-12-22 17:50:31', keys.$2),
+        ]);
+        expect(pair.inAt, '2026-12-22 17:50:05');
+        expect(pair.outAt, '');
+      }
+    });
+
+    test('ten minutes apart is still a double read, a second more is a day', () {
+      expect(dayPunches([punch('2026-12-22 17:50:00', 'IN'), punch('2026-12-22 18:00:00', 'OUT')]).outAt, '');
+      expect(dayPunches([punch('2026-12-22 17:50:00', 'IN'), punch('2026-12-22 18:00:01', 'OUT')]).outAt,
+          '2026-12-22 18:00:01');
+    });
+
+    test('a double read at leaving does not hide a morning arrival keyed OUT', () {
+      final pair = dayPunches([
+        punch('2026-12-22 08:55:00', 'OUT'),
+        punch('2026-12-22 17:50:05', 'IN'),
+        punch('2026-12-22 17:50:31', 'OUT'),
+      ]);
+      expect(pair.inAt, '2026-12-22 08:55:00');
+      expect(pair.outAt, '2026-12-22 17:50:31');
+    });
+
     test('a day with only an out has no in, and says so', () {
       final pair = dayPunches([punch('2026-09-09 17:30:00', 'OUT')]);
       expect(pair.inAt, '');

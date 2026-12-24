@@ -74,22 +74,49 @@ String nextLogType(List<Map<String, dynamic>> punches) {
   return kLogIn;
 }
 
+/// Two punches this close are one finger read twice, not a day. The site's own
+/// number: `DOUBLE_READ_SECONDS` in `manna_hr/rules.py`.
+const Duration kDoubleRead = Duration(minutes: 10);
+
+bool _isDoubleRead(String a, String b) {
+  final x = DateTime.tryParse(a.replaceFirst(' ', 'T'));
+  final y = DateTime.tryParse(b.replaceFirst(' ', 'T'));
+  // A time that cannot be read never merges two real punches.
+  return x != null && y != null && y.difference(x).abs() <= kDoubleRead;
+}
+
 /// The punches of one day, earliest in and latest out.
 ///
 /// **Earliest and latest, not first and second.** A gate that double-reads puts
 /// four rows on a day, and a pair taken in arrival order would report the
 /// second read as the punch-out — a nine-hour day as four minutes.
+///
+/// **A day whose punches are all within [kDoubleRead] has one side only**, as
+/// on the site and in HR's day view: the in, unless every punch says OUT. On 22
+/// December 2026 an IN kept offline was stamped 17:50 on arrival, eight seconds
+/// before the OUT (`keep_made_at` in `manna_hr/checkin.py`), and the month read
+/// "Full day, 00:00", hiding that a time was wrong and needed a correction.
 ({String inAt, String outAt}) dayPunches(List<Map<String, dynamic>> rows) {
   var inAt = '';
   var outAt = '';
+  var first = '';
+  var last = '';
   for (final c in rows) {
     final t = '${c['time'] ?? ''}';
     if (t.isEmpty) continue;
+    if (first.isEmpty || t.compareTo(first) < 0) first = t;
+    if (last.isEmpty || t.compareTo(last) > 0) last = t;
     if ('${c['log_type'] ?? ''}'.toUpperCase() == kLogOut) {
       if (outAt.isEmpty || t.compareTo(outAt) > 0) outAt = t;
     } else if (inAt.isEmpty || t.compareTo(inAt) < 0) {
       inAt = t;
     }
+  }
+  if (inAt.isNotEmpty && outAt.isNotEmpty && _isDoubleRead(inAt, outAt)) {
+    // The rest of the day is there and only the keys were wrong — a morning
+    // arrival keyed OUT, say — so the order says it, as it does on the site.
+    if (!_isDoubleRead(first, last)) return (inAt: first, outAt: last);
+    return (inAt: first, outAt: '');
   }
   return (inAt: inAt, outAt: outAt);
 }

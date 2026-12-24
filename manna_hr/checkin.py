@@ -234,6 +234,23 @@ def _is_self_service(doc):
 # ------------------------------------------------------------------- clock ---
 
 
+def keep_made_at(doc, method=None):
+	"""`Employee Checkin` before_insert: hold on to the time a kept punch says.
+
+	hrms puts `time` at permlevel 1, which the Employee role may read and not
+	write, so Frappe sets it back to its default — now — on every punch an
+	employee sends. It does that after `before_insert` and before
+	`before_validate`, so by the time `_apply_server_clock` read `doc.time` the
+	time was already gone: all 29 punches kept offline between 27 November and
+	22 December 2026 were stamped the second they arrived.
+
+	Nothing is believed here. What is held is judged in `_apply_server_clock`,
+	within `rules.queued_punch_time`'s limits. Set on every insert, None
+	included, so a request cannot bring a value of its own.
+	"""
+	doc.flags.manna_made_at = doc.time if rules.is_queued_device(doc.device_id) else None
+
+
 def _apply_server_clock(doc, settings):
 	"""A self-service punch happens now, whatever the phone says.
 
@@ -259,7 +276,10 @@ def _apply_server_clock(doc, settings):
 	# on the punch itself that it did not arrive when it happened.
 	if rules.is_queued_device(doc.device_id):
 		now = now_datetime()
-		kept = rules.queued_punch_time(get_datetime(doc.time) if doc.time else None, now)
+		# A new punch's own `time` is Frappe's "now" by here (keep_made_at). A
+		# saved one's is the time it was given, and must not move.
+		made = (doc.flags.get("manna_made_at") if doc.is_new() else None) or doc.time
+		kept = rules.queued_punch_time(get_datetime(made) if made else None, now)
 		if kept is not None:
 			doc.time = kept
 			note = _("saved offline, sent {0}").format(now.strftime("%d-%b %H:%M"))
