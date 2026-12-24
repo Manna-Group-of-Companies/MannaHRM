@@ -80,6 +80,10 @@ doc_events = {
 		"on_cancel": "manna_hr.reprocess_site.on_shift_assignment",
 	},
 	"Employee Checkin": {
+		# The one event before Frappe resets `time` for a login that may not
+		# write it, which is every employee: the time a punch kept offline was
+		# made is held here or lost (22 Dec 2026). checkin.keep_made_at.
+		"before_insert": "manna_hr.checkin.keep_made_at",
 		# `before_validate`, not `validate`: the server clock overwrites
 		# `doc.time`, and hrms' own validation reads that field to resolve the
 		# shift. Running after it would resolve the shift from a time we are

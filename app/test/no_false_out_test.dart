@@ -43,6 +43,13 @@ void main() {
       expect(d.outAt, '2026-11-27 13:00:00');
     });
 
+    test('a finger read twice on a day that is over is a missing punch-out, not a full day', () {
+      final d = dayOf('2026-11-27', [row('2026-11-27 17:50:05', 'IN'), row('2026-11-27 17:50:31', 'OUT')]);
+      expect(d.label, 'No punch-out');
+      expect(d.outAt, '');
+      expect(d.hours, '');
+    });
+
     test('a real punch-out today is still a punch-out', () {
       final d = dayOf(today, [row('$today 09:00:00', 'IN'), row('$today 18:00:00', 'OUT')]);
       expect(d.outAt, '$today 18:00:00');
