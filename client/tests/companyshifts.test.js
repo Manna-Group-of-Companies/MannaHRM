@@ -61,7 +61,8 @@ describe("the per-person shift picker", () => {
 	});
 });
 
-/* Manna Treads sees seven shifts, by their hours (asked for 15 December 2026).
+/* Manna Treads sees eight shifts, by their hours (seven asked for 15 December
+   2026, 08:30–17:30 on the 26th).
    The site holds thirteen for it — Hi-Tech Pretreads' old names and two pairs
    with the same hours — and HR picks a shift by when it is worked. */
 describe("Manna Treads' fixed list of shifts", () => {
@@ -75,6 +76,7 @@ describe("Manna Treads' fixed list of shifts", () => {
 		{ name: "Hi-Tech Pretreads-Production shift-12Hrs-1", company: MT },
 		{ name: "Hi-Tech Pretreads-Production shift1", company: MT },
 		{ name: "Hi-Tech Pretreads-Production shift4", company: MT },
+		{ name: "Manna Treads Pvt.Ltd-Office shift (08:30-17:30)", company: MT },
 		{ name: "Manna Rubber Products Pvt.Ltd-Production12hrshift1", company: MRP },
 		{ name: "Unassigned shift", company: "" },
 	];
@@ -82,6 +84,7 @@ describe("Manna Treads' fixed list of shifts", () => {
 	it("offers only the listed shifts that are on the site, in the list's order", () => {
 		expect(names(shiftsOfCompany(MT_SITE, MT))).toEqual([
 			"Hi-Tech Pretreads-Production shift1",
+			"Manna Treads Pvt.Ltd-Office shift (08:30-17:30)",
 			"Hi-Tech Pretreads-Production shift-12Hrs-1",
 			"Hi-Tech Pretreads-Production shift2",
 			"MT-Night Shift",
@@ -123,6 +126,8 @@ describe("Manna Treads' fixed list of shifts", () => {
 
 	it("names a listed shift by its hours, and any other shift as before", () => {
 		expect(shiftLabel("Hi-Tech Pretreads-Production shift2", {})).toBe("05:00 PM – 01:00 AM");
+		expect(pickerText("Manna Treads Pvt.Ltd-Office shift (08:30-17:30)")).toBe("08:30 AM – 05:30 PM");
+		expect(pickerText("Manna Treads Pvt.Ltd-Office shift")).toBe("09:30 AM – 06:30 PM");
 		expect(rosterLabel("MT-Night Shift", { "MT-Night Shift": { start_time: "20:30:00", end_time: "8:30:00" } }))
 			.toBe("08:30 PM – 08:30 AM");
 		expect(rosterLabel("MT-Day Shift", { "MT-Day Shift": { start_time: "8:30:00", end_time: "20:30:00" } }))
@@ -133,9 +138,9 @@ describe("Manna Treads' fixed list of shifts", () => {
 
 	it("gives every listed shift its own hours", () => {
 		const rows = COMPANY_SHIFTS[MT];
-		expect(rows).toHaveLength(7);
-		expect(new Set(rows.map((r) => r.hours)).size).toBe(7);
-		expect(new Set(rows.map((r) => r.shift)).size).toBe(7);
+		expect(rows).toHaveLength(8);
+		expect(new Set(rows.map((r) => r.hours)).size).toBe(8);
+		expect(new Set(rows.map((r) => r.shift)).size).toBe(8);
 	});
 
 	it("holds people from Manna Treads and another company to shifts both may have", () => {

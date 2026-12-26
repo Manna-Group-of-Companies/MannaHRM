@@ -180,7 +180,7 @@ function ShiftPattern({ s }) {
 	const hoursOf = (name) => hoursOfListed(name) || windowHours((s.shiftWindows || {})[name]);
 	/* Under a company in the top bar, that company's shifts and the ones left
 	   blank — blank is "any company may use it", not somebody else's. Manna
-	   Treads has a fixed seven, shown by their hours (lib/companyshifts.js). */
+	   Treads has a fixed list, shown by their hours (lib/companyshifts.js). */
 	const coCol = s.shiftCo === true;
 	const inScope = coCol && s.company ? shiftsOfCompany(s.shiftTypes, s.company) : s.shiftTypes;
 	const matched = q

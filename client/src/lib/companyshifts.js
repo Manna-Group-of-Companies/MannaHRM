@@ -4,7 +4,7 @@
 
    Manna Treads has thirteen Shift Types on the site, several under Hi-Tech
    Pretreads' old names and two pairs with the same hours. HR picks a shift by
-   its hours, so for this company every picker offers these seven, in this
+   its hours, so for this company every picker offers these eight, in this
    order, and every place that names a shift for a picker says the hours.
 
    Where two shifts on the site have the same hours, the one listed is the
@@ -15,8 +15,8 @@
    shift would read as if they had none.
 
    `12Hrs-2` and `shift6` were made on the site for this list the same day.
-   A picker offers only what the site holds, so a name here the site has lost
-   is simply not offered.
+   08:30–17:30 was asked for on 26 December 2026. A picker offers only what the
+   site holds, so a name here the site has not got is simply not offered.
 
    A list here is what is *offered*. It is not a rule: the site still takes any
    shift on a Shift Assignment or an Employee.
@@ -25,6 +25,7 @@
 export const COMPANY_SHIFTS = {
 	"Manna Treads": [
 		{ hours: "08:30 AM – 05:00 PM", shift: "Hi-Tech Pretreads-Production shift1" },
+		{ hours: "08:30 AM – 05:30 PM", shift: "Manna Treads Pvt.Ltd-Office shift (08:30-17:30)" },
 		{ hours: "08:30 AM – 08:30 PM", shift: "Hi-Tech Pretreads-Production shift-12Hrs-1" },
 		{ hours: "05:00 PM – 01:00 AM", shift: "Hi-Tech Pretreads-Production shift2" },
 		{ hours: "05:00 PM – 05:00 AM", shift: "Hi-Tech Pretreads-Production shift-12Hrs-2" },
