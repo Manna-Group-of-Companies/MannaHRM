@@ -2,21 +2,23 @@
    A company whose shift lists are a fixed set, each shown by its hours rather
    than its name (asked for 15 December 2026, Manna Treads only).
 
-   Manna Treads has thirteen Shift Types on the site, several under Hi-Tech
-   Pretreads' old names and two pairs with the same hours. HR picks a shift by
+   Manna Treads has fifteen Shift Types on the site, several under Hi-Tech
+   Pretreads' old names and three pairs with the same hours. HR picks a shift by
    its hours, so for this company every picker offers these eight, in this
    order, and every place that names a shift for a picker says the hours.
 
    Where two shifts on the site have the same hours, the one listed is the
-   one in use: `shift-12Hrs-1` over `MT-Day Shift`, and `Manna Treads
-   Pvt.Ltd-Office shift` over `Hi-Tech Pretreads-Other location`. People
+   one in use: `shift-12Hrs-1` over `MT-Day Shift`, `Manna Treads
+   Pvt.Ltd-Office shift` over `Hi-Tech Pretreads-Other location`, and `Hi-Tech
+   Pretreads-Office shift` over `Manna Treads Pvt.Ltd-Office shift2`. People
    already on any other shift keep it, and their own picker still offers it
    (the `keep` of `shiftsOfCompany`) — a list that dropped somebody's current
    shift would read as if they had none.
 
    `12Hrs-2` and `shift6` were made on the site for this list the same day.
-   08:30–17:30 was asked for on 26 December 2026. A picker offers only what the
-   site holds, so a name here the site has not got is simply not offered.
+   08:30–17:30 was added on 26 December 2026; the site already had it. A picker
+   offers only what the site holds, so a name here the site has not got is
+   simply not offered.
 
    A list here is what is *offered*. It is not a rule: the site still takes any
    shift on a Shift Assignment or an Employee.
@@ -25,7 +27,7 @@
 export const COMPANY_SHIFTS = {
 	"Manna Treads": [
 		{ hours: "08:30 AM – 05:00 PM", shift: "Hi-Tech Pretreads-Production shift1" },
-		{ hours: "08:30 AM – 05:30 PM", shift: "Manna Treads Pvt.Ltd-Office shift (08:30-17:30)" },
+		{ hours: "08:30 AM – 05:30 PM", shift: "Hi-Tech Pretreads-Office shift" },
 		{ hours: "08:30 AM – 08:30 PM", shift: "Hi-Tech Pretreads-Production shift-12Hrs-1" },
 		{ hours: "05:00 PM – 01:00 AM", shift: "Hi-Tech Pretreads-Production shift2" },
 		{ hours: "05:00 PM – 05:00 AM", shift: "Hi-Tech Pretreads-Production shift-12Hrs-2" },

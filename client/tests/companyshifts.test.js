@@ -63,7 +63,7 @@ describe("the per-person shift picker", () => {
 
 /* Manna Treads sees eight shifts, by their hours (seven asked for 15 December
    2026, 08:30–17:30 on the 26th).
-   The site holds thirteen for it — Hi-Tech Pretreads' old names and two pairs
+   The site holds fifteen for it — Hi-Tech Pretreads' old names and three pairs
    with the same hours — and HR picks a shift by when it is worked. */
 describe("Manna Treads' fixed list of shifts", () => {
 	const MT_SITE = [
@@ -76,7 +76,8 @@ describe("Manna Treads' fixed list of shifts", () => {
 		{ name: "Hi-Tech Pretreads-Production shift-12Hrs-1", company: MT },
 		{ name: "Hi-Tech Pretreads-Production shift1", company: MT },
 		{ name: "Hi-Tech Pretreads-Production shift4", company: MT },
-		{ name: "Manna Treads Pvt.Ltd-Office shift (08:30-17:30)", company: MT },
+		{ name: "Hi-Tech Pretreads-Office shift", company: MT },
+		{ name: "Manna Treads Pvt.Ltd-Office shift2", company: MT },
 		{ name: "Manna Rubber Products Pvt.Ltd-Production12hrshift1", company: MRP },
 		{ name: "Unassigned shift", company: "" },
 	];
@@ -84,7 +85,7 @@ describe("Manna Treads' fixed list of shifts", () => {
 	it("offers only the listed shifts that are on the site, in the list's order", () => {
 		expect(names(shiftsOfCompany(MT_SITE, MT))).toEqual([
 			"Hi-Tech Pretreads-Production shift1",
-			"Manna Treads Pvt.Ltd-Office shift (08:30-17:30)",
+			"Hi-Tech Pretreads-Office shift",
 			"Hi-Tech Pretreads-Production shift-12Hrs-1",
 			"Hi-Tech Pretreads-Production shift2",
 			"MT-Night Shift",
@@ -101,6 +102,7 @@ describe("Manna Treads' fixed list of shifts", () => {
 		const offered = names(shiftsOfCompany(MT_SITE, MT));
 		expect(offered).not.toContain("MT-Day Shift");
 		expect(offered).not.toContain("Hi-Tech Pretreads-Other location");
+		expect(offered).not.toContain("Manna Treads Pvt.Ltd-Office shift2");
 		expect(offered).not.toContain("Unassigned shift");
 	});
 
@@ -126,7 +128,7 @@ describe("Manna Treads' fixed list of shifts", () => {
 
 	it("names a listed shift by its hours, and any other shift as before", () => {
 		expect(shiftLabel("Hi-Tech Pretreads-Production shift2", {})).toBe("05:00 PM – 01:00 AM");
-		expect(pickerText("Manna Treads Pvt.Ltd-Office shift (08:30-17:30)")).toBe("08:30 AM – 05:30 PM");
+		expect(pickerText("Hi-Tech Pretreads-Office shift")).toBe("08:30 AM – 05:30 PM");
 		expect(pickerText("Manna Treads Pvt.Ltd-Office shift")).toBe("09:30 AM – 06:30 PM");
 		expect(rosterLabel("MT-Night Shift", { "MT-Night Shift": { start_time: "20:30:00", end_time: "8:30:00" } }))
 			.toBe("08:30 PM – 08:30 AM");
