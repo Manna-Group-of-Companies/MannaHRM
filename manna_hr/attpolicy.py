@@ -32,7 +32,8 @@ MSP_KEEP = ""
 DEDUCT_LWP = "Leave Without Pay"
 DEDUCT_CL_FIRST = "Casual Leave, then Leave Without Pay"
 
-#: What a day worked on a weekly off or holiday earns.
+#: What a day worked on a holiday earns: a festival on a working day. A Sunday
+#: or weekly off is always overtime — `week_off_minutes`.
 HOLIDAY_NOTHING = "Nothing"
 HOLIDAY_OT = "Overtime"
 HOLIDAY_COMP_OFF = "Comp off"
@@ -154,7 +155,7 @@ def evaluate_day(policy, shift, day):
 	`shift`: {"start_time", "end_time"}, or None.
 	`day`: {"attendance_date", "status", "working_hours", "in_time", "out_time",
 	"punches" (how many), "prior_lates", "prior_earlies" (counted lates and
-	earlies earlier in the same month), "is_holiday"}.
+	earlies earlier in the same month), "is_holiday", "is_week_off"}.
 
 	Returns {"status", "half_day_status", "late_minutes", "early_minutes",
 	"net_hours", "ot_minutes", "missed_punch", "late_counted",
@@ -276,7 +277,10 @@ def evaluate_day(policy, shift, day):
 				break  # one penalty a day
 
 	# -- overtime
-	out["ot_minutes"] = overtime_minutes(p, window, net, day.get("is_holiday"), out["status"], in_at, out_at)
+	if day.get("is_week_off"):
+		out["ot_minutes"] = week_off_minutes(in_at, out_at)
+	else:
+		out["ot_minutes"] = overtime_minutes(p, window, net, day.get("is_holiday"), out["status"], in_at, out_at)
 
 	if out["status"] == HALF_DAY:
 		# No leave behind it: the other half is unpaid. hrms's own default
@@ -315,12 +319,29 @@ def _nth(n):
 	return "{0}{1}".format(n, suffix)
 
 
+def week_off_minutes(in_at, out_at):
+	"""Overtime for a Sunday, or the person's own weekly off, worked: all of it,
+	Time In to Time Out (HR, 28 December 2026).
+
+	The one overtime no policy decides, because HR gave it as a rule for
+	everybody: no shift or break taken off, no minimum, rounding or cap, and
+	whatever status the hours gave the day. A day missing a side earns none
+	until it is corrected. It is pending until HR approves it, like the rest.
+
+	A part-minute counts as a whole one, as the dashboard counts it: its copy
+	is `autoOtMinutes` in client/src/lib/overtime.js."""
+	if not (in_at and out_at) or out_at <= in_at:
+		return 0
+	return -int(-(out_at - in_at).total_seconds() // 60)
+
+
 def overtime_minutes(policy, window, net_hours, is_holiday=False, status=PRESENT, in_at=None, out_at=None):
 	"""Overtime a day earns, after the minimum, the rounding and the cap.
 
-	On a weekly off or holiday every hour is overtime when the policy says so;
-	otherwise only what is past the shift's own length. A day that is not a
-	full Present earns none: a half day has no hours past its shift."""
+	On a holiday every hour is overtime when the policy says so; otherwise only
+	what is past the shift's own length. A weekly off is `week_off_minutes`.
+	A day that is not a full Present earns none: a half day has no hours past
+	its shift."""
 	p = with_defaults(policy)
 	if not int(p["ot_enabled"] or 0):
 		return 0

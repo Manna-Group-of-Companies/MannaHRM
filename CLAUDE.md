@@ -598,6 +598,20 @@ existing `Attendance Log` history should be migrated is still open.
   Company --apply`**); until then, and for a login that may not write a
   Company, as a comment on the Company headed "Org chart", latest wins
   (`api/orgchart.js`). Each save adds a comment there.
+- **A Sunday worked is all overtime** (HR, 28 December 2026): Time In to Time
+  Out, every minute — no shift or break taken off, no 30-minute minimum, no
+  half-hour steps — and the same for a weekly off on the person's own list. It
+  is *pending* until HR presses Approve on Attendance Regularization, and only
+  an approved row is paid; a Sunday decided before the rule keeps its decision.
+  A festival on a working day is not one: it keeps the working-day rule, or the
+  attendance policy's **Work on a holiday**. No policy setting changes a
+  Sunday. Written twice, `attpolicy.week_off_minutes` and `autoOtMinutes` in
+  `client/src/lib/overtime.js`, held together by
+  `shared/fixtures/week_off_ot.json`. A week off may hold 24 hours of OT where a
+  working day stops at 16; the site refuses past 16 until `manna_hr` is
+  deployed. The day still counts as the week off it is, so it is not paid
+  twice — but Sunday leave (switched off, below) would give a day of Casual
+  Leave on top.
 - **Payroll and shift rosters are untouched** — attendance first. Leave is one
   write: Apply Leave raises a Leave Application as an **Open draft**
   (`client/src/features/leave/raise.js`), and approving and submitting stay

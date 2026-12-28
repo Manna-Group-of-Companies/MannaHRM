@@ -349,13 +349,14 @@
    "default": "Nothing",
    "fieldname": "holiday_work",
    "fieldtype": "Select",
-   "label": "Work on a Weekly Off or Holiday",
+   "label": "Work on a Holiday",
+   "description": "A festival on a working day. A Sunday or weekly off worked is always overtime, Time In to Time Out, pending until approved.",
    "options": "Nothing\nOvertime\nComp off"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-19 00:00:00.000000",
+ "modified": "2026-12-28 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manna HR",
  "name": "Manna Attendance Policy",

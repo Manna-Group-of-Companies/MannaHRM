@@ -88,7 +88,7 @@
    "options": "Approved\nPending Approval\nRejected"
   },
   {
-   "description": "What the punches made of the day when it was decided: time worked beyond the shift's length, counted from 30 minutes and in half hours. OT Hours is what was approved, which may differ.",
+   "description": "What the punches made of the day when it was decided: time worked beyond the shift's length, counted from 30 minutes and in half hours; on a Sunday or weekly off, all of it, Time In to Time Out. OT Hours is what was approved, which may differ.",
    "fieldname": "auto_hours",
    "fieldtype": "Float",
    "label": "Auto OT Hours (from punches)",
@@ -127,7 +127,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 00:00:00.000000",
+ "modified": "2026-12-28 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manna HR",
  "name": "Employee Overtime",

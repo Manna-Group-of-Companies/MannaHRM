@@ -1,7 +1,7 @@
 import { apiCreate, apiWrite, listAll } from "@/api/client";
 import { getState } from "@/store";
 import { dmy, nowStamp } from "@/lib/format";
-import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
+import { OT_APPROVED, OT_REJECTED, otLimitMinutes } from "@/lib/overtime";
 
 /* ---------------------------------------------------------------------------
    Deciding one day's overtime — approving it (at the punches' figure or one
@@ -26,12 +26,14 @@ import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
  * @param {object} d
  * @param {number} d.minutes  OT to approve; 0 rejects
  * @param {number} [d.autoMin] what the punches earned, kept beside it
+ * @param {boolean} [d.weekOff] a Sunday or the person's weekly off, which may hold more
  * @param {string} [d.reason]
  * @returns {Promise<{ok: boolean, msg: string, row?: object}>}
  */
-export async function decideOvertime(emp, day, { minutes, autoMin = 0, reason = "" }) {
+export async function decideOvertime(emp, day, { minutes, autoMin = 0, reason = "", weekOff = false }) {
 	const mins = Math.round(Number(minutes));
-	if (!isFinite(mins) || mins < 0 || mins > 16 * 60) return { ok: false, msg: "OT must be between 0 and 16 hours." };
+	const limit = otLimitMinutes(weekOff);
+	if (!isFinite(mins) || mins < 0 || mins > limit) return { ok: false, msg: `OT must be between 0 and ${limit / 60} hours.` };
 	let rows;
 	try {
 		rows = await listAll("Employee Overtime", ["name"], [["employee", "=", emp.name], ["ot_date", "=", day]]);

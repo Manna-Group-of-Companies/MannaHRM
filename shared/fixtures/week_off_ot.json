@@ -1,0 +1,52 @@
+{
+  "rule": "The overtime a Sunday or weekly off earns",
+  "implementations": [
+    "manna_hr/attpolicy.py :: week_off_minutes",
+    "client/src/lib/overtime.js :: autoOtMinutes (weekOff)"
+  ],
+  "why": "HR, 28 December 2026: somebody who works a Sunday is paid all of it as overtime, Time In to Time Out, once HR approves it. The site writes the pending row and the dashboard shows the figure HR presses Approve on, so the two must be the same minutes.",
+  "cases": [
+    {
+      "name": "a Sunday the length of the shift is all overtime",
+      "why": "On a working day nine hours of a nine-hour shift is no overtime at all. On a Sunday there is no shift to take off first.",
+      "given": { "in": "2026-12-27 08:30:00", "out": "2026-12-27 17:30:00", "shift": ["08:30:00", "17:30:00"] },
+      "then": 540
+    },
+    {
+      "name": "every minute counts, not whole half hours",
+      "why": "Rounding 9h 34m down to 9h 30m is the working-day rule. HR asked for the full time.",
+      "given": { "in": "2026-12-27 08:26:00", "out": "2026-12-27 18:00:00", "shift": ["08:30:00", "17:30:00"] },
+      "then": 574
+    },
+    {
+      "name": "twenty minutes on a Sunday is twenty minutes",
+      "why": "The 30-minute minimum is there to ignore a slow walk to the gate after a shift. Somebody called in on a Sunday came in.",
+      "given": { "in": "2026-12-27 10:00:00", "out": "2026-12-27 10:20:00", "shift": ["08:30:00", "17:30:00"] },
+      "then": 20
+    },
+    {
+      "name": "a part-minute counts as a whole one",
+      "why": "Factor HR and the Total Hrs column both round 9:34:21 up to 9:35, and overtime beside it must not say 9:34.",
+      "given": { "in": "2026-12-27 08:26:23", "out": "2026-12-27 18:00:44", "shift": ["08:30:00", "17:30:00"] },
+      "then": 575
+    },
+    {
+      "name": "a night begun on Sunday is all overtime, the hours after midnight too",
+      "why": "A shift belongs to the day it started, so its Monday morning is Sunday's work.",
+      "given": { "in": "2026-12-27 20:30:00", "out": "2026-12-28 08:30:00", "shift": ["20:30:00", "08:30:00"] },
+      "then": 720
+    },
+    {
+      "name": "somebody with no shift on record is paid their Sunday the same",
+      "why": "No shift means no overtime on a working day because there is nothing to measure past. A Sunday is not measured against one.",
+      "given": { "in": "2026-12-27 09:00:00", "out": "2026-12-27 13:00:00", "shift": null },
+      "then": 240
+    },
+    {
+      "name": "a punch-in with no punch-out earns nothing yet",
+      "why": "The hours are not known, and overtime off a guess is pay off a guess. Correcting the day gives it its overtime.",
+      "given": { "in": "2026-12-27 08:30:00", "out": null, "shift": ["08:30:00", "17:30:00"] },
+      "then": 0
+    }
+  ]
+}
