@@ -27,6 +27,7 @@ lib/core/server_clock.dart  the site's clock, learned off every response's Date 
 lib/core/session.dart       the one connection, and the silent re-login behind it
 lib/services/api.dart       sign-in, and every read and write of the employee's own
 lib/services/admin_api.dart HR's reads — nothing but reads
+lib/ui/festive.dart         how each festival's wish is drawn
 lib/ui/brand.dart           the Manna orange and the pieces every screen is built from
 lib/screens/                sign in · role · employee shell · punch · month · leave · profile · payslip · settings
 lib/screens/admin/          HR shell · home · day · employees · leave requests · reports
@@ -34,12 +35,12 @@ lib/screens/admin/          HR shell · home · day · employees · leave reques
 
 ```bash
 flutter pub get
-flutter test          # 229 tests, no site and no phone needed
+flutter test          # 310 tests, no site and no phone needed
 flutter run           # a device or an emulator
 flutter build apk --release
 ```
 
-The APK is `com.mannagroup.manna_hr_app`, version 2.1.12, so it installs over
+The APK is `com.mannagroup.manna_hr_app`, version 2.1.15, so it installs over
 the employee app already on people's phones. **Uninstall Manna HR Admin**
 (`com.mannagroup.manna_hr_admin`) from HR's phones; nothing replaces it but
 this.
@@ -59,9 +60,19 @@ festivals by keeping the list. New Year's Day is wished too, list or not
 (2 December 2026). A Sunday is not an occasion; a festival that falls on one
 still is. When the list cannot be read, a short built-in list of fixed dates
 stands in (`kBuiltInFestivals`). The card sits under the Today card, so it never
-moves the punch button, and once closed it stays closed for that day and that
-login. Nobody sees anybody else's birthday, HR included. See `lib/core/wishes.dart`
+moves the punch button, and once closed it stays closed for that login until the
+app is next opened. Nobody sees anybody else's birthday, HR included. See `lib/core/wishes.dart`
 and `lib/screens/wish_card.dart`.
+
+**Each festival has its own colours and picture** (22 December 2026): Christmas's
+paper star, a pookalam, konna for Vishu, the chakra, diyas, the crescent, a
+nilavilakku for Navami and Vijayadashami, and so on — painted in `lib/ui/festive.dart`,
+chosen from the festival's name by `lookFor`. A name with no picture of its own
+gets the marigold garland, so a day HR adds is never plain. It comes on the day
+and goes with it, by itself. **Christmas and Onam come early**: from the 1st of the
+month they fall in until the day (`kMonthLong`), and give way for the day to a
+birthday or another festival. What falls over the card falls once; nothing falls
+on Good Friday, or on a phone set to reduce motion.
 
 ## HR's side only reads
 

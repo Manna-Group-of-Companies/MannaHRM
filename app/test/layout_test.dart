@@ -189,8 +189,11 @@ void main() {
   for (final e in sizes.entries) {
     testWidgets('every employee tab fits a ${e.key} (${e.value.width.toInt()} wide)', (t) async {
       await show(t, e.value, const EmployeeShell());
-      expect(find.text('This month'), findsOneWidget);
       await _shot(t, '${e.key}-1-home');
+      // A wish card can push it under the fold of the smallest phone — all of
+      // December, for Christmas — so it is scrolled to, not expected in view.
+      await t.scrollUntilVisible(find.text('This month'), 80, scrollable: find.byType(Scrollable).first);
+      expect(find.text('This month'), findsOneWidget);
       for (final (tab, name) in [('Attendance', 'attendance'), ('My leave', 'leave'), ('More', 'more')]) {
         await t.tap(find.text(tab).last);
         await t.pumpAndSettle();

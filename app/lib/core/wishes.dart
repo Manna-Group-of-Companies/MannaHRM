@@ -16,6 +16,26 @@ library;
 
 enum WishKind { birthday, festival }
 
+/// Which picture and colours a wish is drawn in — `ui/festive.dart` holds them.
+enum WishLook {
+  birthday,
+  christmas,
+  newYear,
+  onam,
+  vishu,
+  national,
+  deepavali,
+  eid,
+  goodFriday,
+  lamp,
+  mayDay,
+  gandhi,
+
+  /// Any festival with no picture of its own, so a day HR adds to the list
+  /// next year is still dressed for.
+  garland,
+}
+
 class Wish {
   const Wish({required this.kind, required this.title, this.festival = ''});
 
@@ -27,6 +47,33 @@ class Wish {
   /// The day's own name as the list has it — "Christmas" — or '' for a
   /// birthday.
   final String festival;
+
+  WishLook get look => kind == WishKind.birthday ? WishLook.birthday : lookFor(festival);
+}
+
+final _muslimFestival = RegExp(r'\b(e?id|ramzan|ramadan|ramadhan|bakri?d|milad|miladi|nabi|muharram|islamic|hijri)\b');
+
+/// The look of a festival, by the name on the Holiday List.
+///
+/// The Muslim festivals are read first, because "Islamic New Year" is not
+/// fireworks.
+WishLook lookFor(String festival) {
+  final n = festival.toLowerCase();
+  bool any(List<String> words) => words.any(n.contains);
+  if (_muslimFestival.hasMatch(n)) return WishLook.eid;
+  if (any(['christmas', 'xmas'])) return WishLook.christmas;
+  if (any(['good friday', 'maundy'])) return WishLook.goodFriday;
+  if (n.contains('new year')) return WishLook.newYear;
+  if (n.contains('onam')) return WishLook.onam;
+  if (n.contains('vishu')) return WishLook.vishu;
+  if (any(['republic', 'independence'])) return WishLook.national;
+  if (any(['deepavali', 'deepawali', 'diwali', 'divali'])) return WishLook.deepavali;
+  if (any(['navami', 'navam', 'dasami', 'dashami', 'dussehra', 'dasara', 'ayudha', 'pooja', 'puja', 'karthika'])) {
+    return WishLook.lamp;
+  }
+  if (any(['may day', 'labour', 'labor'])) return WishLook.mayDay;
+  if (n.contains('gandhi')) return WishLook.gandhi;
+  return WishLook.garland;
 }
 
 /// The line under every wish.
@@ -47,6 +94,10 @@ const kBuiltInFestivals = {
 
 /// Wished every year whatever the list says.
 const kAlwaysWished = {'01-01': "New Year's Day"};
+
+/// Wished from the 1st of the month they fall in until the day itself, not on
+/// the day alone (asked for 22 December 2026).
+const kMonthLong = {WishLook.christmas, WishLook.onam};
 
 /// A row on a Holiday List that is a day off and not an occasion: every Sunday
 /// on the group's list says "Sunday", and the site names a blank one
@@ -78,6 +129,9 @@ String festivalGreeting(String name) {
   final n = name.toLowerCase();
   if (n.contains('christmas')) return 'Merry Christmas';
   if (n.contains('good friday')) return 'A blessed Good Friday';
+  // Muharram is a month of mourning to many who keep it.
+  if (n.contains('muharram')) return 'A blessed Muharram';
+  if (RegExp(r'\b(e?id|ramzan|ramadan|ramadhan|bakri?d)\b').hasMatch(n)) return 'Eid Mubarak';
   if (n.contains('new year')) return 'Happy New Year';
   // "Onam - Uthradam" and "Onam - Thiruvonam" are both Onam to the person
   // being wished.
@@ -99,9 +153,11 @@ bool isBirthday(String? birthDate, String today) {
 }
 
 /// Everything to wish this person [today] (YYYY-MM-DD): their birthday first,
-/// then the day's festivals, each greeting once.
+/// then the day's festivals, each greeting once. A day with neither is wished
+/// the [kMonthLong] festival still to come this month, if there is one: another
+/// festival's own day — Independence Day in Onam's month — is never shared.
 ///
-/// [holidays] is the person's Holiday List as the site sends it
+/// [holidays] is the person's Holiday List for the month, as the site sends it
 /// (`holiday_date`, `description`); null means it could not be read, and then
 /// [kBuiltInFestivals] stands in. A list that *was* read is the whole answer:
 /// a day HR left off it is not wished, bar [kAlwaysWished].
@@ -128,12 +184,30 @@ List<Wish> wishesFor({
     ?kAlwaysWished[md],
   ];
   final said = <String>{};
-  for (final n in names) {
-    if (n.isEmpty) continue;
+  void wish(String n) {
+    if (n.isEmpty) return;
     final greeting = festivalGreeting(n);
     if (said.add(greeting)) out.add(Wish(kind: WishKind.festival, title: titled(greeting), festival: n));
   }
+
+  names.forEach(wish);
+  if (out.isEmpty) _comingThisMonth(today, holidays).forEach(wish);
   return out;
+}
+
+/// The [kMonthLong] festivals after [today] and in its month.
+List<String> _comingThisMonth(String today, List<Map<String, dynamic>>? holidays) {
+  final month = today.substring(0, 7);
+  final days = holidays == null
+      ? [for (final e in kBuiltInFestivals.entries) ('${today.substring(0, 4)}-${e.key}', e.value)]
+      : [for (final h in holidays) ('${h['holiday_date'] ?? ''}', festivalName('${h['description'] ?? ''}'))];
+  return [
+    for (final (date, name) in days)
+      if (date.startsWith(month) &&
+          date.substring(0, 10).compareTo(today.substring(0, 10)) > 0 &&
+          kMonthLong.contains(lookFor(name)))
+        name,
+  ];
 }
 
 (int, int, int)? _ymd(String? iso) {
