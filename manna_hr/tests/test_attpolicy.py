@@ -148,12 +148,25 @@ def test_overtime_under_the_minimum_is_none():
 	assert evaluate_day(POLICY, DAY, day("08:25", "17:20"))["ot_minutes"] == 0
 
 
-def test_a_sunday_worked_is_all_overtime_when_the_policy_says_so():
+def test_a_holiday_worked_is_all_overtime_when_the_policy_says_so():
 	got = evaluate_day(POLICY, DAY, day("09:00", "13:00", holiday=True))
 	assert got["ot_minutes"] == 240
 
 
-def test_a_sunday_earns_nothing_by_default():
+def test_a_sunday_is_time_in_to_time_out_whatever_the_policy_takes_off():
+	# POLICY takes a 30 m break, rounds to half hours and caps at 4 h.
+	worked = dict(day("08:26", "18:00", on="2026-12-27", holiday=True), is_week_off=True)
+	assert evaluate_day(POLICY, DAY, worked)["ot_minutes"] == 574
+	assert evaluate_day(dict(POLICY, holiday_work="Comp off", ot_enabled=0), DAY, worked)["ot_minutes"] == 574
+
+
+def test_a_short_sunday_keeps_its_overtime_though_the_hours_rule_marks_it_absent():
+	worked = dict(day("09:00", "11:00", on="2026-12-27", holiday=True), is_week_off=True)
+	got = evaluate_day(POLICY, DAY, worked)
+	assert got["status"] == ABSENT and got["ot_minutes"] == 120
+
+
+def test_a_holiday_earns_nothing_by_default():
 	assert overtime_minutes({"ot_enabled": 1}, None, 4.0, is_holiday=True) == 0
 
 

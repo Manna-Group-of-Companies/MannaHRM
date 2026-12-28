@@ -2,7 +2,7 @@ import { apiCreate, apiUpload, apiWrite, listAll } from "@/api/client";
 import { REG_DOCTYPE } from "@/api/load";
 import { getState, set } from "@/store";
 import { dmy, nowStamp } from "@/lib/format";
-import { OT_APPROVED, OT_REJECTED } from "@/lib/overtime";
+import { OT_APPROVED, OT_REJECTED, otLimitMinutes } from "@/lib/overtime";
 import { editPlan, nextDay } from "@/lib/punchedit";
 import { byMachine } from "@/lib/direction";
 import { needsOfficeApproval } from "@/lib/correctionscope";
@@ -232,10 +232,11 @@ async function saveTimes(emp, day, plan, reason, open, dt, user, ask) {
    a deleted row would bring the punches' OT straight back as pending on Daily
    Detail.
    --------------------------------------------------------------------------- */
-export async function saveOvertime(emp, day, hours, reason) {
+export async function saveOvertime(emp, day, hours, reason, weekOff = false) {
 	/* Six places: the OT clock has seconds, and two places is 36 of them. */
 	const h = Math.round(Number(hours) * 1e6) / 1e6;
-	if (!isFinite(h) || h < 0 || h > 16) return { ok: false, msg: "OT hours must be between 0 and 16." };
+	const limit = otLimitMinutes(weekOff) / 60;
+	if (!isFinite(h) || h < 0 || h > limit) return { ok: false, msg: `OT hours must be between 0 and ${limit}.` };
 	let rows;
 	try {
 		rows = await listAll("Employee Overtime", ["name", "hours"], [["employee", "=", emp.name], ["ot_date", "=", day]]);

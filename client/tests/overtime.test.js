@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoOtMinutes, otCounts, otDay, parseOtInput, shiftMinutes, OT_APPROVED, OT_PENDING, OT_REJECTED } from "@/lib/overtime";
+import { autoOtMinutes, otCounts, otDay, otLimitMinutes, parseOtInput, shiftMinutes, OT_APPROVED, OT_PENDING, OT_REJECTED } from "@/lib/overtime";
 import { dailyRows, monthRollup } from "@/lib/dailydetail";
 import { overtimeByDay } from "@/lib/roster";
 import { DDA_COLS, DDA_MONTH_COLS } from "@/data/attendance";
@@ -96,6 +96,57 @@ describe("Daily Detail: Overtime is approved, OT Pending is waiting", () => {
 			expect(cols.map((c) => c[0])).toContain("Overtime");
 			expect(cols.map((c) => c[0])).not.toContain("OT Pending");
 		}
+	});
+});
+
+describe("a Sunday worked is all overtime, once approved (28 Dec 2026)", () => {
+	const E = { name: "E1", employee_name: "A", default_shift: "Office", company: "C" };
+	const W = { Office: { start_time: "8:30:00", end_time: "17:30:00" } };
+	/* 27 December 2026 is a Sunday; 08:26 to 18:00 is 9:34. */
+	const base = { people: [E], from: "2026-12-27", to: "2026-12-27", windows: W, today: "2026-12-29",
+		attendance: [], leave: [], holidaysOf: () => [],
+		punches: [
+			{ employee: "E1", time: "2026-12-27 08:26:00", log_type: "IN" },
+			{ employee: "E1", time: "2026-12-27 18:00:00", log_type: "OUT" }] };
+	const site = { employee: "E1", attendance_date: "2026-12-27", docstatus: 1, status: "Present",
+		in_time: "2026-12-27 08:26:00", out_time: "2026-12-27 18:00:00", working_hours: 9.07 };
+
+	it("waits for approval, Time In to Time Out, and pays none of it before", () => {
+		const [r] = dailyRows(base).rows;
+		expect(r).toMatchObject({ statusText: "OT", otState: "pending", otPendingMin: 574, otMin: 0, ot: "" });
+	});
+
+	it("is paid once approved, and never once rejected", () => {
+		const row = { employee: "E1", ot_date: "2026-12-27" };
+		const paid = dailyRows({ ...base, overtime: [{ ...row, hours: 574 / 60, status: OT_APPROVED }] }).rows[0];
+		expect(paid).toMatchObject({ otState: "approved", otMin: 574, ot: "9:34", otPendingMin: 0 });
+		const no = dailyRows({ ...base, overtime: [{ ...row, hours: 0, status: OT_REJECTED }] }).rows[0];
+		expect(no).toMatchObject({ otState: "rejected", otMin: 0, otPendingMin: 0 });
+	});
+
+	it("is the whole stretch where hrms counted fewer hours, or the policy said nought", () => {
+		expect(dailyRows({ ...base, attendance: [site] }).rows[0].otPendingMin).toBe(574);
+		const judged = { ...site, custom_attendance_policy: "P", custom_punch_count: 2, custom_net_hours: 9.07, custom_ot_minutes: 0 };
+		expect(dailyRows({ ...base, attendance: [judged] }).rows[0].otPendingMin).toBe(574);
+	});
+
+	it("is not held down by a pending row the site made from the old rule", () => {
+		const overtime = [{ employee: "E1", ot_date: "2026-12-27", hours: 0.5, status: OT_PENDING }];
+		expect(dailyRows({ ...base, overtime }).rows[0].otPendingMin).toBe(574);
+		expect(otDay(overtime[0], 90)).toMatchObject({ pendingMin: 30 }); // a working day: the row's own
+	});
+
+	it("counts the person's own weekly off the same, and a festival on a working day as before", () => {
+		const tue = { ...base, from: "2026-12-29", to: "2026-12-29", today: "2026-12-31",
+			punches: base.punches.map((p) => ({ ...p, time: p.time.replace("12-27", "12-29") })) };
+		const on = (weekly_off) => dailyRows({ ...tue, holidaysOf: () => [{ holiday_date: "2026-12-29", weekly_off }] }).rows[0];
+		expect(on(1).otPendingMin).toBe(574);
+		expect(on(0).otPendingMin).toBe(30); // 0:34 past a nine-hour shift
+	});
+
+	it("may be a whole day, where a working day's overtime stops at sixteen hours", () => {
+		expect(otLimitMinutes(true)).toBe(24 * 60);
+		expect(otLimitMinutes(false)).toBe(16 * 60);
 	});
 });
 

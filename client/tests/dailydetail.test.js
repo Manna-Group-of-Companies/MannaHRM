@@ -82,8 +82,9 @@ describe("Daily Detail Attendance Report reads the whole range, not today's punc
 		expect(rows.map((r) => r.status)).toEqual(["Absent", "Weekly Off", "On Leave"]);
 	});
 
-	it("a worked Sunday prints OT, stays the week off to every count, and adds no OT hours", () => {
-		/* 6 September 2026 is a Sunday. HR, 8 December 2026: a word only. */
+	it("a worked Sunday prints OT, stays the week off to every count, and pays no OT until it is approved", () => {
+		/* 6 September 2026 is a Sunday. HR, 8 December 2026: a word only.
+		   Its hours wait as pending OT (28 December 2026, overtime.test.js). */
 		const { rows } = dailyRows({ ...base, from: "2026-09-05", to: "2026-09-07", today: "2026-09-08",
 			attendance: [{ employee: "E1", attendance_date: "2026-09-05", docstatus: 1, status: "Present" }],
 			punches: [

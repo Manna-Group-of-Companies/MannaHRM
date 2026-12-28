@@ -787,15 +787,22 @@ class Api {
     return _holidays(person, onNoSignal: onNoSignal);
   }
 
-  /// This person's Holiday List rows on [iso], for the day's wish
+  /// This person's Holiday List rows in the month [iso] is in, for the day's wish
   /// (`core/wishes.dart`). Null when there is no list to read — no signal, a
   /// refusal, or none on the record or the company — which is when the app's
   /// own short list of fixed days stands in. An empty list is a list that was
-  /// read and has nothing that day.
-  static Future<List<Map<String, dynamic>>?> holidaysOn(String iso) async {
+  /// read and has nothing that month.
+  ///
+  /// The whole month, because Christmas and Onam are wished from its first day —
+  /// and asked for the same way every day of it, so the copy kept on the phone
+  /// answers when there is no signal.
+  static Future<List<Map<String, dynamic>>?> holidaysInMonth(String iso) async {
+    final month = iso.substring(0, 7);
+    final first = '$month-01';
+    final last = isoDay(DateTime(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)) + 1, 0));
     try {
       final r = await Session.I.dio.get('/api/method/manna_hr.api.my_holidays',
-          queryParameters: {'from_date': iso, 'to_date': iso}, options: SavedReads.options);
+          queryParameters: {'from_date': first, 'to_date': last}, options: SavedReads.options);
       final m = (r.data is Map) ? r.data['message'] : null;
       if (r.statusCode == 200 && m is Map && m['holidays'] is List) {
         if ('${m['holiday_list'] ?? ''}'.isEmpty) return null;
@@ -810,7 +817,7 @@ class Api {
     // `_holidays` answers [] for a list it could not read as well as for no
     // list; neither is a list that says "nothing today".
     if (gone || rows.isEmpty) return null;
-    return rows.where((h) => '${h['holiday_date'] ?? ''}'.startsWith(iso)).toList();
+    return rows.where((h) => '${h['holiday_date'] ?? ''}'.startsWith(month)).toList();
   }
 
   static String _dayBefore(String iso) {

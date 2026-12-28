@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { decideOvertime } from "@/api/overtime";
 import { applyRebuild, previewRebuild, rebuildSummary } from "@/api/reprocess";
 import { DURATION_HEADS, durationWords, hm } from "@/lib/dailydetail";
-import { parseOtInput } from "@/lib/overtime";
+import { otLimitMinutes, parseOtInput } from "@/lib/overtime";
 import { workedIn } from "@/lib/deactivate";
 import { LocCell } from "@/components/PunchMap";
 import ReportForm, { Tiles, pickable } from "@/components/ReportForm";
@@ -336,7 +336,7 @@ function putOt(row) {
 
 /** Decide one day and say how it went on the form's message line. */
 async function otDecide(r, minutes, reason) {
-	const res = await decideOvertime(r.emp, r.date, { minutes, autoMin: r.otAutoMin, reason });
+	const res = await decideOvertime(r.emp, r.date, { minutes, autoMin: r.otAutoMin, reason, weekOff: r.weekOff });
 	if (res.ok && res.row) putOt(res.row);
 	patch("dda", { msg: res.msg });
 	return res.ok;
@@ -419,7 +419,7 @@ function OtDialog({ r, onClose }) {
 			foot={
 				<>
 					<button type="button" className="embtn" disabled={busy} onClick={() => save(0)}>Reject</button>
-					<button type="button" className="btn tpl" disabled={busy || mins == null || mins > 16 * 60} onClick={() => save(mins)}>
+					<button type="button" className="btn tpl" disabled={busy || mins == null || mins > otLimitMinutes(r.weekOff)} onClick={() => save(mins)}>
 						{busy ? "Saving…" : mins ? `Approve ${hm(mins)}` : "Save as no OT"}
 					</button>
 				</>

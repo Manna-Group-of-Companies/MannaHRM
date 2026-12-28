@@ -29,6 +29,14 @@ describe("overtime on the register", () => {
 		expect([b.otMin, b.otPendingMin]).toEqual([0, 0]);
 	});
 
+	it("a Sunday is overtime from Time In to Time Out, on the week off it still is", () => {
+		/* 8 November 2026 is a Sunday; the shift is twelve hours. */
+		const { rows, counts } = monthRoster({ ...base, punches: day("08", "08:26", "18:00"), overtime: [] });
+		const r = rows.find((x) => x.iso === "2026-11-08");
+		expect(r).toMatchObject({ weekOff: true, display: "weekoff", offWorked: true, otState: "pending", otPendingMin: 574, otMin: 0 });
+		expect(counts.otMin).toBe(0);
+	});
+
 	it("shows every minute past the shift by itself, even under the overtime minimum", () => {
 		const { rows } = monthRoster({ ...base, punches: day("03", "08:27", "20:34"), overtime: [] });
 		const r = rows.find((x) => x.iso === "2026-11-03");

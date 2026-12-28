@@ -213,7 +213,7 @@ function Editor({ start, onDone }) {
 						<Num id="ap-otr" label="Rounded down to (minutes)" value={p.ot_round_minutes} onChange={up("ot_round_minutes")} />
 						<Num id="ap-otmax" label="Most in a day (minutes)" value={p.ot_max_minutes} onChange={up("ot_max_minutes")}
 							hint="0 = no cap" />
-						<Pick id="ap-hol" label="Work on a weekly off or holiday" value={p.holiday_work} options={HOLIDAY}
+						<Pick id="ap-hol" label="Work on a holiday" value={p.holiday_work} options={HOLIDAY}
 							onChange={up("holiday_work")} />
 					</>
 				) : null}

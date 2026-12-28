@@ -14,6 +14,13 @@
    from 30 minutes, and in whole half hours. So an 8-hour worker who works a
    12-hour slot earns 4:00, and 12:20 on a 12-hour shift earns nothing.
 
+   **A Sunday worked is all overtime** (HR, 28 December 2026): Time In to Time
+   Out, every minute of it, with no shift taken off, no minimum and no half-hour
+   steps. It waits for approval like any other. The person's own weekly off
+   counts the same where their list has another day. A festival on a working day
+   does not: it keeps the rule above. The site's copy is
+   `week_off_minutes` in manna_hr/attpolicy.py.
+
    Pure: no store, no network.
    --------------------------------------------------------------------------- */
 
@@ -25,6 +32,12 @@ export const OT_REJECTED = "Rejected";
 export const OT_MIN_MINUTES = 30;
 /** And above it, counted in steps of this many minutes, rounded down. */
 export const OT_STEP_MINUTES = 30;
+
+/** The most OT one day can be given. Sixteen hours past a shift is a typing
+    mistake; a week off is overtime from the first minute, and a driver's trip
+    or a 24-hour shift begun on a Sunday can fill the day. The site's copy is in
+    the Employee Overtime controller. */
+export const otLimitMinutes = (weekOff) => (weekOff ? 24 : 16) * 60;
 
 /** Whether an Employee Overtime row is paid. A row with no status was entered
     before approval existed (or on a site without the field) — every one of
@@ -49,8 +62,12 @@ export function shiftMinutes(w) {
 /** The OT a day's work earns under the rule above: minutes beyond the shift,
     nothing under 30, then rounded down to a half hour. 0 when either figure is
     missing — a day with no known shift earns no automatic OT rather than a
-    guessed one. */
-export function autoOtMinutes(workMin, shiftMin) {
+    guessed one.
+
+    On a `weekOff` it is the whole of `workMin`, which must then be Time In to
+    Time Out; the shift is not asked for, so having none costs nobody a Sunday. */
+export function autoOtMinutes(workMin, shiftMin, weekOff = false) {
+	if (weekOff) return workMin > 0 ? Math.round(workMin) : 0;
 	if (!(workMin > 0) || !(shiftMin > 0)) return 0;
 	const extra = workMin - shiftMin;
 	if (extra < OT_MIN_MINUTES) return 0;
@@ -66,13 +83,18 @@ export function autoOtMinutes(workMin, shiftMin) {
                 hours) waits for approval and is not paid;
       ""        no OT at all.
 
-    `paidMin` is the only figure payroll may read. */
-export function otDay(row, autoMin) {
+    `paidMin` is the only figure payroll may read.
+
+    On a `weekOff` a pending row does not hold the figure down: one the site
+    made before Sundays were all overtime has only the hours past the shift, and
+    approving that would pay part of the day. A decided row stands. */
+export function otDay(row, autoMin, weekOff = false) {
 	if (row && otCounts(row)) {
 		return { state: "approved", paidMin: Math.round(Number(row.hours || 0) * 60), pendingMin: 0, autoMin, row };
 	}
 	if (row && row.status === OT_REJECTED) return { state: "rejected", paidMin: 0, pendingMin: 0, autoMin, row };
-	const pendingMin = row ? Math.round(Number(row.hours || 0) * 60) : autoMin;
+	const rowMin = row ? Math.round(Number(row.hours || 0) * 60) : 0;
+	const pendingMin = !row ? autoMin : weekOff ? Math.max(rowMin, autoMin) : rowMin;
 	return { state: pendingMin > 0 ? "pending" : "", paidMin: 0, pendingMin, autoMin, row: row || null };
 }
 

@@ -21,7 +21,7 @@
 
 import { getAttendanceRatio, isAutoPunch, ratioFromTimes } from "./attendanceratio.js";
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { OT_DAY, isSunday, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
+import { OT_DAY, isWeekOff, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
@@ -151,6 +151,9 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			if (joined && iso < joined) continue;
 			if (left && iso > left) continue;
 			const h = hol.get(iso);
+			/* Sunday is the week off — list or no list, punched or not (HR, 26
+			   November 2026); the punches stay on the row as In and Out. */
+			const weekOff = isWeekOff(iso, h);
 			if (dow.length && !dow.includes(d.getDay())) continue;
 			if (punch === "req" && h) continue;
 			if (punch === "not" && !h) continue;
@@ -195,9 +198,6 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 					hasPunchIn: Boolean(inAt), hasPunchOut: Boolean(outAt),
 					leaveStatus: l ? l.status : "", isHoliday: Boolean(h), isPastDay: iso < today,
 				});
-				/* Sunday is the week off — list or no list, punched or not (HR, 26
-				   November 2026); the punches stay on the row as In and Out. */
-				const weekOff = (h && h.weekly_off) || isSunday(iso);
 				status = weekOff ? "Weekly Off" : st === HOLIDAY ? h.description || "Holiday" : STATUS_WORD[st];
 				/* An OUT with no IN is still somebody who was there. */
 				if (!inAt && outAt && status === "Absent") status = "Out Only";
@@ -226,10 +226,15 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			const otR = otRow.get(e.name + "|" + iso);
 			/* A pair with no duration earns no automatic OT: its hours are not
 			   known, and OT off a guess is pay off a guess. Under a policy the
-			   site's own figure is the one, nought included. */
-			const auto = judged && a.custom_attendance_policy ? Number(a.custom_ot_minutes) || 0
+			   site's own figure is the one, nought included.
+
+			   A week off is Time In to Time Out whatever the policy or hrms made
+			   of the hours (HR, 28 December 2026) — the register's own figure, so
+			   the two screens cannot offer different OT for one Sunday. */
+			const auto = weekOff ? autoOtMinutes(spanMinutes(inAt, outAt) || 0, null, true)
+				: judged && a.custom_attendance_policy ? Number(a.custom_ot_minutes) || 0
 				: crossed ? 0 : autoOtMinutes(mins || 0, shiftMinutes(w));
-			const od = otDay(otR, auto);
+			const od = otDay(otR, auto, weekOff);
 			const ot = od.paidMin;
 			/* A Sunday worked reads OT (HR, 8 December 2026). `status` is not
 			   touched — the site's where it wrote the day, Weekly Off where it
@@ -281,7 +286,8 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				ratio: (byDay.get(e.name + "|" + iso) || []).some(isAutoPunch)
 					? getAttendanceRatio(byDay.get(e.name + "|" + iso))
 					: ratioFromTimes(inAt, outAt),
-				dayType: (h && h.weekly_off) || isSunday(iso) ? "weekoff" : h ? "holiday" : "",
+				weekOff,
+				dayType: weekOff ? "weekoff" : h ? "holiday" : "",
 				source,
 				punchedAbsent,
 				/* The policy's own words for the day, when it read it. */

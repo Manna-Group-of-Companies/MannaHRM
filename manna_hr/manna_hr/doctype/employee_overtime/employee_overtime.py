@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from manna_hr.attpolicy_site import is_week_off
+
 APPROVED = "Approved"
 REJECTED = "Rejected"
 
@@ -24,8 +26,11 @@ class EmployeeOvertime(Document):
 			# A row from before approval existed was HR's own entry.
 			self.status = APPROVED
 
-		if self.hours is None or self.hours < 0 or self.hours > 16:
-			frappe.throw(_("OT hours must be between 0 and 16."), title=_("Not an amount of overtime"))
+		# A Sunday is overtime from the first minute (HR, 28 December 2026), so a
+		# driver's trip begun on one can fill the day; past a shift, 16 is a typo.
+		limit = 24 if self.hours and self.hours > 16 and is_week_off(self.employee, self.ot_date) else 16
+		if self.hours is None or self.hours < 0 or self.hours > limit:
+			frappe.throw(_("OT hours must be between 0 and {0}.").format(limit), title=_("Not an amount of overtime"))
 		if self.get("status") == REJECTED:
 			# Rejected is no OT: whatever hours came with it are not paid.
 			self.hours = 0

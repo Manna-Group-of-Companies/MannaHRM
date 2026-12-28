@@ -490,7 +490,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 		   who punched on it — two or three companies work Sundays (HR, 26
 		   November 2026). Only what is shown changes: `status` is still the
 		   rule's answer, and the punches and times stay on the day. */
-		const weekOff = (h && h.weekly_off) || isSunday(iso);
+		const weekOff = isWeekOff(iso, h);
 		/* "1" or "1/2" (lib/attendanceratio.js). A past day with only a
 		   punch-in, or only a punch-out, is Absent to the rule and to payroll
 		   (HR, 17 November 2026), but this register draws it ½ and counts it
@@ -515,6 +515,7 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			/* A worked Sunday reads OT, and is still counted as the week off
 			   it is — see `workedOffDay`. */
 			offWorked: workedOffDay(iso, h, status === PRESENT),
+			weekOff,
 			shift: dayShift,
 			assigned: Boolean(asg),
 			inAt,
@@ -532,16 +533,17 @@ export function monthRoster({ ym, punches, leave, holidays, corrections, shift, 
 			/* Overtime the punches earned and nobody has decided yet (asked for
 			   21 Nov 2026: shown and approved here, not only on Daily Detail).
 			   Same rule as Daily Detail's (lib/overtime.js); never paid until
-			   approved. */
+			   approved. A Sunday is all of it, Time In to Time Out (HR, 28
+			   December 2026). */
 			...(() => {
 				const mm = dayMinutes(inAt, outAt, dayWindow);
-				const auto = autoOtMinutes(mm.workMin || 0, shiftMinutes(dayWindow));
-				const od = otOf(otAny.get(iso) || null, auto);
+				const auto = autoOtMinutes(mm.workMin || 0, shiftMinutes(dayWindow), weekOff);
+				const od = otOf(otAny.get(iso) || null, auto, weekOff);
 				/* Every minute past the shift's own length, shown on every day by
 				   itself (asked for 21 Nov 2026) — before the 30-minute minimum
 				   and the half-hour rounding that decide what may be paid. */
 				const len = shiftMinutes(dayWindow);
-				const extra = len && mm.workMin > len ? mm.workMin - len : 0;
+				const extra = weekOff ? auto : len && mm.workMin > len ? mm.workMin - len : 0;
 				return { otPendingMin: od.pendingMin, otAutoMin: auto, otState: od.state, otExtraMin: extra };
 			})(),
 			/* Every punch of the day, so a row that looks wrong can be opened
@@ -648,6 +650,12 @@ export function isSunday(iso) {
 	return !Number.isNaN(d.getTime()) && d.getDay() === 0;
 }
 
+/** Whether a day is the week off: a Sunday, list or no list, or a weekly off on
+    the person's own list.
+    @param {string} iso
+    @param {object} [holiday] the day's Holiday List row, if it has one */
+export const isWeekOff = (iso, holiday) => isSunday(iso) || Boolean(holiday && Number(holiday.weekly_off));
+
 /** What a worked Sunday prints, on every screen and file. */
 export const OT_DAY = "OT";
 
@@ -656,9 +664,10 @@ export const OT_DAY = "OT";
  *
  * **A word and nothing else.** Since 26 November 2026 a punched Sunday is
  * still the week off, with its times kept; this only says OT where that said
- * WO. The day is counted as it was, and it adds no OT hours — those are the
- * approved Employee Overtime rows (lib/overtime.js). So this is asked beside
- * the day's status, never instead of it.
+ * WO. The day is counted as it was, and the word adds no OT hours: its hours,
+ * Time In to Time Out, wait as pending OT and are paid once approved
+ * (lib/overtime.js, HR, 28 December 2026). So this is asked beside the day's
+ * status, never instead of it.
  *
  * A weekly off on the person's own list counts the same, for a list whose
  * off day is not Sunday. A half day or a lone punch is not OT: it keeps the
@@ -669,5 +678,5 @@ export const OT_DAY = "OT";
  * @param {boolean} worked   a full day: both punches, or Present on the site
  */
 export function workedOffDay(iso, holiday, worked) {
-	return Boolean(worked) && (isSunday(iso) || Boolean(holiday && Number(holiday.weekly_off)));
+	return Boolean(worked) && isWeekOff(iso, holiday);
 }

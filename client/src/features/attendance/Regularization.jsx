@@ -13,6 +13,7 @@ import { RATIO_HALF } from "@/lib/attendanceratio";
 import { OT_STATE, REGISTER_CODE, ROSTER_STATES, daysOf, minutesText, monthRegister, monthRoster, registerCode, spanHours, stateOf } from "@/lib/roster";
 import { loadRegGrid, loadRegMonth, loadShiftWindows, shiftLabel } from "@/api/attendance";
 import { decideOvertime } from "@/api/overtime";
+import { otLimitMinutes } from "@/lib/overtime";
 import { editPlan, endsNextDay, nextDay, outDayFor, spanMinutes } from "@/lib/punchedit";
 import { CORRECTION_REASONS, PICK_REASON, correctionReason } from "@/lib/correctionreasons";
 import { Desk, Modal, Note, Scroll } from "@/components/ui";
@@ -233,7 +234,7 @@ function OtPending({ emp, r, onDone, onEdit }) {
 	const [busy, setBusy] = useState(false);
 	const decide = async (minutes) => {
 		setBusy(true);
-		const res = await decideOvertime(emp, r.iso, { minutes, autoMin: r.otAutoMin });
+		const res = await decideOvertime(emp, r.iso, { minutes, autoMin: r.otAutoMin, weekOff: r.weekOff });
 		setBusy(false);
 		if (!res.ok) { window.alert(res.msg); return; }
 		onDone();
@@ -434,7 +435,7 @@ function dayChanges(f, base) {
 	return { times, ot, any: times || ot };
 }
 
-const otBadText = (v) => !(otSeconds(v) >= 0 && otSeconds(v) <= 16 * 3600);
+const otBadText = (v, limit) => !(otSeconds(v) >= 0 && otSeconds(v) <= limit);
 
 /** Frappe's own ceiling on an upload unless the site raises it. Said before
     anything is saved, rather than after the time went in without the file. */
@@ -478,7 +479,7 @@ function startForm(pick) {
  * The attachment goes on the correction the times make, or — with no time
  * changed — on the one the day already has (`attachTo`).
  */
-async function saveDay(emp, iso, f, base, attachTo) {
+async function saveDay(emp, iso, f, base, attachTo, weekOff) {
 	const c = dayChanges(f, base);
 	const reason = correctionReason(f.reason, f.remarks);
 	const makes = c.times && Boolean(f.in || f.out);
@@ -490,7 +491,7 @@ async function saveDay(emp, iso, f, base, attachTo) {
 	}
 	if (f.file && !makes && attachTo) said.push(await attachFile(f.file, attachTo));
 	if (c.ot) {
-		const r = await saveOvertime(emp, iso, otSeconds(f.ot) / 3600, reason);
+		const r = await saveOvertime(emp, iso, otSeconds(f.ot) / 3600, reason, weekOff);
 		if (!r.ok) return { ok: false, msg: said.concat(r.msg).join(" ") };
 		said.push(r.msg);
 	}
@@ -531,7 +532,9 @@ function DayPopup({ pick, onClose, onDone }) {
 	   themselves are read again on Save. */
 	const shape = c.times ? editPlan(iso, [], f) : null;
 	const why = shape ? shape.why : "";
-	const otBad = otBadText(f.ot);
+	/* A Sunday is overtime from the first minute, so it may hold more. */
+	const otMost = otLimitMinutes(pick.weekOff) * 60;
+	const otBad = otBadText(f.ot, otMost);
 	const focus = pick.focus || "in";
 
 	/* An attachment needs a correction to sit on: the one these times make, or
@@ -567,7 +570,7 @@ function DayPopup({ pick, onClose, onDone }) {
 		setMsg("");
 		/* The shift says whether the day is a night, so the night before's
 		   leaving on this date is left alone (lib/punchedit.js `ownPunches`). */
-		const res = await saveDay(pick.emp, iso, { ...f, night: endsNextDay(pick.window) }, base, attachTo);
+		const res = await saveDay(pick.emp, iso, { ...f, night: endsNextDay(pick.window) }, base, attachTo, pick.weekOff);
 		setBusy(false);
 		if (res.ok) onDone(res.msg);
 		else setMsg(res.msg);
@@ -676,7 +679,7 @@ function DayPopup({ pick, onClose, onDone }) {
 							) : null}
 						</div>
 						{/* Overtime HR grants for this day — the only OT the reports show. */}
-						{field("ot", "OT hours", { className: "rtime rot", step: "1", title: "OT as hours:minutes:seconds, up to 16:00:00" })}
+						{field("ot", "OT hours", { className: "rtime rot", step: "1", title: `OT as hours:minutes:seconds, up to ${otText(otMost)}` })}
 					</div>
 
 					{/* Whenever Save is grey, the popup says why. A grey button with no
@@ -695,7 +698,7 @@ function DayPopup({ pick, onClose, onDone }) {
 					) : null}
 					{fileBad ? <p className="rnote bad">An attachment goes on a correction — change Punch In or Punch Out to save it with one.</p> : null}
 					{tooBig ? <p className="rnote bad">The attachment is over {MAX_ATTACH_MB} MB, which the site refuses.</p> : null}
-					{otBad ? <p className="rnote bad">OT is hours, minutes and seconds up to 16:00:00, e.g. 01:30:00.</p> : null}
+					{otBad ? <p className="rnote bad">OT is hours, minutes and seconds up to {otText(otMost)}, e.g. 01:30:00.</p> : null}
 					{msg ? <p className="rnote bad" role="alert">{msg}</p> : null}
 				</div>
 			}
@@ -836,7 +839,7 @@ function RegGrid({ s, cyc, onPick }) {
 																	/* The day's own shift — a dated one where it has one. */
 																	shift: shiftLabel(d.shift, s.shiftWindows),
 																	window: (s.shiftWindows || {})[d.shift] || null,
-																	ot: otText(d.otSec),
+																	ot: otText(d.otSec), weekOff: d.weekOff,
 																})}>
 																{registerCode(d) || "·"}
 															</button>
@@ -1019,7 +1022,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 									window: (s.shiftWindows || {})[r.shift] || null,
 									/* The figure the cell shows: approved, else pending, else
 									   the minutes past the shift — edited from there. */
-									ot: otText(r.otSec || (r.otPendingMin || r.otExtraMin || 0) * 60),
+									ot: otText(r.otSec || (r.otPendingMin || r.otExtraMin || 0) * 60), weekOff: r.weekOff,
 								}) : null} />
 						))}
 					</tbody>

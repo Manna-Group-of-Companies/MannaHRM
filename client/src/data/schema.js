@@ -1753,7 +1753,7 @@ export const SCHEMA = {
 				name: "auto_hours",
 				label: "Auto OT Hours (from punches)",
 				kind: "readonly",
-				hint: "What the punches made of the day when it was decided: time worked beyond the shift's length, counted from 30 minutes and in half hours. OT Hours is what was approved, which may differ."
+				hint: "What the punches made of the day when it was decided: time worked beyond the shift's length, counted from 30 minutes and in half hours; on a Sunday or weekly off, all of it, Time In to Time Out. OT Hours is what was approved, which may differ."
 			},
 			{
 				name: "reason",
@@ -2680,14 +2680,15 @@ export const SCHEMA = {
 			},
 			{
 				name: "holiday_work",
-				label: "Work on a Weekly Off or Holiday",
+				label: "Work on a Holiday",
 				kind: "select",
 				choices: [
 					"Nothing",
 					"Overtime",
 					"Comp off"
 				],
-				def: "Nothing"
+				def: "Nothing",
+				hint: "A festival on a working day. A Sunday or weekly off worked is always overtime, Time In to Time Out, pending until approved."
 			}
 		]
 	},

@@ -8,7 +8,8 @@ Four places it acts, none of them writing a day by hand (CLAUDE.md §5):
    gives. Written onto the row hrms is making, before it is submitted.
 2. **`Attendance` submit** (`on_attendance_submit`) — overtime the policy
    counts becomes a *pending* `Employee Overtime` row, which HR approves or
-   rejects on Daily Detail as before (18 Nov 2026).
+   rejects on Attendance Regularization. A Sunday's is all of it, policy or no
+   policy (`attpolicy.week_off_minutes`, HR, 28 December 2026).
 3. **Saving a policy** (`push_to_shifts`) — its thresholds and grace go onto
    the Shift Types it names, so hrms's own reading agrees with it.
 4. **Nightly** (`settle`) — each open month is counted again. A day whose
@@ -136,6 +137,7 @@ def _judge(doc):
 			"prior_lates": int(prior[0] or 0),
 			"prior_earlies": int(prior[1] or 0),
 			"is_holiday": _is_holiday(doc.employee, on),
+			"is_week_off": is_week_off(doc.employee, on),
 		},
 	)
 	doc.custom_attendance_policy = policy.name if policy else None
@@ -194,6 +196,21 @@ def _is_holiday(employee, on):
 		return False
 
 
+def is_week_off(employee, on):
+	"""A Sunday, list or no list (weekoff.py), or a weekly off on the person's
+	own list. The dashboard's copy is `isWeekOff` in client/src/lib/roster.js."""
+	on = getdate(on)
+	if on.weekday() == 6:
+		return True
+	from erpnext.setup.doctype.employee.employee import is_holiday
+
+	try:
+		return bool(is_holiday(employee, on, raise_exception=False)
+			and not is_holiday(employee, on, raise_exception=False, only_non_weekly=True))
+	except Exception:
+		return False
+
+
 # ------------------------------------------------------------- overtime ---
 
 
@@ -231,7 +248,8 @@ def _overtime(doc, minutes):
 		"hours": hours,
 		"auto_hours": hours,
 		"status": "Pending Approval",
-		"reason": "{0} {1}.".format(OT_MARK, doc.get("custom_attendance_policy") or ""),
+		# A Sunday has overtime with no policy at all, and then none is named.
+		"reason": " ".join(filter(None, [OT_MARK, doc.get("custom_attendance_policy")])) + ".",
 	}).insert(ignore_permissions=True)
 
 

@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isRealCoordinate, metresBetween } from "../src/lib/geo.js";
+import { autoOtMinutes, shiftMinutes } from "../src/lib/overtime.js";
+import { dayMinutes } from "../src/lib/roster.js";
 import { resolveDayStatus } from "../src/lib/rules.js";
 
 /* ---------------------------------------------------------------------------
@@ -39,6 +41,7 @@ const load = (name) =>
 
 const dayStatus = load("day_status.json");
 const geo = load("geo.json");
+const weekOffOt = load("week_off_ot.json");
 
 describe("shared: where one person stood on one day", () => {
 	for (const c of dayStatus.cases) {
@@ -53,6 +56,16 @@ describe("shared: where one person stood on one day", () => {
 			/* The `why` goes into the failure, because a name alone still leaves
 			   the next reader deciding which implementation is the wrong one. */
 			expect(got, c.why).toBe(c.then);
+		});
+	}
+});
+
+describe("shared: the overtime a Sunday or weekly off earns", () => {
+	for (const c of weekOffOt.cases) {
+		it(c.name, () => {
+			const w = c.given.shift && { start_time: c.given.shift[0], end_time: c.given.shift[1] };
+			const { workMin } = dayMinutes(c.given.in, c.given.out, w);
+			expect(autoOtMinutes(workMin, shiftMinutes(w), true), c.why).toBe(c.then);
 		});
 	}
 });
