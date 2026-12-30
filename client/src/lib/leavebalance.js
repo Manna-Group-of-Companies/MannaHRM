@@ -147,6 +147,25 @@ export function monthLeave(ledger, applications, ym) {
 	return out;
 }
 
+/** One month of leave per person, every leave type together (or the one asked
+    for), for the Leave Report: `available` at the month's end and `taken` in
+    it. monthLeave added up, so it is Leave Monthly Availed's own figures.
+
+    Somebody never allocated any has `available` null: a day of Leave Without
+    Pay is taken, and there was no balance for it to come out of. */
+export function monthByPerson(ledger, applications, ym, type = "") {
+	const out = new Map();
+	for (const [k, m] of monthLeave(ledger, applications, ym)) {
+		const [employee, t] = k.split("\0");
+		if (type && t !== type) continue;
+		const cur = out.get(employee) || { available: null, taken: 0 };
+		if (m.available != null) cur.available = (cur.available || 0) + m.available;
+		cur.taken += m.availed;
+		out.set(employee, cur);
+	}
+	return out;
+}
+
 /** The export's colours, by column — the same pale set the attendance exports
     paint with (lib/fills.js), so a green cell means the same good news in
     either file. Files only: the screen is drawn in the palette's roles, and a

@@ -65,7 +65,7 @@ const sheetOf = (title, sub, cols, rows) => ({
 });
 
 /** CSV, Excel and PDF of one table, off the one column list the table draws. */
-export function Csv({ name, cols, rows, title, sub }) {
+export function Csv({ name, cols, rows, title, sub, note }) {
 	const cellsOf = (r) => cols.map((c) => { const v = c[1](r); return v == null ? "" : v; });
 	return (
 		<>
@@ -74,12 +74,12 @@ export function Csv({ name, cols, rows, title, sub }) {
 				Export CSV
 			</button>
 			<ExportButtons name={name} disabled={!rows.length}
-				sheets={() => [{ title, sub, head: cols.map((c) => c[0]), rows: rows.map(cellsOf) }]} />
+				sheets={() => [{ title, sub, note, head: cols.map((c) => c[0]), rows: rows.map(cellsOf) }]} />
 		</>
 	);
 }
 
-function Table({ cols, rows, keyOf }) {
+export function Table({ cols, rows, keyOf }) {
 	return (
 		<Scroll>
 			<table>

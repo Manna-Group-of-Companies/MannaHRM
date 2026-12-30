@@ -571,6 +571,11 @@ existing `Attendance Log` history should be migrated is still open.
   December 2026, or any From and To (`DaysByPerson` in `RangeReports.jsx`):
   each person's present and half days, or absent days, counted by Monthly
   Summary's own rows; the one day is under Day wise.
+- **Leave Report** (asked for by HR, 30 December 2026): Reports → Leave Report,
+  one row a person for a month — Emp Code, Name, Available Leave, Leave Taken —
+  every leave type together or one. Available is what is left at the month's
+  end; it is Leave Monthly Availed's own figures added up (`monthByPerson` in
+  `client/src/lib/leavebalance.js`), so the two cannot disagree.
 - **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a

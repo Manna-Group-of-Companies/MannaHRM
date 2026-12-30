@@ -26,6 +26,7 @@ import MonthlyBasic from "@/features/attendance/MonthlyBasic";
 import MonthlySummary from "@/features/attendance/MonthlySummary";
 import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
 import ShiftCheck from "@/features/attendance/ShiftCheck";
+import LeaveReport from "@/features/leave/LeaveReport";
 import { allowedFor } from "@/data/menus";
 import { ATT_TILES, REPORT_PAGES, REPORT_TILES } from "@/data/reportpages";
 
@@ -472,6 +473,7 @@ export default function Reports() {
 		if (!attTilesFor(s.user, s.admin).some((t) => t[0] === k)) return <Tiles />;
 		return <Opened title={att[1]}><Page /></Opened>;
 	}
+	if (k === "leave") return <Opened title="Leave Report"><LeaveReport /></Opened>;
 	if (k === "all") return <Opened title="All reports"><ReportsHub /></Opened>;
 	if (k === "onboarding") return <div className="repopen"><div className="kit k-enter"><Boarding on /></div><NewJoining /></div>;
 	const body = k === "headcount" ? <Headcount /> : k === "offboarding" ? <Boarding on={false} />
