@@ -1,7 +1,9 @@
 /* ---------------------------------------------------------------------------
    Monthly Summary Attendance — one row per person per month, in the columns HR
-   asked for on 30 December 2026: Emp Code, Name, Shift, In, Out, Present Days,
-   Absent Days, CL, HD, OT, WH, HO and Actual Time.
+   asked for on 30 December 2026: Emp Code, Name, Shift In, Shift Out, Present
+   Days, Absent Days, CL, HD, OT, WH, HO and Actual Time. The shift is its time
+   alone: its name was a column for a morning, too long to read in one, and HR
+   had it taken off.
 
    Built on `dailyRows` — the same one row per person per day that Daily Detail
    and Monthly Basic both read — so this report cannot disagree with either
@@ -71,7 +73,7 @@ function casualLeaveOn(iso, leaveRows) {
 	return halfDayOn(l, iso) ? 0.5 : 1;
 }
 
-/** The shift a month's row is headed by: the one most of the days they punched
+/** The shift whose time a month's row gives: the one most of the days they punched
     were on, since a dated shift can run the whole month over a default nobody
     changed. Their default when it ties, and when nothing was punched. */
 function monthShift(rows, own) {
@@ -125,8 +127,7 @@ export function monthlySummaryRows({ people, from, to, attendance, punches, leav
 			actualMs += r.ms || 0;
 		}
 
-		const shift = monthShift(rows, e.default_shift);
-		const shiftWindow = (windows || {})[shift] || {};
+		const shiftWindow = (windows || {})[monthShift(rows, e.default_shift)] || {};
 		const dayMin = shiftDayMinutes(e.default_shift, windows);
 		const payableDays = P + HD * 0.5;
 		const standardMin = dayMin != null ? Math.round(dayMin * payableDays) : null;
@@ -135,9 +136,6 @@ export function monthlySummaryRows({ people, from, to, attendance, punches, leav
 
 		out.push({
 			emp: e,
-			/* Without a window written into the name: some disagree with the one
-			   the site runs (see shiftLabel), and In and Out are beside it. */
-			shift: shift.replace(/\s*\([^()]*\)$/, ""),
 			shiftIn: clockOf(shiftWindow.start_time),
 			shiftOut: clockOf(shiftWindow.end_time),
 			P, AB, CL, HD, WH, HO,

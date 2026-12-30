@@ -15,7 +15,7 @@ import { Empty, Scroll } from "@/components/ui";
    are MS_COLS in lib/xlsx.js, so the screen, the Excel and the PDF are one list. */
 
 /** The columns drawn in the figures' face. */
-const MONO = new Set(["Emp Code", "In", "Out", "OT", "Actual Time"]);
+const MONO = new Set(["Emp Code", "Shift In", "Shift Out", "OT", "Actual Time"]);
 
 function defaultRange() {
 	const now = new Date();
