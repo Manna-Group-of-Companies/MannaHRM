@@ -75,6 +75,13 @@ describe("the files", () => {
 		expect(values).toContainEqual(["MR002", "Beena", 1]);
 	}, SLOW);
 
+	it("leaves a heading room for the filter's arrow, which hid the end of Absent Days", async () => {
+		await sheetsXlsx([{ title: "Absent Report", head: ["Emp Code", "Absent Days"], rows: [["MR002", 1]] }], "r.xlsx");
+		const wb = new (await import("exceljs")).default.Workbook();
+		await wb.xlsx.load(await bytes(blobs[0]));
+		expect(wb.worksheets[0].getColumn(2).width).toBeGreaterThanOrEqual("Absent Days".length + 4);
+	}, SLOW);
+
 	it("writes a PDF that is a PDF", async () => {
 		await sheetsPdf([SHEET, SHEET], "r.pdf");
 		expect(blobs).toHaveLength(1);

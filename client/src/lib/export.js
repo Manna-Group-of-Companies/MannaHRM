@@ -201,9 +201,10 @@ export async function sheetsXlsx(sheets, name) {
 		banner(`Generated ${stamp()} from Manna HR.`, { italic: true, size: 8, color: { argb: "FF808080" } });
 
 		/* Widths off the content, capped: a long address should wrap rather than
-		   push every column after it off the page. */
+		   push every column after it off the page. A heading is given room for the
+		   filter's arrow, which sits on top of its last letters. */
 		sh.head.forEach((h, i) => {
-			let w = String(h).length;
+			let w = String(h).length + 3;
 			for (const r of sh.rows) w = Math.max(w, String(r[i] ?? "").length);
 			ws.getColumn(i + 1).width = Math.min(Math.max(w + 2, 8), 45);
 		});

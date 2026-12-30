@@ -336,11 +336,11 @@ const PRESENT_COLS = WHO.concat([
 	["Half Days", (r) => r.HD, "num"],
 	["Actual Time", (r) => r.actualHours, "mono"],
 ]);
-const ABSENT_COLS = WHO.concat([
-	["Designation", (r) => r.emp.designation || ""],
-	["Company", (r) => r.emp.company || ""],
+/* Who, and their company: HR had the department, designation and machine code
+   taken off the Absent Report (30 December 2026). */
+const ABSENT_WHO = WHO.slice(0, 2).concat([["Company", (r) => r.emp.company || ""]]);
+const ABSENT_COLS = ABSENT_WHO.concat([
 	["Absent Days", (r) => r.AB, "num"],
-	["Machine Code", (r) => r.emp.attendance_device_id || "", "mono"],
 ]);
 
 /** Everybody with a day or a half day present in the dates. */
@@ -414,12 +414,9 @@ export function PresentReport() {
 	);
 }
 
-const ABSENT_DAY_COLS = WHO.concat([
-	["Designation", (r) => r.emp.designation || ""],
-	["Company", (r) => r.emp.company || ""],
+const ABSENT_DAY_COLS = ABSENT_WHO.concat([
 	["Shift", (r) => r.shift],
 	["Status", (r) => r.status],
-	["Machine Code", (r) => r.emp.attendance_device_id || "", "mono"],
 ]);
 
 function AbsentDay() {

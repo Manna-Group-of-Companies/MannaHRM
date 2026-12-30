@@ -7,6 +7,7 @@ import * as exporter from "@/lib/export";
 import { AbsentReport, PresentReport, absentRowsFrom, absentSheet, presentRowsFrom, presentSheet } from "@/features/attendance/RangeReports";
 import { ATT_REPORTS, runReport } from "@/features/attendance/reportrun";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
+import { todayIso } from "@/lib/format";
 import { onBooksDuring } from "@/lib/scope";
 import { set, store } from "@/store";
 import { loadedState } from "./fixture";
@@ -91,11 +92,11 @@ describe("the month's absences", () => {
 	});
 
 	it("is_headed_by_its_name_in_the_file", () => {
-		const { rows } = absentRowsFrom(site([E("A", { attendance_device_id: "77" })], presentBut("A", "2026-09-01")), FROM, TO);
+		const { rows } = absentRowsFrom(site([E("A")], presentBut("A", "2026-09-01")), FROM, TO);
 		const sh = absentSheet(rows, FROM, TO);
 		expect([sh.title, sh.sub]).toEqual(["Absent Report", "September 2026"]);
-		expect(sh.head).toEqual(["Emp Code", "Name", "Department", "Designation", "Company", "Absent Days", "Machine Code"]);
-		expect(sh.rows[0].slice(5)).toEqual([1, "77"]);
+		expect(sh.head).toEqual(["Emp Code", "Name", "Company", "Absent Days"]);
+		expect(sh.rows[0][3]).toBe(1);
 	});
 });
 
@@ -169,7 +170,7 @@ describe("the page and the file", () => {
 
 	it("Absent_opens_month_wise_counts_the_dates_picked_and_still_has_one_day", async () => {
 		read(() => Promise.resolve(presentBut("HR-EMP-00001", "2026-09-01", "2026-09-02", "2026-09-22")));
-		const anand = () => [...document.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("Anand Raghavan")).children[5].textContent;
+		const anand = () => [...document.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("Anand Raghavan")).children[3].textContent;
 		await open(AbsentReport);
 		expect(anand()).toBe("3");
 		await act(async () => { fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-15" } }); });
@@ -179,6 +180,17 @@ describe("the page and the file", () => {
 		await settle();
 		expect(screen.getByLabelText("Date")).toBeTruthy();
 		expect(screen.queryByLabelText("Month")).toBeNull();
+	});
+
+	it("Absent_has_no_department_designation_or_machine_code_by_month_or_by_day", async () => {
+		const today = todayIso();
+		read(() => Promise.resolve([...presentBut("HR-EMP-00001", "2026-09-01"), A("HR-EMP-00001", today, "Absent")]));
+		const heads = () => [...document.querySelectorAll("thead th")].map((h) => h.textContent);
+		await open(AbsentReport);
+		expect(heads()).toEqual(["Emp Code", "Name", "Company", "Absent Days"]);
+		await act(async () => { fireEvent.change(screen.getByLabelText("Show"), { target: { value: "day" } }); });
+		await settle();
+		expect(heads()).toEqual(["Emp Code", "Name", "Company", "Shift", "Status"]);
 	});
 
 	it("a_refused_read_is_never_drawn_as_nobody_absent_by_month_or_by_day", async () => {
@@ -199,6 +211,6 @@ describe("the page and the file", () => {
 		await runReport("absent", "Excel", { from: FROM, to: TO });
 		const [sheet] = file.mock.calls[0][0];
 		expect(sheet.title).toBe("Absent Report");
-		expect(sheet.rows.find((r) => r[1] === "Anand Raghavan")[5]).toBe(1);
+		expect(sheet.rows.find((r) => r[1] === "Anand Raghavan")[3]).toBe(1);
 	});
 });
