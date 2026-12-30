@@ -1,0 +1,528 @@
+{
+  "rule": "Whose punches do not match the shift on record",
+  "implementations": [
+    "manna_hr/shiftcheck.py :: mismatches",
+    "client/src/lib/shiftcheck.js :: mismatches"
+  ],
+  "why": "HR, 30 December 2026. The site's daily notification names people and the dashboard's Shift Check lists their days. The two must be the same people, or HR opens a list that does not hold the name it was sent.",
+  "windows": {
+    "Day 12h": [
+      "08:30:00",
+      "20:30:00"
+    ],
+    "Night 12h": [
+      "20:30:00",
+      "08:30:00"
+    ],
+    "Day 8h": [
+      "8:30:00",
+      "17:00:00"
+    ],
+    "Evening 8h": [
+      "17:00:00",
+      "1:00:00"
+    ],
+    "Late day": [
+      "14:00:00",
+      "22:00:00"
+    ],
+    "22 hours": [
+      "10:00:00",
+      "08:00:00"
+    ],
+    "Night 8h": [
+      "20:30:00",
+      "04:30:00"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a day worked on a night shift is named",
+      "why": "Manna Rubber Products, Monday 28 December 2026: in at 08:30 and out at 20:30 on a night nobody had ended. The day read 0 hours and nothing said so.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:31:00",
+          "2026-12-28 20:33:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": null
+          }
+        ]
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Night 12h",
+          "worked": "day",
+          "in": "2026-12-28 08:31:00",
+          "out": "2026-12-28 20:33:00"
+        }
+      ]
+    },
+    {
+      "name": "a night worked on a day shift is named, on the day it started",
+      "why": "Manna Treads, 28 December 2026: two nights on a day shift. Each belongs to the evening it began, which is the date HR gives the night shift for.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:31:00",
+          "2026-12-29 20:31:00",
+          "2026-12-30 08:32:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 8h",
+        "assigned": []
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-28 20:31:00",
+          "out": "2026-12-29 08:31:00"
+        },
+        {
+          "date": "2026-12-29",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-29 20:31:00",
+          "out": "2026-12-30 08:32:00"
+        }
+      ]
+    },
+    {
+      "name": "a week of days on a day shift is nothing to tell",
+      "why": "The ordinary week. The same clock times as a week of nights, so only the two ends say which it is.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:28:00",
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:27:00",
+          "2026-12-29 20:33:00",
+          "2026-12-30 08:29:00",
+          "2026-12-30 20:30:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "a week of nights on a night shift is nothing to tell",
+      "why": "The other ordinary week, and it is the night HR gave for the dates that is read, not the day shift on the record.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:28:00",
+          "2026-12-29 08:31:00",
+          "2026-12-29 20:27:00",
+          "2026-12-30 08:33:00",
+          "2026-12-30 20:29:00",
+          "2026-12-31 08:30:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-28",
+            "end_date": "2026-12-30"
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "the shift on record is the dated one for the day the work began",
+      "why": "A night that ended on the 26th has nothing to do with the 28th: the default day shift is back, and the day worked on it matches.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:31:00",
+          "2026-12-28 20:33:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-26"
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "a night out at 01:00 is a night",
+      "why": "The 17:00 to 01:00 shift. A punch just after midnight is somebody leaving, never a morning's arrival.",
+      "given": {
+        "punches": [
+          "2026-12-28 16:58:00",
+          "2026-12-29 01:00:00",
+          "2026-12-29 01:02:00",
+          "2026-12-29 16:57:00",
+          "2026-12-30 01:01:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 8h",
+        "assigned": []
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-28 16:58:00",
+          "out": "2026-12-29 01:02:00"
+        },
+        {
+          "date": "2026-12-29",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-29 16:57:00",
+          "out": "2026-12-30 01:01:00"
+        }
+      ]
+    },
+    {
+      "name": "a day that ran past midnight is still a day",
+      "why": "In at 08:30 and out at 00:40 with overtime. The punch after midnight is the end of a day here, not of a night.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:30:00",
+          "2026-12-29 00:40:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 8h",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "a missed punch is not a wrong shift",
+      "why": "Morning, evening, morning, and the last evening forgotten. The two ends disagree, so nothing is said: the MSP Report has this one.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:30:00",
+          "2026-12-28 20:30:00",
+          "2026-12-29 08:30:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": null
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "gone home at half past six and back at half past nine is not a night",
+      "why": "An office worker who missed the morning's punch and the next evening's. Fifteen hours is the evening at home, and nobody works a night that long.",
+      "given": {
+        "punches": [
+          "2026-12-28 18:34:00",
+          "2026-12-29 09:40:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 8h",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "a long day of overtime is still a day",
+      "why": "Manna Rubber Products, 28 December 2026: in at 05:58 and out at 20:38 on a night nobody had ended. A limit that suits a night would have left this person out.",
+      "given": {
+        "punches": [
+          "2026-12-28 05:58:00",
+          "2026-12-28 20:38:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": null
+          }
+        ]
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Night 12h",
+          "worked": "day",
+          "in": "2026-12-28 05:58:00",
+          "out": "2026-12-28 20:38:00"
+        }
+      ]
+    },
+    {
+      "name": "sixteen hours between two nights is not a day",
+      "why": "On the 20:30 to 04:30 night with two punches missed. Out at 04:31 and in at 20:29 is the day at home.",
+      "given": {
+        "punches": [
+          "2026-12-28 04:31:00",
+          "2026-12-28 20:29:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Night 8h",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "a long first night among ordinary ones is still a night",
+      "why": "The Sunday change of shift starts at 17:00 and ends at 08:30. It is the run's average that is judged, not each night.",
+      "given": {
+        "punches": [
+          "2026-12-27 17:02:00",
+          "2026-12-28 08:28:00",
+          "2026-12-28 20:32:00",
+          "2026-12-29 08:25:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": []
+      },
+      "then": [
+        {
+          "date": "2026-12-27",
+          "shift": "Day 12h",
+          "worked": "night",
+          "in": "2026-12-27 17:02:00",
+          "out": "2026-12-28 08:28:00"
+        },
+        {
+          "date": "2026-12-28",
+          "shift": "Day 12h",
+          "worked": "night",
+          "in": "2026-12-28 20:32:00",
+          "out": "2026-12-29 08:25:00"
+        }
+      ]
+    },
+    {
+      "name": "somebody still at work is read by how the run began",
+      "why": "The 30th, 09:40: two nights done, and nothing yet says whether they come back tonight. The run began on an evening after a day off, which is enough.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:31:00",
+          "2026-12-29 20:31:00",
+          "2026-12-30 08:32:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2026-12-30 09:40:00",
+        "default": "Day 8h",
+        "assigned": []
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-28 20:31:00",
+          "out": "2026-12-29 08:31:00"
+        },
+        {
+          "date": "2026-12-29",
+          "shift": "Day 8h",
+          "worked": "night",
+          "in": "2026-12-29 20:31:00",
+          "out": "2026-12-30 08:32:00"
+        }
+      ]
+    },
+    {
+      "name": "a day not finished yet is not named",
+      "why": "In at 08:30 and it is noon. There is no leaving to pair it with, and a warning that comes and goes teaches HR to ignore it.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:31:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2026-12-28 12:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": null
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "a run cut off by the start of the read is judged by its other end",
+      "why": "The first punch read is a night worker's 08:30 leaving. Taken for an arrival it would call every night after it a day.",
+      "given": {
+        "punches": [
+          "2026-12-20 08:30:00",
+          "2026-12-20 20:30:00",
+          "2026-12-21 08:31:00",
+          "2026-12-21 20:29:00",
+          "2026-12-22 08:32:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-10",
+            "end_date": null
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "a run with neither end in view says nothing",
+      "why": "It could be either, and naming everybody who works seven days a week would bury the ones who are really on the wrong shift.",
+      "given": {
+        "punches": [
+          "2026-12-20 08:30:00",
+          "2026-12-20 20:30:00",
+          "2026-12-21 08:31:00",
+          "2026-12-21 20:29:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2026-12-22 06:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-10",
+            "end_date": null
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "two shifts on one day, and either being right is enough",
+      "why": "A day and a night both dated over the same day. The one they worked is there.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:31:00",
+          "2026-12-28 20:33:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Day 12h",
+            "start_date": "2026-12-28",
+            "end_date": "2026-12-28"
+          },
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-28",
+            "end_date": "2026-12-28"
+          }
+        ]
+      },
+      "then": []
+    },
+    {
+      "name": "a 22-hour shift is never named",
+      "why": "Manna Tyre Retreads: in at 10:00 and out at 08:00. It starts and ends in the morning and is neither a day nor a night.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:31:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "22 hours",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "a shift from two in the afternoon is never named",
+      "why": "14:00 to 22:00 is not a morning's arrival nor a night's, so there is nothing to hold the punches against.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:31:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Late day",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "nobody is named with no shift on record",
+      "why": "Somebody new with no working time yet. That is a different thing to put right, and this rule has nothing to compare.",
+      "given": {
+        "punches": [
+          "2026-12-28 20:31:00",
+          "2026-12-29 08:31:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "",
+        "assigned": []
+      },
+      "then": []
+    },
+    {
+      "name": "out and back in for lunch is one day",
+      "why": "Four punches. The two at midday are neither the arrival nor the leaving.",
+      "given": {
+        "punches": [
+          "2026-12-28 08:31:00",
+          "2026-12-28 13:02:00",
+          "2026-12-28 13:31:00",
+          "2026-12-28 17:04:00"
+        ],
+        "from": "2026-12-20 00:00:00",
+        "to": "2027-01-04 00:00:00",
+        "default": "Day 12h",
+        "assigned": [
+          {
+            "shift_type": "Night 12h",
+            "start_date": "2026-12-20",
+            "end_date": null
+          }
+        ]
+      },
+      "then": [
+        {
+          "date": "2026-12-28",
+          "shift": "Night 12h",
+          "worked": "day",
+          "in": "2026-12-28 08:31:00",
+          "out": "2026-12-28 17:04:00"
+        }
+      ]
+    }
+  ]
+}

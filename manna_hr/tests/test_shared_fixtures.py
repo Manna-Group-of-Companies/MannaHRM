@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from manna_hr import attpolicy  # noqa: E402
 from manna_hr import geo  # noqa: E402
 from manna_hr import rules  # noqa: E402
+from manna_hr import shiftcheck  # noqa: E402
 
 FIXTURES = os.path.join(
 	os.path.dirname(__file__), "..", "..", "shared", "fixtures"
@@ -44,6 +45,7 @@ def _load(name):
 DAY_STATUS = _load("day_status.json")
 GEO = _load("geo.json")
 WEEK_OFF_OT = _load("week_off_ot.json")
+SHIFT_CHECK = _load("shift_check.json")
 
 
 def _ids(cases):
@@ -99,12 +101,23 @@ def test_shared_week_off_overtime_case(case):
 	assert got["ot_minutes"] == case["then"], case["why"]
 
 
+@pytest.mark.parametrize(
+	"case", SHIFT_CHECK["cases"], ids=_ids(SHIFT_CHECK["cases"])
+)
+def test_shared_shift_check_case(case):
+	given = case["given"]
+	got = shiftcheck.mismatches(
+		given["punches"], given["from"], given["to"], given["assigned"], given["default"], SHIFT_CHECK["windows"],
+	)
+	assert [{k: str(v) for k, v in row.items()} for row in got] == case["then"], case["why"]
+
+
 def test_every_shared_case_says_why_it_exists():
 	# `shared/README.md` makes this a rule of the directory: a case named
 	# `case_7` teaches nothing when it fails at midnight, and the sentence is
 	# the point. Asserted rather than trusted, because the next person adding a
 	# case will be in a hurry.
-	for group in (DAY_STATUS["cases"], GEO["distances"], GEO["coordinates"], WEEK_OFF_OT["cases"]):
+	for group in (DAY_STATUS["cases"], GEO["distances"], GEO["coordinates"], WEEK_OFF_OT["cases"], SHIFT_CHECK["cases"]):
 		for case in group:
 			assert case.get("name"), "every case is named"
 			assert case.get("why"), "every case says why: {0}".format(case.get("name"))

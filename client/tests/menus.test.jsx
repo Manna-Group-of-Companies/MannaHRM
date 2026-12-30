@@ -16,11 +16,11 @@ const MRP = "mannarubber@gmail.com";
 describe("the Manna Rubber Products login's Attendance menu", () => {
 	beforeEach(() => resetStore());
 
-	it("is exactly the register, In Out, Monthly, OT, Daily, Absent, Weekly and Manage Shift, in that order", () => {
+	it("is exactly the register, In Out, Monthly, OT, Daily, Absent, Weekly, Manage Shift and Shift Check, in that order", () => {
 		const tabs = tabsFor("attendance", MODULES.attendance.tabs, MRP);
 		expect(tabs.map((t) => t[1])).toEqual([
 			"Employee Attendance Regularization", "In Out Activities Report", "Monthly Basic Attendance", "OT Report",
-			"Daily Detail Attendance Report", "Absent Report", "Weekly Report", "Manage Shift",
+			"Daily Detail Attendance Report", "Absent Report", "Weekly Report", "Manage Shift", "Shift Check",
 		]);
 	});
 

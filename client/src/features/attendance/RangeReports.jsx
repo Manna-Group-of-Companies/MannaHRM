@@ -65,7 +65,7 @@ const sheetOf = (title, sub, cols, rows) => ({
 });
 
 /** CSV, Excel and PDF of one table, off the one column list the table draws. */
-function Csv({ name, cols, rows, title, sub }) {
+export function Csv({ name, cols, rows, title, sub }) {
 	const cellsOf = (r) => cols.map((c) => { const v = c[1](r); return v == null ? "" : v; });
 	return (
 		<>
@@ -99,13 +99,13 @@ function Table({ cols, rows, keyOf }) {
 	);
 }
 
-const WHO = [
+export const WHO = [
 	["Emp Code", (r) => r.emp.employee_number || r.emp.name, "mono"],
 	["Name", (r) => r.emp.employee_name || ""],
 	["Department", (r) => tidyDept(r.emp.department)],
 ];
 
-function Legend({ ico, title, n, extra }) {
+export function Legend({ ico, title, n, extra }) {
 	return (
 		<div className="legend">
 			<b className="font-display">{ico} {title}</b>

@@ -239,6 +239,19 @@ over once HR gives another, unless HR ticks "Back to the earlier ongoing shift
 after this"; one with its own end date keeps its own dates
 (`client/src/lib/shiftsplice.js`). It was not the bridge.
 
+**HR is told when punches and shift do not match** (30 December 2026), because
+nothing said so while those eight days read 0 hours: days worked on a night
+shift, or nights on a day shift. Reports → Shift Check lists them, the front
+page counts the last seven days, and `shiftcheck_site.warn` sends each HR login
+one notification a day naming its own companies' people — once deployed. **It
+changes no shift**; Assign shift there is HR's own dialog, opened on that
+person and those days. One punch cannot tell a 12-hour day from a 12-hour night,
+so the rule reads runs of punches by their two ends, and says nothing where
+they disagree (a missed punch, the MSP Report's). `manna_hr/shiftcheck.py` and
+`client/src/lib/shiftcheck.js`, held together by
+`shared/fixtures/shift_check.json`. Its first run found thirteen people at Manna
+Treads that week, most of them on nights with a day shift on record.
+
 **The bridge must never clear a device's log.** `pyzk` offers
 `clear_attendance()` and every tutorial calls it. The device's memory is the
 last copy of a punch that failed to deliver. The ADMS server has its own version

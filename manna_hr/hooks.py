@@ -404,6 +404,10 @@ scheduler_events = {
 		# punch at all, and every day of theirs reads Absent: five people on
 		# 27 November 2026. HR is told each day until it is fixed.
 		"manna_hr.adms_site.warn_cannot_punch",
+		# Somebody working days on a night shift, or nights on a day shift, has
+		# every punch on the site and days that read 0 hours: eight people at
+		# Manna Rubber Products on 28 December 2026, and nothing said so.
+		"manna_hr.shiftcheck_site.warn",
 	],
 }
 

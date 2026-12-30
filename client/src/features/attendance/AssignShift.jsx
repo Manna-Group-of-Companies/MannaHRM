@@ -11,12 +11,16 @@ import { Modal, Scroll } from "@/components/ui";
    shift, and each is given it. The rule is lib/bulkshift.js; the writes are
    api/shiftassign.js, the same ones a person's month makes. */
 
-export default function AssignShift({ onClose }) {
+/** `start` opens it on somebody: found by the search, ticked, and their dates
+    filled in. Shift Check does; the shift is always left for HR to choose. The
+    search is part of it, because a tick on somebody far down the list is one
+    nobody sees before pressing Assign. */
+export default function AssignShift({ onClose, start }) {
 	const s = useApp();
-	const [q, setQ] = useState("");
+	const [q, setQ] = useState(start?.q || "");
 	const [dept, setDept] = useState("");
-	const [picked, setPicked] = useState(() => new Set());
-	const [form, setForm] = useState({ shift: "", mode: "dates", from: todayIso(), to: "", back: false });
+	const [picked, setPicked] = useState(() => new Set(start?.picked));
+	const [form, setForm] = useState({ shift: "", mode: "dates", from: start?.from || todayIso(), to: start?.to || "", back: false });
 	const [step, setStep] = useState(0);
 	const [done, setDone] = useState(null);
 	const [problem, setProblem] = useState("");

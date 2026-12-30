@@ -25,6 +25,7 @@ import DailyDetail from "@/features/attendance/DailyDetail";
 import MonthlyBasic from "@/features/attendance/MonthlyBasic";
 import MonthlySummary from "@/features/attendance/MonthlySummary";
 import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import ShiftCheck from "@/features/attendance/ShiftCheck";
 import { allowedFor } from "@/data/menus";
 import { ATT_TILES, REPORT_PAGES, REPORT_TILES } from "@/data/reportpages";
 
@@ -405,7 +406,7 @@ const ATT_PAGE = {
 	inout: InOut, daily: DailyDetail, monthly: MonthlyBasic, summary: MonthlySummary,
 	present: PresentReport, absent: AbsentReport, msp: MspReport,
 	iocount: report("attendance", "iocount"), shiftrep: report("attendance", "shiftrep"),
-	ot: OtReport, weekly: WeeklyReport,
+	ot: OtReport, weekly: WeeklyReport, shiftcheck: ShiftCheck,
 };
 
 

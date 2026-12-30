@@ -31,8 +31,10 @@ export const ATT_TILES = [
 	["shiftrep", "Employee Shift Report", "Each person's shift.", "clock"],
 	["ot", "OT Report", "Overtime in a range.", "timer"],
 	["weekly", "Weekly Report", "A week at a glance, day by day.", "calendar"],
+	/* 30 December 2026: not one HR named then, so after theirs. */
+	["shiftcheck", "Shift Check", "Punches that do not match the shift.", "clock"],
 ];
 
-/** Every page Reports opens from a box: the attendance eleven, the
+/** Every page Reports opens from a box: the attendance ones, the
     reference's own and All reports. The registry gives each an address. */
 export const REPORT_PAGES = [...ATT_TILES.map((t) => t[0]), ...REPORT_TILES.map((t) => t[0]).filter((k) => k !== "balance"), "all"];

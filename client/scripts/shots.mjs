@@ -71,7 +71,10 @@ const CHECKINS = [
 	["ci5", "HR-EMP-00007", `${today} 07:58:00`, "IN"],
 	["ci6", "HR-EMP-00007", `${today} 16:40:00`, "OUT"],
 	["ci7", "HR-EMP-00008", `${today} 09:31:00`, "IN"],
-].map(([name, employee, time, log_type], i) => ({ name, employee, time, log_type, creation: time,
+	/* A night worked on the General shift: Shift Check's row, and the front page's strip. */
+	["ci12", "HR-EMP-00004", `${ago(3)} 20:58:00`, "IN"],
+	["ci13", "HR-EMP-00004", `${ago(2)} 06:05:00`, "OUT"],
+].map(([name, employee, time, log_type], i) => ({ name, employee, time, log_type, creation: time, skip_auto_attendance: 0,
 	/* One machine off each road, so Settings → Machines has a last punch to show. */
 	device_id: i % 2 ? "BIO-NCD8250800688" : "BIO-MRP-GATE1" }))
 	/* Two phone punches, so the Location column is drawn with something in it:
@@ -278,6 +281,9 @@ const PAGES = [
 	["attendance", "/attendance", "the correction queue"],
 	["attendance-inout", "/attendance/inout", "In / Out activity"],
 	["attendance-daily", "/attendance/daily", "Daily Detail — one row per person per day, one table"],
+	["shift-check", "/reports/shiftcheck", "Reports → Shift Check — punches that do not match the shift"],
+	["shift-check-assign", "/reports/shiftcheck", "Shift Check → Assign shift, on that person and those days", "Assign shift to Priya Nair",
+		(p) => p.keyboard.press("Escape")],
 	["leave", "/leave", "Apply Leave"],
 	["leave-balances", "/leave/balances", "Leave Balance Report — assigned, availed, balance"],
 	["leave-monthly", "/leave/monthly", "Leave Monthly Availed — brought in, earned, taken, available"],

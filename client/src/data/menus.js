@@ -38,7 +38,9 @@ export const USER_MENUS = {
 	"mannarubber@gmail.com": {
 		/* Manage Shift added 16 October 2026, asked for: Assign shift is there,
 		   and the four company logins give their own people shifts. */
-		attendance: ["overview", "inout", "monthly", "ot", "daily", "absent", "weekly", "shifts"],
+		attendance: ["overview", "inout", "monthly", "ot", "daily", "absent", "weekly", "shifts",
+			/* 30 December 2026: this company is why the page exists. */
+			"shiftcheck"],
 		employees: COMPANY_EMPLOYEES,
 		payroll: COMPANY_PAYROLL,
 	},

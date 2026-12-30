@@ -17,11 +17,12 @@ import Link from "@/routes/Link";
 import { navigate } from "@/routes/router";
 import { loadSeparations } from "@/api/load";
 import { loadHome, loadAttendanceMonths } from "@/api/home";
+import { checkRange, loadShiftCheck, peopleIn, shiftCheckRows } from "@/api/shiftcheck";
 import { attention, birthdaysOn, greeting, stateSegments, tableRows, tiles, typeBand } from "@/lib/home";
 import { tidyDept, todayIso } from "@/lib/format";
 import { saveLayout } from "@/lib/homelayout";
 import { groupsFor, shown } from "@/data/nav";
-import { employeesLocked } from "@/data/menus";
+import { allowedFor, employeesLocked } from "@/data/menus";
 import { openEmployee } from "@/features/employees/openEmployee";
 import KitIcon from "@/components/kit/KitIcon";
 import KitAvatar from "@/components/kit/KitAvatar";
@@ -99,6 +100,32 @@ function Attention({ s, home }) {
 				))}
 			</p>
 			<Link section={a.go.section} subtab={a.go.subtab} className="k-btn k-btn-ink k-btn-sm">{a.go.label}</Link>
+		</div>
+	);
+}
+
+/** Whether this login is shown Shift Check at all — its attendance menu's
+    answer, as on Reports. */
+const checksShifts = (s) => {
+	const only = allowedFor("attendance", s.user, s.admin);
+	return Boolean(s.admin) && (!only || only.includes("shiftcheck"));
+};
+
+/** People whose punches do not match their shift, on a strip of its own: in
+    the one above, the button goes to whatever is waiting first, and on most
+    mornings that is leave. */
+function WrongShifts({ s }) {
+	const { from, to } = checkRange();
+	/* Two weeks of everybody's punches, so not worked out again on every draw. */
+	const n = useMemo(() => peopleIn(shiftCheckRows(s, from, to).rows),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[s.shiftCheck, s.shiftWindows, s.shiftWindowState, s.employees, s.company, from, to]);
+	if (!n || !checksShifts(s)) return null;
+	return (
+		<div className="k-alert k-anim" style={stagger(1)}>
+			<span className="k-a-ic"><KitIcon name="clock" size={18} stroke={2} /></span>
+			<p><b>{n} {n === 1 ? "person" : "people"}</b> whose punches do not match their shift</p>
+			<Link section="reports" subtab="shiftcheck" className="k-btn k-btn-ink k-btn-sm">Shift Check</Link>
 		</div>
 	);
 }
@@ -318,6 +345,12 @@ export default function Home() {
 
 	useEffect(() => { void loadSeparations(); }, []);
 	useEffect(() => { if (s.connState === "live") void loadHome(company); }, [company, s.connState]);
+	const checks = checksShifts(s);
+	useEffect(() => {
+		if (s.connState !== "live" || !checks) return;
+		const { from, to } = checkRange();
+		void loadShiftCheck(from, to);
+	}, [s.connState, checks]);
 	useEffect(() => { if (s.connState === "live") void loadAttendanceMonths(company, range); }, [company, range, s.connState]);
 	/* The reference's arrival: the blocks rise in, once. */
 	useEffect(() => {
@@ -403,6 +436,7 @@ export default function Home() {
 					))}
 				</div>
 				<Attention s={s} home={home} />
+				<WrongShifts s={s} />
 				<div className="k-v2-mid">
 					<TotalCard segments={segments} i={2} />
 					<div className="k-card k-anim" style={stagger(3)}>
@@ -449,6 +483,7 @@ export default function Home() {
 				</div>
 			</PageHead>
 			<Attention s={s} home={home} />
+			<WrongShifts s={s} />
 			<div className="k-card k-dash-top k-anim" style={stagger(2)}>
 				<div className="k-stat-grid">
 					{stats.map((t) => (

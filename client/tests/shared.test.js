@@ -6,6 +6,7 @@ import { isRealCoordinate, metresBetween } from "../src/lib/geo.js";
 import { autoOtMinutes, shiftMinutes } from "../src/lib/overtime.js";
 import { dayMinutes } from "../src/lib/roster.js";
 import { resolveDayStatus } from "../src/lib/rules.js";
+import { mismatches } from "../src/lib/shiftcheck.js";
 
 /* ---------------------------------------------------------------------------
    The rules that exist twice, asserted from one file.
@@ -42,6 +43,7 @@ const load = (name) =>
 const dayStatus = load("day_status.json");
 const geo = load("geo.json");
 const weekOffOt = load("week_off_ot.json");
+const shiftCheck = load("shift_check.json");
 
 describe("shared: where one person stood on one day", () => {
 	for (const c of dayStatus.cases) {
@@ -70,6 +72,19 @@ describe("shared: the overtime a Sunday or weekly off earns", () => {
 	}
 });
 
+describe("shared: whose punches do not match their shift", () => {
+	const windows = Object.fromEntries(Object.entries(shiftCheck.windows)
+		.map(([n, [start_time, end_time]]) => [n, { start_time, end_time }]));
+	for (const c of shiftCheck.cases) {
+		it(c.name, () => {
+			expect(mismatches({
+				times: c.given.punches, readFrom: c.given.from, readTo: c.given.to,
+				assignments: c.given.assigned, defaultShift: c.given.default, windows,
+			}), c.why).toEqual(c.then);
+		});
+	}
+});
+
 describe("shared: how far apart two points are", () => {
 	for (const c of geo.distances) {
 		it(c.name, () => {
@@ -92,7 +107,7 @@ it("every shared case says why it exists", () => {
 	   `case_7` teaches nothing when it fails at midnight, and the sentence is
 	   the point. Asserted rather than trusted, because the next person adding a
 	   case will be in a hurry. */
-	for (const group of [dayStatus.cases, geo.distances, geo.coordinates]) {
+	for (const group of [dayStatus.cases, geo.distances, geo.coordinates, shiftCheck.cases]) {
 		for (const c of group) {
 			expect(c.name).toBeTruthy();
 			expect(c.why, `unexplained case: ${c.name}`).toBeTruthy();

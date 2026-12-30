@@ -47,6 +47,7 @@ import EmployeeAttendance from "@/features/attendance/EmployeeAttendance";
 import AttendanceSettings from "@/features/attendance/AttendanceSettings";
 import AttendancePolicy from "@/features/attendance/AttendancePolicy";
 import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import ShiftCheck from "@/features/attendance/ShiftCheck";
 import SubmitAttendance from "@/features/attendance/SubmitAttendance";
 import InOut from "@/features/attendance/InOut";
 import AppPunches from "@/features/attendance/AppPunches";
@@ -209,6 +210,8 @@ const TABS = {
 		   A third, asked for 21 Sep 2026: the phone app's own punches, sliced out
 		   of In Out Activities Report rather than read as a second query. */
 		["ot", "OT Report"], ["weekly", "Weekly Report"],
+		/* Asked for 30 Dec 2026, and on Reports like the rest. */
+		["shiftcheck", "Shift Check"],
 		["app", "App Punches"], ...managedTabs("attendance"), ["all", "All"]],
 	/* Factor HR's own Leave menu, captured 29 Aug 2026 — three items where
 	   Attendance has eight, which is the finding rather than a gap on our side.
@@ -322,7 +325,7 @@ const PAGES = {
 		/* Absent reads the day it is asked about; the spec version read today's
 		   punches whatever date was picked. Present is month wise. */
 		present: PresentReport, absent: AbsentReport,
-		ot: OtReport, weekly: WeeklyReport,
+		ot: OtReport, weekly: WeeklyReport, shiftcheck: ShiftCheck,
 		msp: MspReport, iocount: report("attendance", "iocount"),
 		shiftrep: report("attendance", "shiftrep"), headcount: report("attendance", "headcount"),
 		app: AppPunches,
