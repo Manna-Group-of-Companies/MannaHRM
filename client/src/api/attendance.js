@@ -301,6 +301,23 @@ const DDA_ATT_POLICY = DDA_ATT_FIELDS.concat(["custom_attendance_policy", "custo
 	"custom_early_minutes", "custom_net_hours", "custom_ot_minutes", "custom_punch_count",
 	"custom_missed_punch", "custom_penalty", "custom_exceptions", "custom_policy_note"]);
 
+/** The dated shifts that touch a range, into `datedShifts`. A day the shift job
+    has not reached yet — today, above all — has no shift written on it, and
+    measured against the default somebody given another shift for the date reads
+    as late for it. */
+export async function loadDatedShifts(from, to) {
+	if (!from || !to || to < from) return;
+	const key = `${from}|${to}`;
+	const cur = getState().datedShifts;
+	if (cur.key === key && cur.state && !cur.err) return;
+	set({ datedShifts: { key, state: "loading", err: "", rows: [] } });
+	const rows = await listAll("Shift Assignment", ASG_FIELDS,
+		[["docstatus", "=", 1], ["status", "=", "Active"], ["start_date", "<=", to]], 1000).catch(() => null);
+	if (getState().datedShifts.key !== key) return;
+	set({ datedShifts: { key, state: "ok", err: rows ? "" : "The site would not answer for dated shifts.",
+		rows: (rows || []).filter((r) => !r.end_date || String(r.end_date) >= from) } });
+}
+
 export async function loadDda(from, to, emp, force) {
 	if (!from || !to || to < from) return;
 	const key = `${from}|${to}|${emp || ""}`;

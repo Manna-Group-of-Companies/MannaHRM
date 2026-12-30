@@ -573,9 +573,21 @@ existing `Attendance Log` history should be migrated is still open.
   Summary's own rows; the one day is under Day wise.
 - **Leave Report** (asked for by HR, 30 December 2026): Reports → Leave Report,
   one row a person for a month — Emp Code, Name, Available Leave, Leave Taken —
-  every leave type together or one. Available is what is left at the month's
-  end; it is Leave Monthly Availed's own figures added up (`monthByPerson` in
-  `client/src/lib/leavebalance.js`), so the two cannot disagree.
+  of Casual Leave, or another type picked, or all. **Available is what they had
+  for the month, before what they took** (HR, the same day: two had and two
+  taken read 0), which is Leave Monthly Availed's Brought Fwd + Earned
+  (`monthByPerson` in `client/src/lib/leavebalance.js`); that page has what is
+  left.
+- **Late Coming and Early Going Report** (asked for by HR, 30 December 2026):
+  Reports → the box after Absent, month wise (days and time per person) or day
+  wise (each day's punches), both kinds or one. The minutes are Daily Detail's;
+  `client/src/lib/lateearly.js` decides which days count, and leaves off a week
+  off (a Sunday worked is all overtime), a day of approved leave, a leaving with
+  one punch and a shift that has not ended — so it can read lower than the
+  register's Late and Early, which count those. A day the site has not written
+  yet is measured on the shift HR gave for the date (`loadDatedShifts`), not the
+  default. People with no shift time are counted on the page: nobody can say
+  whether they were late.
 - **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a

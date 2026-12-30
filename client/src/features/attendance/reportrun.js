@@ -18,10 +18,11 @@ import { getState } from "@/store";
 import { listAll } from "@/api/client";
 import { loadHolidayDates } from "@/api/load";
 import { shiftReportSheet } from "@/lib/fhreport";
-import { loadDda, loadShiftWindows } from "@/api/attendance";
+import { loadDatedShifts, loadDda, loadShiftWindows } from "@/api/attendance";
 import { sheetsPdf, sheetsXlsx } from "@/lib/export";
 import { askText, reportFor, reportInput, specSheet } from "@/data/reports";
 import { dmy, fmt, monthStart, todayIso } from "@/lib/format";
+import { lateRowsFrom, lateSheets } from "@/features/attendance/LateEarly";
 import { absentRowsFrom, absentSheet, mspSheet, otSheet, presentRowsFrom, presentSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
 import { readDayInput } from "@/features/attendance/dayinput";
 import { ddaDownload } from "@/features/attendance/DailyDetail";
@@ -36,6 +37,7 @@ export const ATT_REPORTS = [
 	["summary", "Monthly Summary Attendance", "range"],
 	["present", "Present Report", "range"],
 	["absent", "Absent Report", "range"],
+	["late", "Late Coming and Early Going Report", "range"],
 	["msp", "MSP Report", "range"],
 	["iocount", "In / Out Count Report", "day"],
 	/* A range since 17 November 2026: Factor HR's has a column per day. */
@@ -97,6 +99,8 @@ export async function runReport(key, kind, ask) {
 	if (key === "summary") return msDownload(ask.from, ask.to, kind);
 
 	let sheet;
+	/* The report's other tabs, where it has more than one. */
+	let more = [];
 	if (key === "shiftrep") {
 		sheet = await shiftSheet(s, ask.from, ask.to);
 	} else if (key === "present" || key === "absent") {
@@ -106,6 +110,12 @@ export async function runReport(key, kind, ask) {
 		if (r.err) throw new Error(r.err);
 		if (!r.ready) throw new Error("These dates are still being read. Try again.");
 		sheet = sheetFor(r.rows, ask.from, ask.to);
+	} else if (key === "late") {
+		await Promise.all([loadShiftWindows(), loadDda(ask.from, ask.to, ""), loadDatedShifts(ask.from, ask.to)]);
+		const r = lateRowsFrom(getState(), ask.from, ask.to);
+		if (r.err) throw new Error(r.err);
+		if (!r.ready) throw new Error("These dates are still being read. Try again.");
+		[sheet, ...more] = lateSheets(r, ask.from, ask.to);
 	} else if (key === "msp") {
 		const { rows } = await rangeRows(ask.from, ask.to);
 		sheet = mspSheet(rows, ask.from, ask.to);
@@ -122,6 +132,6 @@ export async function runReport(key, kind, ask) {
 	}
 	if (!sheet.rows.length) return `Nothing to put in the ${title} for ${asks === "range" ? `${dmy(ask.from)} to ${dmy(ask.to)}` : dmy(ask.day)}.`;
 	const name = file(title, kind);
-	await write([sheet], name, kind);
+	await write([sheet, ...more], name, kind);
 	return `Downloaded ${name} · ${fmt(sheet.rows.length)} row${sheet.rows.length === 1 ? "" : "s"}.`;
 }

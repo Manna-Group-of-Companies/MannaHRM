@@ -50,7 +50,7 @@ describe("a day, in the reference's words", () => {
 
 describe("the eleven reports", () => {
 	it("are eleven, each with a page that still exists and is off the menu", () => {
-		expect(ATT_REPORTS).toHaveLength(11);
+		expect(ATT_REPORTS).toHaveLength(12);
 		for (const [key] of ATT_REPORTS) {
 			expect(MODULES.attendance.pages[key], key).toBeTruthy();
 			expect(isHidden("attendance", key), key).toBe(true);
@@ -68,8 +68,8 @@ describe("the eleven reports", () => {
 	});
 
 	it("offers HR every one, and a company login only the ones its menu had", () => {
-		expect(reportsFor("hr@mannarubber.com", true)).toHaveLength(11);
-		expect(reportsFor("hitechrubber@gmail.com", true)).toHaveLength(11);
+		expect(reportsFor("hr@mannarubber.com", true)).toHaveLength(12);
+		expect(reportsFor("hitechrubber@gmail.com", true)).toHaveLength(12);
 		expect(reportsFor("mannarubber@gmail.com", true).map((r) => r[0]).sort())
 			.toEqual(["absent", "daily", "inout", "ot", "weekly"]);
 		expect(reportsFor("someone@mannarubber.com", false)).toEqual([]);

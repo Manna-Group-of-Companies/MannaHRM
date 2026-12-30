@@ -126,9 +126,9 @@ describe("their whole menu", () => {
 		// Not a threshold to pass — a number to look at. If this fails because
 		// somebody built a page, change it and be pleased.
 		const built = FACTOHR_MENU.filter((r) => r[5]).length;
-		// 57 since 19 Nov 2026: Manage and Assign Attendance Policy.
-		expect(built).toBe(57);
-		expect(FACTOHR_MENU.length - built).toBe(103);
+		// 59 since 30 Dec 2026: Late Coming Report and Early Going Report.
+		expect(built).toBe(59);
+		expect(FACTOHR_MENU.length - built).toBe(101);
 	});
 
 	it("gives every module on the rail an All page carrying its menu", () => {

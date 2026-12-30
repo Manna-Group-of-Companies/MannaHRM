@@ -165,9 +165,9 @@ export const FACTOHR_MENU = [
 	["attendance", "Reports", "Yearly Summary Report",
 		"Yearly Summary Report", "Yearly summary report", null],
 	["attendance", "Reports", "Late Coming Report",
-		"Late Coming Report", "Late coming report", null],
+		"Late Coming Report", "Late coming report", ["attendance", "late"]],
 	["attendance", "Reports", "Late Coming Report",
-		"Early Going Report", "Early going report", null],
+		"Early Going Report", "Early going report", ["attendance", "late"]],
 	["attendance", "Reports", "Late Coming Report",
 		"Half Day Report", "Half day report", null],
 	["attendance", "Reports", "Late Coming Report",
@@ -395,8 +395,6 @@ export const NOTES = {
 		+ "people are paid. See docs/FACTOHR.md.",
 	"Assign Attendance Policy": "Per employee or per category. Meaningless until the policy engine "
 		+ "above exists.",
-	"Late Coming Report": "Needs shift timings, which this app does not read — the same reason the "
-		+ "Start Up page's Late-In tile shows a dash instead of a zero.",
 	"MSP Report": "Missed punches. **The one attendance report worth building first**: a missing "
 		+ "punch is somebody's pay, and it is the input to every correction.",
 	"Manage Leave Policy": "hrms has `Leave Policy`, `Leave Type` and `Leave Period` and this site "

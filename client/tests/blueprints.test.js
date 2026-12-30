@@ -30,9 +30,9 @@ describe("an address for all 160", () => {
 		expect(KNOWN[section], `${title} → ${section}/${tab}`).toContain(tab);
 	});
 
-	it("leaves 103 of them as blueprints", () => {
-		expect(BLUEPRINTS).toHaveLength(103);
-		expect(FACTOHR_MENU.filter((r) => r[5])).toHaveLength(57);
+	it("leaves 101 of them as blueprints", () => {
+		expect(BLUEPRINTS).toHaveLength(101);
+		expect(FACTOHR_MENU.filter((r) => r[5])).toHaveLength(59);
 	});
 });
 

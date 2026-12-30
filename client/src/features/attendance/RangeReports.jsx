@@ -26,6 +26,12 @@ import { Empty, Note, Scroll } from "@/components/ui";
 import ExportButtons from "@/components/ExportButtons";
 import Report from "@/features/reports/Report";
 
+/** The holiday rows that apply to a person: their list, else their company's. */
+export const holidaysIn = (s) => (e) => {
+	const co = s.companies.find((c) => c.name === e.company);
+	return s.holidays[e.holiday_list || (co && co.default_holiday_list) || ""] || [];
+};
+
 /** The rows for a range off the store, once the read for exactly that range
     — and that one person, when `emp` is given — is in. Pure over `s`, so the
     Download report dialog and Team and Employee Attendance build the same rows
@@ -37,10 +43,7 @@ export function rangeRowsFrom(s, from, to, emp = "") {
 	const { rows } = ready
 		? dailyRows({
 			people, from, to, attendance: d.attendance, punches: d.punches, leave: d.leave, overtime: d.overtime,
-			holidaysOf: (e) => {
-				const co = s.companies.find((c) => c.name === e.company);
-				return s.holidays[e.holiday_list || (co && co.default_holiday_list) || ""] || [];
-			},
+			holidaysOf: holidaysIn(s),
 			windows: s.shiftWindows, today: todayIso(), limit: 20000,
 		})
 		: { rows: [] };
@@ -58,7 +61,7 @@ function useRange(from, to) {
 }
 
 /** One table as `lib/export.js` takes it, off the columns the page draws. */
-const sheetOf = (title, sub, cols, rows) => ({
+export const sheetOf = (title, sub, cols, rows) => ({
 	title, sub,
 	head: cols.map((c) => c[0]),
 	rows: rows.map((r) => cols.map((c) => { const v = c[1](r); return v == null ? "" : v; })),
@@ -297,13 +300,13 @@ export function WeeklyReport() {
 /* -------------------------------------------- Present and Absent Reports --- */
 
 /** The month a range is the whole of, as `2026-12`, or "". */
-const wholeMonth = (from, to) => {
+export const wholeMonth = (from, to) => {
 	const ym = String(from).slice(0, 7);
 	return /^\d{4}-\d{2}$/.test(ym) && from === ym + "-01" && to === lastOfMonth(ym) ? ym : "";
 };
 
 /** `December 2026` for a whole month, else its two dates. */
-const rangeTitle = (from, to) => {
+export const rangeTitle = (from, to) => {
 	const ym = wholeMonth(from, to);
 	return ym ? new Date(from + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" })
 		: `${dmy(from)} to ${dmy(to)}`;
@@ -320,10 +323,7 @@ function countsFrom(s, from, to, keep) {
 	const rows = monthlySummaryRows({
 		people: scoped(s).filter((e) => onBooksDuring(e, from, to)), from, to,
 		attendance: d.attendance, punches: d.punches, leave: d.leave, overtime: d.overtime,
-		holidaysOf: (e) => {
-			const co = s.companies.find((c) => c.name === e.company);
-			return s.holidays[e.holiday_list || (co && co.default_holiday_list) || ""] || [];
-		},
+		holidaysOf: holidaysIn(s),
 		windows: s.shiftWindows, today: todayIso(),
 	});
 	return { ready: true, err: d.err, rows: rows.filter(keep)

@@ -312,6 +312,8 @@ const initial = {
 	ddaDoc: "",
 	/** Shift Check: the punches and dated shifts of one range (api/shiftcheck.js). */
 	shiftCheck: { key: "", state: "", err: "", at: 0, readFrom: "", readTo: "", punches: [], assignments: [] },
+	/** Shift Assignments touching a range, for the days with no shift written yet. */
+	datedShifts: { key: "", state: "", err: "", rows: [] },
 	/** Daily Detail's range, as read on Generate — see api/attendance.js loadDda. */
 	ddaData: { key: "", state: "", err: "", attendance: [], punches: [], leave: [], overtime: [] },
 

@@ -25,6 +25,7 @@ import DailyDetail from "@/features/attendance/DailyDetail";
 import MonthlyBasic from "@/features/attendance/MonthlyBasic";
 import MonthlySummary from "@/features/attendance/MonthlySummary";
 import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import LateEarlyReport from "@/features/attendance/LateEarly";
 import ShiftCheck from "@/features/attendance/ShiftCheck";
 import LeaveReport from "@/features/leave/LeaveReport";
 import { allowedFor } from "@/data/menus";
@@ -405,7 +406,7 @@ function Turnover() {
 
 const ATT_PAGE = {
 	inout: InOut, daily: DailyDetail, monthly: MonthlyBasic, summary: MonthlySummary,
-	present: PresentReport, absent: AbsentReport, msp: MspReport,
+	present: PresentReport, absent: AbsentReport, late: LateEarlyReport, msp: MspReport,
 	iocount: report("attendance", "iocount"), shiftrep: report("attendance", "shiftrep"),
 	ot: OtReport, weekly: WeeklyReport, shiftcheck: ShiftCheck,
 };

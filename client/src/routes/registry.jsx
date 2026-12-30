@@ -47,6 +47,7 @@ import EmployeeAttendance from "@/features/attendance/EmployeeAttendance";
 import AttendanceSettings from "@/features/attendance/AttendanceSettings";
 import AttendancePolicy from "@/features/attendance/AttendancePolicy";
 import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import LateEarlyReport from "@/features/attendance/LateEarly";
 import ShiftCheck from "@/features/attendance/ShiftCheck";
 import SubmitAttendance from "@/features/attendance/SubmitAttendance";
 import InOut from "@/features/attendance/InOut";
@@ -203,7 +204,8 @@ const TABS = {
 		["monthly", "Monthly Basic Attendance"], ["summary", "Monthly Summary Attendance"],
 		["statutory", "Statutory Reports"],
 		["shifts", "Manage Shift"],
-		["present", "Present Report"], ["absent", "Absent Report"], ["msp", "MSP Report"],
+		["present", "Present Report"], ["absent", "Absent Report"],
+		["late", "Late Coming and Early Going Report"], ["msp", "MSP Report"],
 		["iocount", "In / Out Count Report"], ["shiftrep", "Employee Shift Report"],
 		["headcount", "Head Count And Attendance"],
 		/* Two of ours, asked for 16 Sep 2026 — see features/attendance/RangeReports.
@@ -324,7 +326,7 @@ const PAGES = {
 		shifts: Shifts,
 		/* Absent reads the day it is asked about; the spec version read today's
 		   punches whatever date was picked. Present is month wise. */
-		present: PresentReport, absent: AbsentReport,
+		present: PresentReport, absent: AbsentReport, late: LateEarlyReport,
 		ot: OtReport, weekly: WeeklyReport, shiftcheck: ShiftCheck,
 		msp: MspReport, iocount: report("attendance", "iocount"),
 		shiftrep: report("attendance", "shiftrep"), headcount: report("attendance", "headcount"),

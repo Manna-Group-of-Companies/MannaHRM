@@ -70,7 +70,7 @@ export const HIDDEN_PAGES = {
 	   reference has no report pages under Attendance, so they are files from the
 	   Download report dialog (features/attendance/reportrun.js). Their pages and
 	   tests stay; Settings → Security can show any of them again. */
-	attendance: ["submit", "statutory", "all", "inout", "daily", "summary", "present", "absent", "msp",
+	attendance: ["submit", "statutory", "all", "inout", "daily", "summary", "present", "absent", "late", "msp",
 		"iocount", "shiftrep", "headcount", "ot", "weekly", "shiftcheck",
 		/* Work Locations, 21 Oct 2026, asked for by HR: added and changed on
 		   Attendance Settings → Location now. Team Attendance and Employee

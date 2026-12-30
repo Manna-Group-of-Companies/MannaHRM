@@ -64,6 +64,7 @@ const DOWNLOADS = {
 	"attendance/monthly": "Excel",
 	"attendance/summary": "Excel",
 	"attendance/absent": "CSV · Excel · PDF",
+	"attendance/late": "CSV · Excel · PDF",
 	"attendance/msp": "CSV · Excel · PDF",
 	"attendance/ot": "CSV · Excel · PDF",
 	"attendance/weekly": "CSV · Excel · PDF",

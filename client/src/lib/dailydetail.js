@@ -88,15 +88,16 @@ const byEmp = (rows) => {
 
 /** Punches as `employee|day`, by the day each was worked for: a night shift's
     morning leaving counts on the night it began (`workDateOf`). The shift is
-    the one hrms recorded for the day where it has, else the person's own. */
-export function punchesByWorkDay({ people, punches, attendance, windows }) {
+    the one hrms recorded for the day where it has, else the one HR gave for the
+    date where the caller read those (`shiftOn`), else the person's own. */
+export function punchesByWorkDay({ people, punches, attendance, windows, shiftOn: dated }) {
 	const who = new Map((people || []).map((e) => [e.name, e]));
 	const shiftOf = new Map((attendance || []).filter((r) => Number(r.docstatus) === 1)
 		.map((r) => [r.employee + "|" + String(r.attendance_date).slice(0, 10), r.shift]));
 	const byDay = new Map();
 	for (const c of placeOuts(punches || [])) {
 		const e = who.get(c.employee);
-		const shiftOn = (iso) => (windows || {})[shiftOf.get(c.employee + "|" + iso) || (e && e.default_shift) || ""] || null;
+		const shiftOn = (iso) => (windows || {})[shiftOf.get(c.employee + "|" + iso) || (dated && e && dated(e, iso)) || (e && e.default_shift) || ""] || null;
 		const k = c.employee + "|" + workDateOf(c, shiftOn);
 		if (!byDay.has(k)) byDay.set(k, []);
 		byDay.get(k).push(c);
@@ -119,8 +120,10 @@ export function punchesByWorkDay({ people, punches, attendance, windows }) {
  * @param {number[]} [a.dow]       weekdays to keep, `Date.getDay` numbering
  * @param {string} [a.punch]       "req" working days only, "not" holidays only
  * @param {number} [a.limit]
+ * @param {(e, iso) => string} [a.shiftOn]  the shift HR gave for a date, for a
+ *   day the site has not written yet; without it that day is the default's
  */
-export function dailyRows({ people, from, to, attendance, punches, leave, holidaysOf, windows, today, dow = [], punch = "", limit = 1500, overtime }) {
+export function dailyRows({ people, from, to, attendance, punches, leave, holidaysOf, windows, today, dow = [], punch = "", limit = 1500, overtime, shiftOn }) {
 	/* Overtime (18 Nov 2026): the punches' OT is shown as pending, and only an
 	   approved Employee Overtime row is paid — see lib/overtime.js. */
 	const otRow = new Map((overtime || []).map((r) => [r.employee + "|" + String(r.ot_date).slice(0, 10), r]));
@@ -133,7 +136,7 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 	/* The fallback only, used where hrms has not written the day. Grouped by
 	   calendar day instead, a night's leaving was the next day's In, and the
 	   day read as a Day arrival at 08:30. */
-	const byDay = punchesByWorkDay({ people, punches, attendance, windows });
+	const byDay = punchesByWorkDay({ people, punches, attendance, windows, shiftOn });
 	const lv = byEmp(leave);
 
 	const rows = [];
@@ -160,7 +163,7 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			if (rows.length >= limit) { capped++; continue; }
 
 			const a = att.get(e.name + "|" + iso);
-			const shiftName = (a && a.shift) || e.default_shift || "";
+			const shiftName = (a && a.shift) || (shiftOn && shiftOn(e, iso)) || e.default_shift || "";
 			const w = (windows || {})[shiftName] || {};
 			const startM = minutesOf(w.start_time);
 			const endM = minutesOf(w.end_time);
@@ -267,6 +270,8 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				lateMin: late,
 				early: hm(early),
 				earlyMin: early,
+				/* The site's policy read the day, so its minutes are the answer. */
+				judged,
 				ot: hm(ot),
 				otMin: ot,
 				otEntry: otR || null,

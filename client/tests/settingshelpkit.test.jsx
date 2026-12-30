@@ -21,13 +21,14 @@ beforeEach(() => resetStore());
 afterEach(() => vi.restoreAllMocks());
 
 describe("Reports", () => {
-	it("draws every report as a box: the eleven attendance reports first, in HR's order, and Shift Check after them", async () => {
+	it("draws every report as a box: the attendance reports first, in HR's order, and Shift Check after them", async () => {
 		await act(async () => set({ ...loadedState(), user: HR, admin: true, section: "reports", subtab: "overview" }));
 		const { container } = draw(<Reports />);
 		const boxes = [...container.querySelectorAll(".k-tile h3")].map((h) => h.textContent);
-		expect(boxes.slice(0, 12)).toEqual([
+		expect(boxes.slice(0, 13)).toEqual([
 			"In / Out Activity Report", "Daily Detail Attendance Report", "Monthly Basic Attendance Report",
-			"Monthly Summary Attendance Report", "Present Report", "Absent Report", "MSP Report", "In / Out Count Report",
+			"Monthly Summary Attendance Report", "Present Report", "Absent Report",
+			"Late Coming and Early Going Report", "MSP Report", "In / Out Count Report",
 			"Employee Shift Report", "OT Report", "Weekly Report", "Shift Check",
 		]);
 		expect(boxes).toHaveLength(ATT_TILES.length + REPORT_TILES.length + 1);
@@ -47,7 +48,7 @@ describe("Reports", () => {
 	it("offers a company login only the attendance reports its menu had", () => {
 		expect(attTilesFor("mannarubber@gmail.com", true).map((t) => t[0]))
 			.toEqual(["inout", "daily", "monthly", "absent", "ot", "weekly", "shiftcheck"]);
-		expect(attTilesFor(HR, true)).toHaveLength(12);
+		expect(attTilesFor(HR, true)).toHaveLength(13);
 	});
 
 	it("counts the headcount at a month's end: joined by then and not yet relieved", () => {

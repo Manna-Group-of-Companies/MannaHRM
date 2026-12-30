@@ -27,6 +27,8 @@ export const ATT_TILES = [
 	["summary", "Monthly Summary Attendance Report", "The month's totals for each person.", "chart"],
 	["present", "Present Report", "Each person's present days, by month or by date.", "tick"],
 	["absent", "Absent Report", "Each person's absent days, by month or by date.", "x"],
+	/* 30 December 2026, asked for by HR. */
+	["late", "Late Coming and Early Going Report", "Who came late or left early, by month or day by day.", "clock"],
 	["msp", "MSP Report", "The single punches somebody has to fix.", "info"],
 	["iocount", "In / Out Count Report", "How many ins and outs each person made on a day.", "list"],
 	["shiftrep", "Employee Shift Report", "Each person's shift.", "clock"],
