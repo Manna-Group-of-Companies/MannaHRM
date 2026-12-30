@@ -205,6 +205,10 @@ describe("select an employee and add a shift", () => {
 		fireEvent.change(screen.getByLabelText("Shift from"), { target: { value: "2026-09-28" } });
 		fireEvent.change(screen.getByLabelText("Shift to"), { target: { value: "2026-10-03" } });
 		expect(screen.getByText(/will also change/).textContent)
+			.toBe("Adding this shift will also change: Day (SA-1) now ends 27-Sep-2026 · working time from 04-Oct-2026.");
+		/* The old one comes back only when HR ticks it (30 December 2026). */
+		fireEvent.click(screen.getByLabelText("Back to the earlier ongoing shift after this"));
+		expect(screen.getByText(/will also change/).textContent)
 			.toBe("Adding this shift will also change: Day (SA-1) now ends 27-Sep-2026 · Day resumes 04-Oct-2026 →.");
 	});
 });

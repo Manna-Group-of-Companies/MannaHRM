@@ -84,7 +84,7 @@ describe("the Assign shift window", () => {
 		fireEvent.click(view.getByLabelText("Tick Ravi Varma"));
 		fireEvent.change(view.getByLabelText("Shift"), { target: { value: "MTR Night" } });
 		await act(async () => { button(view, /^Assign to 2 people$/).click(); });
-		expect(calls).toEqual([[["E1", "E2"], { shift: "MTR Night", mode: "dates", from: expect.any(String), to: "" }]]);
+		expect(calls).toEqual([[["E1", "E2"], { shift: "MTR Night", mode: "dates", from: expect.any(String), to: "", back: false }]]);
 		expect(view.container.textContent).toContain("1 of 2 assigned.");
 		expect(view.container.textContent).toContain("Anu Joseph: the site refused: overlapping");
 		expect(view.getByLabelText("Tick Anu Joseph").checked).toBe(true);
@@ -109,6 +109,19 @@ describe("the Assign shift window", () => {
 		fireEvent.change(view.getByLabelText("Department"), { target: { value: "Stores - MTR" } });
 		fireEvent.click(view.getByLabelText("Tick everybody shown"));
 		expect(view.container.textContent).toContain("1 ticked");
+	});
+
+	it("offers the earlier ongoing shift back only once there is an end date, and never ticks it itself", async () => {
+		const view = await draw();
+		const back = () => view.queryByLabelText("Back to the earlier ongoing shift after this");
+		expect(back()).toBeNull();
+		fireEvent.click(view.getByLabelText("Tick Ravi Varma"));
+		fireEvent.change(view.getByLabelText("Shift"), { target: { value: "MTR Night" } });
+		fireEvent.change(view.getByLabelText("To (blank = ongoing)"), { target: { value: "2099-01-02" } });
+		expect(back().checked).toBe(false);
+		fireEvent.click(back());
+		await act(async () => { button(view, /^Assign to 1 person$/).click(); });
+		expect(calls[0][1]).toMatchObject({ to: "2099-01-02", back: true });
 	});
 
 	it("says what is missing rather than writing anything", async () => {

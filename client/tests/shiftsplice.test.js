@@ -8,19 +8,42 @@ import { dmy } from "@/lib/format";
    (MRP-298) an open-ended HRI-Night Shift from 1 October, then the night shift
    Factor HR's Change Shift Report has for him, 28 Sep – 3 Oct — and the site
    refused it: "already has an active Shift Assignment HR-SHA-26-10-00004 for
-   some/all of these dates". The new shift wins on its dates; the old one keeps
-   the rest. lib/shiftsplice.js.
+   some/all of these dates". The new shift wins on its dates. Of the old one, the
+   days before stay, and the days after come back only when HR gave them an end
+   date or asked for them (30 December 2026). lib/shiftsplice.js.
    --------------------------------------------------------------------------- */
 
 const A = (name, shift_type, start_date, end_date = "") => ({ name, shift_type, start_date, end_date });
 const VIKRAM = A("HR-SHA-26-10-00004", "HRI-Night Shift", "2026-10-01");
 
 describe("a new shift for dates makes room in the ones already there", () => {
-	it("an old shift inside the new dates is set Inactive, and the part after them comes back", () => {
+	it("an old shift inside the new dates is set Inactive, and an open-ended one is over", () => {
 		const p = spliceShift([VIKRAM], { shift: "Production12hrshift2", from: "2026-09-28", to: "2026-10-03" });
 		expect(p.trim).toEqual([]);
 		expect(p.retire).toEqual([{ name: "HR-SHA-26-10-00004", shift_type: "HRI-Night Shift", start_date: "2026-10-01", end_date: "" }]);
+		expect(p.resume).toEqual([]);
+		expect(p.ended).toEqual([{ shift_type: "HRI-Night Shift", start_date: "2026-10-04", end_date: "", after: "HR-SHA-26-10-00004" }]);
+	});
+
+	/* MIDUL (HR-EMP-00271), December 2026: a night from the 7th with no end, then
+	   days for a week at a time. Every week a night nobody gave came back. */
+	it("a week of days over an ongoing night does not bring the night back by itself", () => {
+		const p = spliceShift([A("SA-1", "Night", "2026-12-07")], { shift: "Day", from: "2026-12-14", to: "2026-12-19" });
+		expect(p.trim.map((a) => a.end_date)).toEqual(["2026-12-13"]);
+		expect(p.resume).toEqual([]);
+	});
+
+	it("an ongoing shift comes back after the new dates when HR asks for it", () => {
+		const p = spliceShift([VIKRAM], { shift: "X", from: "2026-09-28", to: "2026-10-03", back: true });
 		expect(p.resume).toEqual([{ shift_type: "HRI-Night Shift", start_date: "2026-10-04", end_date: "", after: "HR-SHA-26-10-00004" }]);
+		expect(p.ended).toEqual([]);
+	});
+
+	it("a shift HR gave an end date keeps its own days after the new ones, unasked", () => {
+		const p = spliceShift([A("SA-1", "Night", "2026-12-01", "2026-12-31")], { shift: "Day", from: "2026-12-10", to: "2026-12-10" });
+		expect(p.trim.map((a) => a.end_date)).toEqual(["2026-12-09"]);
+		expect(p.resume).toEqual([{ shift_type: "Night", start_date: "2026-12-11", end_date: "2026-12-31", after: "SA-1" }]);
+		expect(p.ended).toEqual([]);
 	});
 
 	it("an old shift that began earlier ends the day before the new one", () => {
@@ -30,8 +53,8 @@ describe("a new shift for dates makes room in the ones already there", () => {
 		expect(p.resume).toEqual([]);
 	});
 
-	it("a week of nights in the middle of an open-ended day shift splits it in three", () => {
-		const p = spliceShift([A("SA-1", "Day", "2026-09-01")], { shift: "Night", from: "2026-09-28", to: "2026-10-03" });
+	it("a week of nights in the middle of an open-ended day shift splits it in three when HR asks for it back", () => {
+		const p = spliceShift([A("SA-1", "Day", "2026-09-01")], { shift: "Night", from: "2026-09-28", to: "2026-10-03", back: true });
 		expect(p.trim.map((a) => a.end_date)).toEqual(["2026-09-27"]);
 		expect(p.resume).toEqual([{ shift_type: "Day", start_date: "2026-10-04", end_date: "", after: "SA-1" }]);
 	});
@@ -51,7 +74,7 @@ describe("a new shift for dates makes room in the ones already there", () => {
 	it("shifts that end before the new dates or start after them are left alone", () => {
 		const p = spliceShift([A("SA-1", "Day", "2026-09-01", "2026-09-27"), A("SA-2", "Day", "2026-10-04")],
 			{ shift: "Night", from: "2026-09-28", to: "2026-10-03" });
-		expect(p).toEqual({ same: false, trim: [], retire: [], resume: [] });
+		expect(p).toEqual({ same: false, trim: [], retire: [], resume: [], ended: [] });
 	});
 
 	it("asking for the shift a person is already on for those dates changes nothing", () => {
@@ -61,7 +84,9 @@ describe("a new shift for dates makes room in the ones already there", () => {
 
 	it("says what it will do in words", () => {
 		const p = spliceShift([VIKRAM], { shift: "X", from: "2026-09-28", to: "2026-10-03" });
-		expect(spliceText(p, dmy)).toBe("HRI-Night Shift 01-Oct-2026 → (HR-SHA-26-10-00004) set Inactive · HRI-Night Shift resumes 04-Oct-2026 →");
+		expect(spliceText(p, dmy)).toBe("HRI-Night Shift 01-Oct-2026 → (HR-SHA-26-10-00004) set Inactive · working time from 04-Oct-2026");
+		const b = spliceShift([VIKRAM], { shift: "X", from: "2026-09-28", to: "2026-10-03", back: true });
+		expect(spliceText(b, dmy)).toBe("HRI-Night Shift 01-Oct-2026 → (HR-SHA-26-10-00004) set Inactive · HRI-Night Shift resumes 04-Oct-2026 →");
 		expect(spliceText(spliceShift([], { shift: "X", from: "2026-09-28" }), dmy)).toBe("");
 	});
 });
@@ -92,8 +117,29 @@ const EMP = { name: "HR-EMP-00130", employee_name: "VIKRAM ASUR", company: "Mann
 describe("adding a shift that overlaps one already there", () => {
 	beforeEach(() => { calls.length = 0; refuseNew = false; current = [VIKRAM]; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-10-01T12:30:00")); });
 
-	it("makes room, adds the new shift, then gives the old one back its days after", async () => {
+	it("makes room and adds the new shift, and creates no other", async () => {
 		const r = await addShiftForDates(EMP, { shift: "Production12hrshift2", from: "2026-09-28", to: "2026-10-03" });
+		expect(calls).toEqual([
+			["write", "HR-SHA-26-10-00004", { status: "Inactive" }],
+			["create", "Production12hrshift2", "2026-09-28", "2026-10-03"],
+		]);
+		expect(r.ok).toBe(true);
+		expect(r.msg).toContain("working time from 04-Oct-2026");
+	});
+
+	it("several people at once: the old ongoing shift comes back only when HR ticks it", async () => {
+		const { assignShiftMany } = await import("@/api/shiftassign");
+		const week = { shift: "Production12hrshift2", mode: "dates", from: "2026-09-28", to: "2026-10-03" };
+		const made = () => calls.filter((c) => c[0] === "create").map((c) => c[1]);
+		await assignShiftMany([EMP], { ...week, back: false });
+		expect(made()).toEqual(["Production12hrshift2"]);
+		calls.length = 0;
+		await assignShiftMany([EMP], { ...week, back: true });
+		expect(made()).toEqual(["Production12hrshift2", "HRI-Night Shift"]);
+	});
+
+	it("asked for back, the old one gets its days after the new shift", async () => {
+		const r = await addShiftForDates(EMP, { shift: "Production12hrshift2", from: "2026-09-28", to: "2026-10-03", back: true });
 		expect(calls).toEqual([
 			["write", "HR-SHA-26-10-00004", { status: "Inactive" }],
 			["create", "Production12hrshift2", "2026-09-28", "2026-10-03"],

@@ -881,16 +881,18 @@ function ShiftPanel({ s, emp, cyc }) {
 	   first, then every other shift on the site. */
 	const { suggested, others } = shiftOptions(emp, s.shiftTypes, s.companies, s.employees);
 	const opt = (n) => <option key={n} value={n}>{shiftLabel(n, s.shiftWindows)}</option>;
-	const [f, setF] = useState({ shift: emp.default_shift || "", from: todayIso(), to: "" });
+	const [f, setF] = useState({ shift: emp.default_shift || "", from: todayIso(), to: "", back: false });
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState({ text: "", bad: false });
-	useEffect(() => { setF({ shift: emp.default_shift || "", from: todayIso(), to: "" }); setMsg({ text: "", bad: false }); }, [emp.name]);
+	useEffect(() => { setF({ shift: emp.default_shift || "", from: todayIso(), to: "", back: false }); setMsg({ text: "", bad: false }); }, [emp.name]);
 	const mine = s.regMonth.key === `${emp.name}|${cyc}` ? s.regMonth.assignments || [] : [];
 	/* What the new shift will do to the ones already there — said before the
 	   button rather than discovered after it. The site's own list is read again
 	   when it is pressed; this is the month on screen. */
 	const plan = f.shift && f.from && (!f.to || f.to >= f.from) ? spliceShift(mine, f) : null;
 	const ahead = plan && !plan.same ? spliceText(plan, dmy) : "";
+	/* Only somebody with an open-ended shift under these dates has one to go back to. */
+	const canGoBack = Boolean(f.to && plan && (plan.ended.length || f.back));
 
 	const run = async (fn) => {
 		setBusy(true);
@@ -920,6 +922,10 @@ function ShiftPanel({ s, emp, cyc }) {
 			<span className="muted">or for dates</span>
 			<label>From <input type="date" value={f.from} disabled={busy} aria-label="Shift from" onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
 			<label>To <input type="date" value={f.to} disabled={busy} aria-label="Shift to" onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+			{canGoBack ? (
+				<label><input type="checkbox" checked={f.back} disabled={busy}
+					onChange={(e) => setF({ ...f, back: e.target.checked })} /> Back to the earlier ongoing shift after this</label>
+			) : null}
 			<button type="button" className="btn tpl" disabled={busy || !f.shift || !f.from}
 				title="A Shift Assignment between these dates; leave To empty for open-ended"
 				onClick={() => run(() => addShiftForDates(emp, f, cyc))}>{busy ? "Saving…" : "Add shift"}</button>

@@ -230,6 +230,15 @@ shift, on Employee Checkin `validate`, on Attendance `validate` and in every
 rebuild; anything new that asks hrms for a punch's shift must go through
 `hrshift_site.timings`. After the last date HR gave, the default still stands.
 
+**Giving a shift for dates never creates another shift.** Until 30 December
+2026 the dashboard gave an open-ended shift back by itself after the new one's
+last day: a week of days over an ongoing night wrote a new night from the
+Sunday, a tenth of a second later. HR saw shifts change by themselves, and the
+Sunday night took Monday's arrival as its leaving. Now an open-ended shift is
+over once HR gives another, unless HR ticks "Back to the earlier ongoing shift
+after this"; one with its own end date keeps its own dates
+(`client/src/lib/shiftsplice.js`). It was not the bridge.
+
 **The bridge must never clear a device's log.** `pyzk` offers
 `clear_attendance()` and every tutorial calls it. The device's memory is the
 last copy of a punch that failed to deliver. The ADMS server has its own version

@@ -16,7 +16,7 @@ export default function AssignShift({ onClose }) {
 	const [q, setQ] = useState("");
 	const [dept, setDept] = useState("");
 	const [picked, setPicked] = useState(() => new Set());
-	const [form, setForm] = useState({ shift: "", mode: "dates", from: todayIso(), to: "" });
+	const [form, setForm] = useState({ shift: "", mode: "dates", from: todayIso(), to: "", back: false });
 	const [step, setStep] = useState(0);
 	const [done, setDone] = useState(null);
 	const [problem, setProblem] = useState("");
@@ -128,6 +128,14 @@ export default function AssignShift({ onClose }) {
 							<label className="lab" htmlFor="bsh-to">To (blank = ongoing)</label>
 							<input id="bsh-to" type="date" value={form.to} disabled={busy} onChange={(e) => setForm({ ...form, to: e.target.value })} />
 						</div>
+						{form.to ? (
+							<div className="fld wide">
+								<label className="block">
+									<input type="checkbox" checked={form.back} disabled={busy}
+										onChange={(e) => setForm({ ...form, back: e.target.checked })} /> Back to the earlier ongoing shift after this
+								</label>
+							</div>
+						) : null}
 					</>
 				) : null}
 			</div>

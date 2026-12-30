@@ -18,7 +18,8 @@ import { spliceShift, spliceText } from "@/lib/shiftsplice";
        normal hours.
 
    **A shift for dates replaces whatever dated shift is already there on those
-   dates** (1 October 2026) — see lib/shiftsplice.js for how, and why HR
+   dates** (1 October 2026) — see lib/shiftsplice.js for how, which part of an
+   old one comes back afterwards (never an open-ended one by itself), and why HR
    Settings' "multiple assignments" stays off. Before this, a second shift was
    refused while the first was active, and changing one meant the desk.
 
@@ -48,7 +49,7 @@ export async function setWorkingTime(emp, shift, ym) {
  *
  * @returns {Promise<{ok: number, results: {emp: object, ok: boolean, msg: string}[]}>}
  */
-export async function assignShiftMany(emps, { shift, mode, from, to }, onStep = () => {}) {
+export async function assignShiftMany(emps, { shift, mode, from, to, back }, onStep = () => {}) {
 	const results = [];
 	for (let i = 0; i < emps.length; i++) {
 		const emp = emps[i];
@@ -57,7 +58,7 @@ export async function assignShiftMany(emps, { shift, mode, from, to }, onStep = 
 			const r = await apiWrite("Employee", emp.name, { default_shift: shift || null });
 			results.push({ emp, ok: r.ok, msg: r.ok ? `working time is now ${shift}.` : `the site refused: ${r.error}` });
 		} else {
-			const r = await addShiftForDates(emp, { shift, from, to }).catch((e) => ({ ok: false, msg: e.message || String(e) }));
+			const r = await addShiftForDates(emp, { shift, from, to, back }).catch((e) => ({ ok: false, msg: e.message || String(e) }));
 			results.push({ emp, ok: r.ok, msg: r.msg });
 		}
 	}
@@ -90,7 +91,7 @@ async function undo(done) {
 	return stuck;
 }
 
-export async function addShiftForDates(emp, { shift, from, to }, ym) {
+export async function addShiftForDates(emp, { shift, from, to, back }, ym) {
 	if (!shift) return { ok: false, msg: "Choose the shift." };
 	if (!from) return { ok: false, msg: "Choose the date it starts." };
 	if (to && to < from) return { ok: false, msg: "The end date is before the start date." };
@@ -105,7 +106,7 @@ export async function addShiftForDates(emp, { shift, from, to }, ym) {
 	} catch (e) {
 		return { ok: false, msg: `The site would not say which shifts ${emp.employee_name} already has: ${e.message}` };
 	}
-	const plan = spliceShift(current, { shift, from, to });
+	const plan = spliceShift(current, { shift, from, to, back });
 	if (plan.same) return { ok: true, msg: `${emp.employee_name} is already on ${shift} on those dates.` };
 
 	/* Make room. Each change is remembered so a refused new shift leaves the
@@ -138,7 +139,8 @@ export async function addShiftForDates(emp, { shift, from, to }, ym) {
 
 	forgetGrid();
 
-	/* The old shift's days after the new one. The new shift is in either way;
+	/* The old shift's own dates after the new one, or an open-ended one HR asked
+	   to have back — nothing else is created here. The new shift is in either way;
 	   a part that could not come back falls to the working time on those days,
 	   which is said rather than hidden. */
 	const lost = [];
