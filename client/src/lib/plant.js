@@ -14,6 +14,8 @@
 
 /** The category box's value for Plant. Not a department name, so it can
     never be mistaken for one. */
+import { sameDept } from "@/lib/oncename";
+
 export const PLANT = "__plant";
 
 export const PLANT_LABEL = "Plant";
@@ -55,7 +57,7 @@ export const onPlant = (e) => !!e && e.company === PLANT_COMPANY && ON_PLANT.has
 export function inCategory(e, cat) {
 	if (!cat) return true;
 	if (cat === PLANT) return onPlant(e);
-	return !!e && e.department === cat;
+	return !!e && sameDept(e.department, cat);
 }
 
 /** How the category box names a choice. */

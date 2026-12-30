@@ -15,6 +15,7 @@ import { openEmployee } from "@/features/employees/openEmployee";
 import KitIcon from "@/components/kit/KitIcon";
 import KitAvatar from "@/components/kit/KitAvatar";
 import { EmptyState, PageHead, SegTabs, stagger } from "@/components/kit/ui";
+import { deptsOnce, sameDept } from "@/lib/oncename";
 
 const mailOf = (e) => e.prefered_email || e.company_email || e.personal_email || "";
 
@@ -23,10 +24,10 @@ export default function Directory() {
 	const [dept, setDept] = useState("All");
 	const [q, setQ] = useState("");
 	const people = scoped(s).filter(isOn);
-	const depts = [...new Set(people.map((e) => e.department).filter(Boolean))].sort();
+	const depts = deptsOnce(people.map((e) => e.department), dept === "All" ? "" : dept);
 	const t = q.trim().toLowerCase();
 	const shown = people
-		.filter((e) => (dept === "All" || e.department === dept)
+		.filter((e) => (dept === "All" || sameDept(e.department, dept))
 			&& (!t || `${e.employee_name} ${e.designation} ${e.employee_number}`.toLowerCase().includes(t)))
 		.sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name)));
 
@@ -38,7 +39,7 @@ export default function Directory() {
 					<div style={{ overflowX: "auto", maxWidth: "100%" }}>
 						<SegTabs label="Department" value={dept} onChange={setDept}
 							tabs={[["All", "All"], ...depts.map((d) => [d, tidyDept(d)])]}
-							count={(v) => (v === "All" ? people.length : people.filter((e) => e.department === v).length)} />
+							count={(v) => (v === "All" ? people.length : people.filter((e) => sameDept(e.department, v)).length)} />
 					</div>
 					<div className="k-inp-ic" style={{ minWidth: 240 }}>
 						<KitIcon name="search" size={18} stroke={2} />

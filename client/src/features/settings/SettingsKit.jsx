@@ -25,6 +25,7 @@ import { useActiveInView } from "@/lib/activeinview";
 import KitIcon from "@/components/kit/KitIcon";
 import { EmptyState, PageHead, Pill } from "@/components/kit/ui";
 import { KitModal, ModalFoot, toast } from "@/components/kit/overlay";
+import { titleChoices, titleKey } from "@/lib/oncename";
 
 const ICON = {
 	company: "building", offices: "pin", departments: "layers", titles: "brief", schedules: "clock", attendance: "clock",
@@ -187,7 +188,7 @@ function CountList({ title, rows, field, label = (x) => x, dt, act, group }) {
 									<tr key={r.name}>
 										<td className="k-title-cell">
 											<b>{label(r.name)}</b>
-											{r.count > 1 ? <small style={{ display: "block", color: "rgb(var(--ink-3))" }}>in {r.count} companies</small> : null}
+											{r.count > 1 && field === "department" ? <small style={{ display: "block", color: "rgb(var(--ink-3))" }}>in {r.count} companies</small> : null}
 										</td>
 										<td data-label="People" className="k-num">{r.n}</td>
 										<td data-label="">{r.off ? <Pill status="Closed">Disabled</Pill> : null}</td>
@@ -221,7 +222,8 @@ function DeptForm({ onClose }) {
 		setBusy(true);
 		const r = await create("Department", { department_name: name, company: f.company });
 		if (!r.ok) { setBusy(false); setErr(r.error || "The site refused this."); return; }
-		const rows = await listAll("Department", ["name", "disabled"])
+		const rows = await listAll("Department", ["name", "disabled", "company"])
+			.catch(() => listAll("Department", ["name", "disabled"]))
 			.catch(() => listAll("Department", ["name"])).catch(() => null);
 		if (rows) set({ departments: rows });
 		setBusy(false);
@@ -309,6 +311,8 @@ function TitleForm({ onClose }) {
 
 export const Titles = () => {
 	const s = useApp();
+	/* Two spellings of one title are one row, under the spelling in use. */
+	const shown = new Map(titleChoices(s).map((t) => [titleKey(t), t]));
 	const [adding, setAdding] = useState(false);
 	const add = employeesLocked(s.user) ? null : (
 		<button type="button" className="k-btn k-btn-ink k-btn-sm" onClick={() => setAdding(true)}>
@@ -317,7 +321,7 @@ export const Titles = () => {
 	);
 	return (
 		<>
-			<CountList title="Job titles" rows={s.designations || []} field="designation" dt="Designation" act={add} />
+			<CountList title="Job titles" rows={s.designations || []} field="designation" dt="Designation" act={add} group={(n) => shown.get(titleKey(n))} />
 			{adding ? <TitleForm onClose={() => setAdding(false)} /> : null}
 		</>
 	);

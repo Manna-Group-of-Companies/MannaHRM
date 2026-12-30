@@ -38,9 +38,12 @@ describe("who is on the plant", () => {
 		expect(onPlant(ELSEWHERE)).toBe(false);
 	});
 
-	it("leaves the department choices and no choice as they were", () => {
+	/* The company box is what keeps companies apart; a department is offered
+	   once for all of them (30 December 2026). */
+	it("takes a department by its name, in whichever company", () => {
 		expect(inCategory(OFFICE, "Production - MT")).toBe(true);
-		expect(inCategory(ELSEWHERE, "Production - MT")).toBe(false);
+		expect(inCategory(ELSEWHERE, "Production - MT")).toBe(true);
+		expect(inCategory(ELSEWHERE, "Accounts - MT")).toBe(false);
 		expect(inCategory(ELSEWHERE, "")).toBe(true);
 	});
 

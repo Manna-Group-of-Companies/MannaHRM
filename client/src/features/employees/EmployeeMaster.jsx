@@ -18,6 +18,7 @@ import KitIcon from "@/components/kit/KitIcon";
 import { EmptyState, PageHead, Pager, Pill, Seg, Who } from "@/components/kit/ui";
 import { Confirm, DotsMenu, KitDrawer, toast } from "@/components/kit/overlay";
 import { activatePatch, deactivateDateProblem, deactivatePatch } from "@/lib/deactivate";
+import { deptsOnce, sameIn, titlesOnce } from "@/lib/oncename";
 
 /* Employee Master, in the HRDashboard reference's Employees layout
    (21 October 2026): its heading with Filter and Add new profile, its search
@@ -49,7 +50,8 @@ export function masterRows(s) {
 	);
 	const by = (key, field) => {
 		const want = picked(s[key]);
-		if (want.length) rows = rows.filter((e) => want.includes(e[field]));
+		const same = sameIn(field);
+		if (want.length) rows = rows.filter((e) => want.some((w) => same(e[field], w)));
 	};
 	by("empstatus", "status");
 	by("empco", "company");
@@ -196,11 +198,12 @@ function FilterDrawer({ s, all, onClose }) {
 		["empdev", s.empdev || ""],
 	]));
 	const values = (field) => {
-		const seen = uniq(all, field);
+		const held = all.map((e) => e[field]);
+		const seen = field === "department" ? deptsOnce(held) : field === "designation" ? titlesOnce(held) : uniq(all, field);
 		return field === "status" ? [...new Set([...STATUS_ROWS.map((r) => r[0]), ...seen])] : seen;
 	};
-	const toggle = (key, v) => setDraft((d) => ({
-		...d, [key]: d[key].includes(v) ? d[key].filter((x) => x !== v) : d[key].concat([v]),
+	const toggle = (key, v, same) => setDraft((d) => ({
+		...d, [key]: d[key].some((x) => same(x, v)) ? d[key].filter((x) => !same(x, v)) : d[key].concat([v]),
 	}));
 	return (
 		<KitDrawer title="Filter" sub="Narrow down the employee list." onClose={onClose}>
@@ -219,11 +222,11 @@ function FilterDrawer({ s, all, onClose }) {
 							<h3 style={{ margin: "0 0 6px", fontSize: 14 }}>{label}</h3>
 							{opts.map((o) => (
 								<label className="k-chk-l" key={o}>
-									<input type="checkbox" className="k-chk" checked={draft[key].includes(o)}
-										onChange={() => toggle(key, o)} />
+									<input type="checkbox" className="k-chk" checked={draft[key].some((x) => sameIn(field)(x, o))}
+										onChange={() => toggle(key, o, sameIn(field))} />
 									{field === "department" ? tidyDept(o) : o}
 									<span className="k-muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-										{all.filter((e) => e[field] === o).length}
+										{all.filter((e) => sameIn(field)(e[field], o)).length}
 									</span>
 								</label>
 							))}

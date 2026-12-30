@@ -4,6 +4,7 @@ import { CRITERIA_FIELDS, criteriaOf, hasCriteria } from "@/lib/resumescore";
 import { openingFor } from "@/lib/vacancy";
 import { createOpening, loadApplicants, readCriteriaNote, rescore, saveCriteria, storedScore } from "@/api/recruitment";
 import { Modal } from "@/components/ui";
+import { titleChoices } from "@/lib/oncename";
 
 /* ---------------------------------------------------------------------------
    A seat's scoring criteria, from its box on the hierarchy chart (asked for
@@ -188,7 +189,7 @@ export default function SeatCriteria({ seat, openings, criteriaOk, onOpenings, o
 						<label className="lbl">Designation
 							<select aria-label="Designation" value={desig} onChange={(e) => setDesig(e.target.value)}>
 								<option value="">— choose —</option>
-								{(s.designations || []).map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+								{titleChoices(s, desig).map((d) => <option key={d} value={d}>{d}</option>)}
 							</select>
 						</label>
 						<button className="embtn pri" disabled={busy === "opening" || !desig || !seat.company}

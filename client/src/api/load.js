@@ -226,7 +226,8 @@ export async function load() {
 			   Department is the only one of these three masters that carries such a
 			   field at all, and asking for one a site does not have is a 417 on the
 			   whole call — so it falls back like the others. */
-			listAll("Department", ["name", "disabled"]).catch(() => listAll("Department", ["name"])),
+			listAll("Department", ["name", "disabled", "company"]).catch(() => listAll("Department", ["name", "disabled"]))
+				.catch(() => listAll("Department", ["name"])),
 			listAll("Designation", ["name"]),
 			pendingRegularizations(),
 			/* Open leave goes to the employee's company and to group HR (HR, 30

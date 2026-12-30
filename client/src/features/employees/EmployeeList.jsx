@@ -1,5 +1,6 @@
 import { patch, useApp } from "@/store";
 import { scoped } from "@/lib/scope";
+import { deptsOnce, sameIn, titlesOnce } from "@/lib/oncename";
 import { fmt, tidyDept } from "@/lib/format";
 import { EMP_LIST_COLS, EMP_LIST_SIZE, SITE_CATEGORY_TYPES } from "@/data/masters";
 
@@ -67,9 +68,9 @@ function asDate(iso) {
 function Cats({ s, rows }) {
 	const types = SITE_CATEGORY_TYPES;
 	const picked = types.find((t) => t.name === s.elist.type);
-	const values = picked?.field
-		? [...new Set(rows.map((e) => e[picked.field]).filter(Boolean))].sort()
-		: [];
+	const held = picked?.field ? rows.map((e) => e[picked.field]).filter(Boolean) : [];
+	const values = picked?.field === "department" ? deptsOnce(held, s.elist.cat)
+		: picked?.field === "designation" ? titlesOnce(held, s.elist.cat) : [...new Set(held)].sort();
 
 	return (
 		<div className="elcats">
@@ -132,7 +133,7 @@ function filtered(s, rows) {
 	const f = s.elist.f;
 
 	let out = rows;
-	if (type?.field && s.elist.cat) out = out.filter((e) => e[type.field] === s.elist.cat);
+	if (type?.field && s.elist.cat) out = out.filter((e) => sameIn(type.field)(e[type.field], s.elist.cat));
 	if (s.elist.status) out = out.filter((e) => e.status === s.elist.status);
 
 	for (const col of EMP_LIST_COLS) {

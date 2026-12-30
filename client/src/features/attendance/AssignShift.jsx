@@ -6,6 +6,7 @@ import { MODES, assignLabel, candidates, checkBulk, hoursOf, shiftLabel, shiftsF
 import { assignShiftMany } from "@/api/shiftassign";
 import { loadShiftWindows } from "@/api/attendance";
 import { Modal, Scroll } from "@/components/ui";
+import { deptsOnce } from "@/lib/oncename";
 
 /* Manage Shift → Assign shift (16 October 2026): tick the people, choose the
    shift, and each is given it. The rule is lib/bulkshift.js; the writes are
@@ -31,7 +32,7 @@ export default function AssignShift({ onClose, start }) {
 
 	const people = scoped(s);
 	const shown = candidates(people, { q, dept });
-	const depts = [...new Set(candidates(people).map((e) => e.department).filter(Boolean))].sort();
+	const depts = deptsOnce(candidates(people).map((e) => e.department), dept);
 	const chosen = people.filter((e) => picked.has(e.name));
 	const shifts = shiftsFor(s.shiftTypes, chosen);
 	const allShown = shown.length > 0 && shown.every((e) => picked.has(e.name));

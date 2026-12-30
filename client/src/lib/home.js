@@ -14,6 +14,7 @@
    --------------------------------------------------------------------------- */
 
 import { needsDetails } from "@/lib/scope";
+import { sameDept, sameTitle } from "@/lib/oncename";
 
 export const WINDOW_DAYS = 120;
 const DAY = 864e5;
@@ -145,8 +146,8 @@ export function tableRows(employees, sepsByEmp, { q = "", department = "", desig
 		.map((e) => ({ ...e, state: stateOf(e, sepsByEmp[e.name], now) }))
 		.filter((e) => !needle || [e.employee_name, e.name, e.employee_number, e.designation, e.department]
 			.join(" ").toLowerCase().includes(needle))
-		.filter((e) => (!department || e.department === department)
-			&& (!designation || e.designation === designation)
+		.filter((e) => (!department || sameDept(e.department, department))
+			&& (!designation || sameTitle(e.designation, designation))
 			&& (!state || e.state === state))
 		.sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name)));
 }

@@ -31,6 +31,7 @@ import { accessFor, fixedWhy } from "@/lib/fieldaccess";
 import { employeesLocked } from "@/data/menus";
 import AppAccess, { AppNames } from "@/features/employees/AppAccess";
 import { fieldLabel, PROFILE_CHECKS, PROFILE_CHIPS, PROFILE_FIRST_CHILD, PROFILE_HEAD, PROFILE_LONG, PROFILE_MAPPED, PROFILE_PANES, PROFILE_PLUMBING, PROFILE_TABS } from "@/data/profile";
+import { departmentsFor, titleChoices } from "@/lib/oncename";
 
 /* Factor HR's **Employee Profile** — the record page, screenshotted 29 Aug 2026.
    See docs/FACTOHR_SCREENS.md §23 and the field map in `src/data/profile.js`.
@@ -202,7 +203,9 @@ function EditField({ doc, label, field, kind, edit }) {
 		   (HR, 9 December 2026). */
 		const linkRows = field === "default_shift"
 			? shiftsOfCompany(lists.shiftTypes, "company" in draft ? draft.company : doc.company, [doc.default_shift])
-			: lists[LINK_LISTS[field]];
+			: field === "department"
+				? departmentsFor(lists.departments, "company" in draft ? draft.company : doc.company).map((name) => ({ name }))
+				: field === "designation" ? titleChoices({ designations: lists.designations, employees: lists.allEmployees }).map((name) => ({ name })) : lists[LINK_LISTS[field]];
 		return (
 			<div className={"lvf pefield" + (changed ? " changed" : "")}>
 				<label className="lab" htmlFor={id}>

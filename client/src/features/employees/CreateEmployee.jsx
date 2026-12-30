@@ -20,7 +20,7 @@ import { markCandidate, wizardFromCandidate } from "@/api/candidate";
 import { DEFAULT_SHEET, GOOGLE_CLIENT_ID, JOINING_SHEET, readGoogleSheet } from "@/lib/googlesheet";
 import { dateOrder, mapRow } from "@/lib/onboardimport";
 import { giveNewJoinerLeave } from "@/api/monthlyleave";
-import { todayIso } from "@/lib/format";
+import { tidyDept, todayIso } from "@/lib/format";
 import { LEAVE_TYPE_NAME, policyTitle } from "@/lib/monthlyleave";
 import { loadCandidates } from "@/api/load";
 import { openEmployee } from "@/features/employees/openEmployee";
@@ -28,6 +28,7 @@ import HandOverAssets from "@/features/onboard/BoardingAssets";
 import {
 	ED_STATUSES, PUNCH_METHODS, NEW_EMP_COPIED, NEW_EMP_HINT, NEW_EMP_NOFIELD, NEW_EMP_STEPS, punchesOnApp,
 } from "@/data/employees";
+import { departmentsFor, deptIn, titleChoices } from "@/lib/oncename";
 
 /* Factor HR's Create Employee, the wizard their Add New Employee opens.
    Screenshotted 2 September 2026: three circles across the top — Basic Details,
@@ -111,9 +112,10 @@ function optionsFor(s, all, f) {
 		company:         [s.companies.map((c) => c.name), true],
 		punch:           [PUNCH_METHODS, true],
 		/* A disabled Department is one somebody closed. Offering it is offering
-		   to put a new joiner into a department that no longer takes anybody. */
-		department:      [s.departments.filter((d) => !d.disabled).map((d) => d.name), true],
-		designation:     [s.designations.map((d) => d.name), true],
+		   to put a new joiner into a department that no longer takes anybody.
+		   The chosen company's own, each once (lib/oncename.js). */
+		department:      [departmentsFor(s.departments, f.company, f.department).map((d) => [d, tidyDept(d)]), true],
+		designation:     [titleChoices(s, f.designation), true],
 		/* The company's own shifts once one is picked (HR, 9 December 2026);
 		   Manna Treads' by their hours (lib/companyshifts.js). */
 		shift:           [shiftsOfCompany(s.shiftTypes, f.company).map((x) => [x.name, pickerText(x.name)]), true],
@@ -352,7 +354,11 @@ export default function CreateEmployee() {
 	const gapsHere = missing(step, f);
 	/** "write", "read" or "hidden" for one row — lib/fieldaccess.js. */
 	const access = (row) => (row[0] ? accessFor(s.fieldAccess, "new", row[0], s.user) : "write");
-	const setF = (k, v) => patch("newemp", { f: { ...f, [k]: v }, err: "" });
+	/* Each company has its own record of a department, so the choice goes with
+	   the company: Accounts stays Accounts, saved as that company's. */
+	const setF = (k, v) => patch("newemp", {
+		f: { ...f, [k]: v, ...(k === "company" && f.department ? { department: deptIn(s.departments, f.department, v) } : {}) }, err: "",
+	});
 	const goStep = (i) =>
 		patch("newemp", { step: Math.max(0, Math.min(NEW_EMP_STEPS.length - 1, i)) });
 

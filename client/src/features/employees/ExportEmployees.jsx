@@ -8,6 +8,7 @@ import {
 import {
 	EMP_SECTIONS, EMP_SECTION_KEYS, employeesPdf, employeesXlsx, exportSheets, readForExport,
 } from "@/lib/employeeexport";
+import { deptsOnce, sameIn, titlesOnce } from "@/lib/oncename";
 
 /* ---------------------------------------------------------------------------
    **Export Employees Data** — Factor HR's dialog, behind Employee Master's ⋯,
@@ -122,10 +123,12 @@ function DeadDate({ id, label, why }) {
     told apart here rather than both showing an empty list: `key in row` is
     true for a field that was read and left blank, and false for one that was
     never asked for. */
-function catsFor(all) {
+function catsFor(all, by = "", val = "") {
 	return EXPORT_CATS.map(([field, label]) => {
 		const read = all.some((e) => field in e);
-		const values = uniq(all, field);
+		const held = all.map((e) => e[field]);
+		const keep = field === by ? val : "";
+		const values = field === "department" ? deptsOnce(held, keep) : field === "designation" ? titlesOnce(held, keep) : uniq(all, field);
 		return {
 			field,
 			label,
@@ -156,7 +159,7 @@ function exportRows(s) {
 
 	if (f.status) rows = rows.filter((e) => e.status === f.status);
 	if (f.emp) rows = rows.filter((e) => e.name === f.emp);
-	if (f.filterBy && f.filterVal) rows = rows.filter((e) => e[f.filterBy] === f.filterVal);
+	if (f.filterBy && f.filterVal) rows = rows.filter((e) => sameIn(f.filterBy)(e[f.filterBy], f.filterVal));
 
 	if (f.groupBy) {
 		/* Sorted by the group, then by name inside it — which is what a grouped
@@ -194,7 +197,7 @@ export default function ExportEmployees({ onClose }) {
 
 	const people = [...all].sort((a, b) =>
 		String(a.employee_name || "").localeCompare(String(b.employee_name || "")));
-	const cats = catsFor(all);
+	const cats = catsFor(all, f.filterBy, f.filterVal);
 	const chosen = cats.find((c) => c.field === f.filterBy);
 
 	const rows = exportRows(s);

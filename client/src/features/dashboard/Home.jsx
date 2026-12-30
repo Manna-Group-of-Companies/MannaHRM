@@ -30,6 +30,7 @@ import { KitModal } from "@/components/kit/overlay";
 import { CountUp, EmptyState, PageHead, Pager, Pill, Seg, Who, stagger } from "@/components/kit/ui";
 import { DonutBlock, LineChart } from "@/components/kit/charts";
 import Dashboard from "@/features/dashboard/Dashboard";
+import { deptsOnce, titlesOnce } from "@/lib/oncename";
 
 const PER_PAGE = 5;
 
@@ -180,9 +181,8 @@ function EmployeesCard({ s, sepsByEmp }) {
 	const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
 	const at = Math.min(page, pages);
 	const shownRows = rows.slice((at - 1) * PER_PAGE, at * PER_PAGE);
-	const opts = (key) => [...new Set(s.employees
-		.filter((e) => e.status === "Active" && (!s.company || e.company === s.company))
-		.map((e) => e[key]).filter(Boolean))].sort();
+	const held = (key) => s.employees
+		.filter((e) => e.status === "Active" && (!s.company || e.company === s.company)).map((e) => e[key]);
 	const filter = (key) => (e) => { setF({ ...f, [key]: e.target.value }); setPage(1); };
 	const manager = (e) => {
 		const m = s.byName[e.reports_to];
@@ -202,11 +202,11 @@ function EmployeesCard({ s, sepsByEmp }) {
 			<div className="k-filters" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
 				<select className="k-sel" aria-label="Department" value={f.department} onChange={filter("department")}>
 					<option value="">All departments</option>
-					{opts("department").map((d) => <option key={d}>{d}</option>)}
+					{deptsOnce(held("department"), f.department).map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}
 				</select>
 				<select className="k-sel" aria-label="Job title" value={f.designation} onChange={filter("designation")}>
 					<option value="">All job titles</option>
-					{opts("designation").map((d) => <option key={d}>{d}</option>)}
+					{titlesOnce(held("designation"), f.designation).map((d) => <option key={d}>{d}</option>)}
 				</select>
 				<select className="k-sel" aria-label="Status" value={f.state} onChange={filter("state")}>
 					<option value="">All status</option>

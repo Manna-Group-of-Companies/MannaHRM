@@ -25,6 +25,7 @@ import KitIcon from "@/components/kit/KitIcon";
 import KitAvatar from "@/components/kit/KitAvatar";
 import { EmptyState, PageHead, Pill, Seg, SegTabs, Who, stagger } from "@/components/kit/ui";
 import { Confirm, DotsMenu, KitModal, ModalFoot, toast } from "@/components/kit/overlay";
+import { departmentsFor, deptIn, titleChoices } from "@/lib/oncename";
 
 const day10 = (v) => String(v || "").slice(0, 10);
 const why = (e) => String(e?.message || e || "The site would not do that.").slice(0, 240);
@@ -749,17 +750,21 @@ export function PostJob() {
 						{field("designation", "Designation", (
 							<select id="pj-designation" className="k-sel" value={f.designation} onChange={put("designation")}>
 								<option value="">Pick one</option>
-								{(s.designations || []).map((d) => <option key={d.name || d} value={d.name || d}>{d.name || d}</option>)}
+								{titleChoices(s, f.designation).map((d) => <option key={d} value={d}>{d}</option>)}
 							</select>
 						))}
 						{field("department", "Department", (
 							<select id="pj-department" className="k-sel" value={f.department} onChange={put("department")}>
 								<option value="">None</option>
-								{(s.departments || []).map((d) => <option key={d.name || d} value={d.name || d}>{tidyDept(d.name || d)}</option>)}
+								{departmentsFor(s.departments, f.company, f.department).map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}
 							</select>
 						))}
 						{field("company", "Company", (
-							<select id="pj-company" className="k-sel" value={f.company} onChange={put("company")}>
+							<select id="pj-company" className="k-sel" value={f.company} onChange={(e) => {
+								/* The department goes with it: each company has its own record of one. */
+								setF({ ...f, company: e.target.value, department: deptIn(s.departments, f.department, e.target.value) });
+								setBad({ ...bad, company: "" });
+							}}>
 								<option value="">Pick one</option>
 								{(s.companies || []).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
 							</select>

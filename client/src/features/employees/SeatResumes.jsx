@@ -10,6 +10,7 @@ import {
 } from "@/api/recruitment";
 import { Empty, Modal, Scroll } from "@/components/ui";
 import { BLANK, CriteriaForm, draftOf, sameDraft } from "@/features/employees/SeatCriteria";
+import { titleChoices } from "@/lib/oncename";
 
 /* ---------------------------------------------------------------------------
    Resumes for one open seat on the hierarchy chart (12 October 2026).
@@ -235,7 +236,7 @@ export default function SeatResumes({ seat, openings, criteriaOk, onOpenings, on
 					<label className="lbl">Designation
 						<select aria-label="Designation" value={desig} onChange={(e) => setDesig(e.target.value)}>
 							<option value="">— choose —</option>
-							{(s.designations || []).map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+							{titleChoices(s, desig).map((d) => <option key={d} value={d}>{d}</option>)}
 						</select>
 					</label>
 					<button className="embtn pri" disabled={busy === "opening" || !desig || !seat.company}

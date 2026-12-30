@@ -144,10 +144,11 @@ function chunk(list, key) {
 function ddaSplit(list, keys) {
 	if (!keys.length) return [{ label: "", rows: list, kids: null }];
 	const [k, ...rest] = keys;
-	return chunk(list, (r) => String(r.emp[k[1]] || "—"))
+	/* By the name as read: one Accounts, not one per company. */
+	return chunk(list, (r) => String((k[1] === "department" ? tidyDept(r.emp.department) : r.emp[k[1]]) || "—"))
 		.sort((a, b) => String(a[0]).localeCompare(String(b[0])))
 		.map(([v, l]) => ({
-			label: `${k[0]}: ${k[1] === "department" ? tidyDept(v) : v}`,
+			label: `${k[0]}: ${v}`,
 			rows: l,
 			kids: ddaSplit(l, rest),
 		}));

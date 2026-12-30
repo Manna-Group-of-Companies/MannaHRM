@@ -19,6 +19,7 @@ import { CORRECTION_REASONS, PICK_REASON, correctionReason } from "@/lib/correct
 import { Desk, Modal, Note, Scroll } from "@/components/ui";
 import { deskUrl } from "@/lib/desk";
 import DownloadReport from "@/features/attendance/DownloadReport";
+import { deptsOnce } from "@/lib/oncename";
 
 /* Factor HR's Attendance Regularization screen, photographed 28 Aug 2026:
    the title, then one bar — Attendance Cycle, the status dot, Search Employee,
@@ -122,7 +123,7 @@ function BarIcon({ path, label, title, dead, href, onClick }) {
 }
 
 function RegBar({ s, cyc }) {
-	const depts = [...new Set(scoped(s).map((e) => e.department).filter(Boolean))].sort();
+	const depts = deptsOnce(scoped(s).map((e) => e.department), s.reg.cat === PLANT ? "" : s.reg.cat);
 
 	return (
 		<div className="embar regbar">

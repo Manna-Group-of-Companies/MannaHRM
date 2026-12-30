@@ -1,4 +1,5 @@
 import { hoursOfListed, listedFor } from "./companyshifts.js";
+import { sameDept } from "./oncename.js";
 
 /* ---------------------------------------------------------------------------
    A shift for several people at once (asked for 16 October 2026): tick them on
@@ -22,7 +23,7 @@ export function candidates(people, { q = "", dept = "" } = {}) {
 	const t = low(q).trim();
 	return (people || [])
 		.filter((e) => e.status === "Active")
-		.filter((e) => !dept || e.department === dept)
+		.filter((e) => !dept || sameDept(e.department, dept))
 		.filter((e) => !t || `${low(e.employee_name)} ${low(e.employee_number)} ${low(e.name)} ${low(e.designation)}`.includes(t))
 		.sort((a, b) => String(a.employee_name || "").localeCompare(String(b.employee_name || "")));
 }

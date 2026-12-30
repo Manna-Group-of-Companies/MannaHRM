@@ -9,6 +9,7 @@ import { activitiesFrom, checkOnboarding, checkSeparation, checkTemplate } from 
 import { todayIso, tidyDept } from "@/lib/format";
 import KitIcon from "@/components/kit/KitIcon";
 import { KitModal, ModalFoot, toast } from "@/components/kit/overlay";
+import { departmentsFor, deptIn, titleChoices } from "@/lib/oncename";
 
 const why = (e) => String(e?.message || e || "The site would not do that.").slice(0, 300);
 const BLANK = { activity_name: "", user: "", role: "", begin_on: 0, duration: 1 };
@@ -109,7 +110,7 @@ export function StartBoarding({ kind, onClose, onMade }) {
 	const people = (s.employees || []).filter((e) => (!e.status || e.status === "Active") && (!s.company || e.company === s.company))
 		.sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name)));
 	const emp = people.find((e) => e.name === f.employee) || null;
-	const put = (k, v) => { setF((x) => ({ ...x, [k]: v })); setErr(""); };
+	const put = (k, v) => { setF((x) => ({ ...x, [k]: v, ...(k === "company" ? { department: deptIn(s.departments, x.department, v) } : {}) })); setErr(""); };
 	const pick = async (name) => {
 		put("template", name);
 		if (!name) return;
@@ -179,15 +180,14 @@ export function StartBoarding({ kind, onClose, onMade }) {
 								<label htmlFor="sb-dept">Department</label>
 								<select id="sb-dept" className="k-sel" value={f.department} onChange={(e) => put("department", e.target.value)}>
 									<option value="">—</option>
-									{(s.departments || []).filter((d) => !f.company || !d.company || d.company === f.company)
-										.map((d) => <option key={d.name} value={d.name}>{tidyDept(d.name)}</option>)}
+									{departmentsFor(s.departments, f.company, f.department).map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}
 								</select>
 							</div>
 							<div className="k-field">
 								<label htmlFor="sb-desig">Designation</label>
 								<select id="sb-desig" className="k-sel" value={f.designation} onChange={(e) => put("designation", e.target.value)}>
 									<option value="">—</option>
-									{(s.designations || []).map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+									{titleChoices(s, f.designation).map((d) => <option key={d} value={d}>{d}</option>)}
 								</select>
 							</div>
 						</>
@@ -219,7 +219,7 @@ export function TemplateForm({ kind, doc, onClose, onSaved }) {
 	});
 	const [err, setErr] = useState("");
 	const [busy, setBusy] = useState(false);
-	const put = (k, v) => { setF((x) => ({ ...x, [k]: v })); setErr(""); };
+	const put = (k, v) => { setF((x) => ({ ...x, [k]: v, ...(k === "company" ? { department: deptIn(s.departments, x.department, v) } : {}) })); setErr(""); };
 	return (
 		<KitModal title={doc ? "Edit template" : `New ${kind.toLowerCase()} template`} onClose={onClose} wide>
 			<form noValidate onSubmit={async (e) => {
@@ -250,14 +250,14 @@ export function TemplateForm({ kind, doc, onClose, onSaved }) {
 						<label htmlFor="tf-dept">Department</label>
 						<select id="tf-dept" className="k-sel" value={f.department} onChange={(e) => put("department", e.target.value)}>
 							<option value="">Every department</option>
-							{(s.departments || []).map((d) => <option key={d.name} value={d.name}>{tidyDept(d.name)}</option>)}
+							{departmentsFor(s.departments, f.company, f.department).map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}
 						</select>
 					</div>
 					<div className="k-field">
 						<label htmlFor="tf-desig">Designation</label>
 						<select id="tf-desig" className="k-sel" value={f.designation} onChange={(e) => put("designation", e.target.value)}>
 							<option value="">Every designation</option>
-							{(s.designations || []).map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+							{titleChoices(s, f.designation).map((d) => <option key={d} value={d}>{d}</option>)}
 						</select>
 					</div>
 					<ActivityEditor idp="tf" list={f.activities} onChange={(v) => put("activities", v)} />
