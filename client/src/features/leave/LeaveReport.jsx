@@ -5,15 +5,20 @@ import { loadLeaveBalances } from "@/api/load";
 import { onBooksDuring, scoped } from "@/lib/scope";
 import { MONTHS, lastOfMonth, thisMonth } from "@/lib/format";
 import { monthByPerson } from "@/lib/leavebalance";
+import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { Empty } from "@/components/ui";
 import { Csv, Legend, Table, WHO } from "@/features/attendance/RangeReports";
 
-/* Leave Report — one row a person for a month: what leave they have left and
-   what they took in it (asked for by HR, 30 December 2026).
+/* Leave Report — one row a person for a month: what leave they had for it and
+   what they took of it (asked for by HR, 30 December 2026).
+
+   **Casual Leave, unless another type is picked**: that is the leave people
+   have here, and a day of Leave Without Pay beside it would read as taken out
+   of it.
 
    Leave Monthly Availed answers the same question a leave type at a time, for
-   the people picked. This is its figures added up per person, off the same
-   read, for everybody the site has given leave to or who took some. */
+   the people picked, with what is left. This is its figures per person, off
+   the same read, for everybody the site has given leave to or who took some. */
 
 /** Halves add up exactly; anything else the ledger holds is shown to two places. */
 const days = (n) => (n == null ? "" : Number(n.toFixed(2)));
@@ -24,8 +29,8 @@ export const LEAVE_COLS = WHO.slice(0, 2).concat([
 ]);
 
 /** Everybody on the books in the month who was given leave by its end, or took
-    any in it, by name. The rest have no leave to report: most of the factory
-    floor earns none, and a page of blanks would hide who does. */
+    any in it, by name. The rest have no leave to report: somebody HR has not
+    given Casual Leave has no days on the site, and none is made up here. */
 export function leaveRowsFrom(s, ym, type = "") {
 	const people = new Map(scoped(s).filter((e) => onBooksDuring(e, ym + "-01", lastOfMonth(ym))).map((e) => [e.name, e]));
 	return [...monthByPerson(s.lvbLedger, s.lvbRows, ym, type)]
@@ -37,11 +42,12 @@ export function leaveRowsFrom(s, ym, type = "") {
 export default function LeaveReport() {
 	const s = useApp();
 	const [ym, setYm] = useState(thisMonth());
-	const [type, setType] = useState("");
+	const [type, setType] = useState(LEAVE_TYPE_NAME);
 	useEffect(() => { void loadLeaveBalances(); }, []);
 
 	const read = s.lvbState === "done";
 	const rows = read ? leaveRowsFrom(s, ym, type) : [];
+	const types = [...new Set([LEAVE_TYPE_NAME, ...s.leaveTypes.map((t) => t.name)])];
 	const title = `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
 	return (
@@ -51,15 +57,15 @@ export default function LeaveReport() {
 				<label className="inline"><span>Month</span><input type="month" value={ym} onChange={(e) => setYm(e.target.value || thisMonth())} /></label>
 				<label className="inline"><span>Leave Type</span>
 					<select value={type} onChange={(e) => setType(e.target.value)}>
+						{types.map((t) => <option key={t} value={t}>{t}</option>)}
 						<option value="">All leave types</option>
-						{s.leaveTypes.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
 					</select>
 				</label>
 				<button type="button" className="embtn" aria-label="Reload from the site" title="Reload from the site"
 					onClick={() => { set({ lvbState: "" }); void loadLeaveBalances(); }}>↻</button>
 				<span className="grow" />
-				<Csv name="leave-report" cols={LEAVE_COLS} rows={rows} title="Leave Report" sub={[title, type].filter(Boolean).join(" · ")}
-					note="Available Leave is what is left at the end of the month." />
+				<Csv name="leave-report" cols={LEAVE_COLS} rows={rows} title="Leave Report" sub={`${title} · ${type || "All leave types"}`}
+					note="Available Leave is before the leave taken in the month." />
 			</div>
 			{s.lvbState === "error" ? <div className="deerr" role="alert"><b>The leave could not be read: {s.lvbErr || "the site refused the request"}</b></div>
 				: !read ? <div className="regload">Reading {title}…</div>

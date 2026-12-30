@@ -11,7 +11,8 @@ import { getState, resetStore, set, store } from "@/store";
 import { loadedState } from "./fixture";
 
 /* Leave Report (HR, 30 December 2026): Emp Code, Name, Available Leave and
-   Leave Taken, one row a person for a month. */
+   Leave Taken, one row a person for a month. Available is before what was
+   taken, asked for the same day. */
 
 const CL = "Casual Leave";
 const LWP = "Leave Without Pay";
@@ -27,25 +28,35 @@ const site = (people, lvbLedger, lvbRows = []) => ({
 const figures = (s, ym = SEP, type) => leaveRowsFrom(s, ym, type).map((r) => [r.emp.name, r.available, r.taken]);
 
 describe("a month's leave", () => {
-	it("is_what_is_left_at_the_months_end_and_what_was_taken_in_it", () => {
+	it("is_what_they_had_for_the_month_before_what_they_took_in_it", () => {
 		const s = site([E("A")], [given("A", "2026-08-01", 1), given("A", "2026-09-01", 1), given("A", "2026-10-01", 1)],
 			[took("A", "2026-08-10", "2026-08-10", 0.5), took("A", "2026-09-10", "2026-09-10", 1)]);
-		expect(figures(s, "2026-08")).toEqual([["A", 0.5, 0.5]]);
-		expect(figures(s)).toEqual([["A", 0.5, 1]]);
+		expect(figures(s, "2026-08")).toEqual([["A", 1, 0.5]]);
+		expect(figures(s)).toEqual([["A", 1.5, 1]]);
 		expect(figures(s, "2026-10")).toEqual([["A", 1.5, 0]]);
+	});
+
+	it("shows_two_available_to_somebody_who_had_two_and_took_both_and_not_0", () => {
+		expect(figures(site([E("A")], [given("A", "2026-08-01", 1), given("A", "2026-09-01", 1)],
+			[took("A", "2026-09-10", "2026-09-11", 2)]))).toEqual([["A", 2, 2]]);
+	});
+
+	it("does_not_take_off_what_lapses_at_the_years_end", () => {
+		const s = site([E("A")], [given("A", "2026-12-01", 3), given("A", "2026-12-31", -2, CL, { is_expired: 1 })], [took("A", "2026-12-10", "2026-12-10", 1)]);
+		expect(figures(s, "2026-12")).toEqual([["A", 3, 1]]);
 	});
 
 	it("splits_leave_that_runs_into_the_next_month_at_the_months_end", () => {
 		const s = site([E("A")], [given("A", "2026-09-01", 5)], [took("A", "2026-09-29", "2026-10-02", 4)]);
-		expect(figures(s)).toEqual([["A", 3, 2]]);
-		expect(figures(s, "2026-10")).toEqual([["A", 1, 2]]);
+		expect(figures(s)).toEqual([["A", 5, 2]]);
+		expect(figures(s, "2026-10")).toEqual([["A", 3, 2]]);
 	});
 
 	it("is_one_row_a_person_with_every_leave_type_together_or_the_one_picked", () => {
 		const s = site([E("A")], [given("A", "2026-09-01", 2), given("A", "2026-09-01", 6, "Sick Leave")],
 			[took("A", "2026-09-03", "2026-09-03", 1), took("A", "2026-09-04", "2026-09-04", 1, "Sick Leave")]);
-		expect(figures(s)).toEqual([["A", 6, 2]]);
-		expect(figures(s, SEP, "Sick Leave")).toEqual([["A", 5, 1]]);
+		expect(figures(s)).toEqual([["A", 8, 2]]);
+		expect(figures(s, SEP, "Sick Leave")).toEqual([["A", 6, 1]]);
 	});
 
 	it("leaves_available_blank_for_leave_nobody_was_given_and_never_makes_it_a_debt", () => {
@@ -60,15 +71,12 @@ describe("a month's leave", () => {
 		expect(figures(s).map((r) => r[0])).toEqual(["A", "Leaver", "Z"]);
 	});
 
-	it("keeps_somebody_who_has_used_all_of_theirs", () => {
-		expect(figures(site([E("A")], [given("A", "2026-09-01", 1)], [took("A", "2026-09-10", "2026-09-10", 1)]))).toEqual([["A", 0, 1]]);
-	});
-
 	it("agrees_with_Leave_Monthly_Availed", () => {
 		const s = site([E("A")], [given("A", "2026-08-01", 3), given("A", "2026-09-01", 1), given("A", "2026-09-30", -1, CL, { is_expired: 1 })],
 			[took("A", "2026-09-10", "2026-09-10", 1)]);
 		const [m] = lvmRows({ ...s, lvm: { emps: ["A"], status: "Active", ltype: "", month: SEP, fmt: "Excel" } });
-		expect(figures(s)).toEqual([["A", m.available, m.availed]]);
+		expect(figures(s)).toEqual([["A", m.brought + m.earned, m.availed]]);
+		expect(m.available).toBe(m.brought + m.earned - m.availed - m.lapsed);
 	});
 });
 
@@ -94,14 +102,23 @@ describe("the page and the file", () => {
 		expect([...document.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual(heads);
 		expect(LEAVE_COLS.map((c) => c[0])).toEqual(heads);
 		expect(cells()).toHaveLength(1);
-		expect(cells()[0].slice(1)).toEqual(["Anand Raghavan", "1.5", "0.5"]);
+		expect(cells()[0].slice(1)).toEqual(["Anand Raghavan", "2", "0.5"]);
 
 		await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Excel" })); });
 		await settle();
 		const [sheet] = file.mock.calls[0][0];
-		expect([sheet.title, sheet.sub, sheet.head]).toEqual(["Leave Report", "September 2026", heads]);
-		expect(sheet.rows[0].slice(1)).toEqual(["Anand Raghavan", 1.5, 0.5]);
-		expect(sheet.note).toContain("left at the end of the month");
+		expect([sheet.title, sheet.sub, sheet.head]).toEqual(["Leave Report", "September 2026 · Casual Leave", heads]);
+		expect(sheet.rows[0].slice(1)).toEqual(["Anand Raghavan", 2, 0.5]);
+		expect(sheet.note).toContain("before the leave taken");
+	});
+
+	it("opens_on_Casual_Leave_with_the_other_types_to_pick", async () => {
+		read(async () => [given(ANAND, "2026-09-01", 1)], [took(ANAND, "2026-09-10", "2026-09-11", 2, LWP)]);
+		await open();
+		expect(screen.getByLabelText("Leave Type").value).toBe(CL);
+		expect(cells()[0].slice(2)).toEqual(["1", "0"]);
+		await act(async () => { fireEvent.change(screen.getByLabelText("Leave Type"), { target: { value: "" } }); });
+		expect(cells()[0].slice(2)).toEqual(["1", "2"]);
 	});
 
 	it("says_so_when_the_balances_are_refused_and_never_draws_them_as_zero", async () => {

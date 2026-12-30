@@ -108,6 +108,10 @@ describe("the shift", () => {
 	});
 });
 
+/* exceljs is loaded by the first of these, which on a busy computer is most of
+   the usual five seconds — as in export.test.jsx. */
+const SLOW = 30_000;
+
 describe("the Excel", () => {
 	afterEach(() => { delete URL.createObjectURL; delete URL.revokeObjectURL; });
 
@@ -131,14 +135,14 @@ describe("the Excel", () => {
 		const head = lines.findIndex((l) => l[0] === "Emp Code");
 		expect(lines[head]).toEqual(MS_COLS.map((c) => c[0]));
 		expect(lines[head + 1]).toEqual(["MR001", "Anand", "Office", "08:30", "17:30", 1, 1, 0, 0, "0:00", 1, 0, "9:00"]);
-	});
+	}, SLOW);
 
 	it("is_wide_enough_for_the_longest_shift_name_and_never_narrower_than_its_head", async () => {
 		const long = "Manna Rubber Products Pvt.Ltd-Production12hrshift1";
 		const ws = await saved([row({}), row({ people: [{ ...E, default_shift: long }] })]);
 		expect(ws.getColumn(SHIFT).width).toBeGreaterThan(long.length);
 		expect((await saved([row({})])).getColumn(SHIFT).width).toBe(28);
-	});
+	}, SLOW);
 });
 
 describe("the page", () => {

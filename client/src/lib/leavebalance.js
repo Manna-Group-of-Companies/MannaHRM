@@ -148,8 +148,13 @@ export function monthLeave(ledger, applications, ym) {
 }
 
 /** One month of leave per person, every leave type together (or the one asked
-    for), for the Leave Report: `available` at the month's end and `taken` in
-    it. monthLeave added up, so it is Leave Monthly Availed's own figures.
+    for), for the Leave Report: `available` for the month and `taken` in it.
+    monthLeave's own Brought Fwd and Earned, and its Availed.
+
+    **Available is before the month's leave is taken off** (HR, 30 December
+    2026): somebody who had two days and took both read 0, as though they had
+    been given none. Nor is what lapses taken off, or every December would read
+    0 from the 31st. What is left is Leave Monthly Availed's.
 
     Somebody never allocated any has `available` null: a day of Leave Without
     Pay is taken, and there was no balance for it to come out of. */
@@ -159,7 +164,7 @@ export function monthByPerson(ledger, applications, ym, type = "") {
 		const [employee, t] = k.split("\0");
 		if (type && t !== type) continue;
 		const cur = out.get(employee) || { available: null, taken: 0 };
-		if (m.available != null) cur.available = (cur.available || 0) + m.available;
+		if (m.available != null) cur.available = (cur.available || 0) + m.brought + m.earned;
 		cur.taken += m.availed;
 		out.set(employee, cur);
 	}
