@@ -7162,10 +7162,12 @@ kbd {
      one column and their left edges in another. Each at its own width, From, To
      and Company made a staircase. */
   .embar label.inline:not(:has([type="checkbox"])) { display: flex; flex: 1 1 100%; }
+  /* Unless a button of its own stands next to it: a week and its arrows are one row. */
+  .embar label.inline:has(+ button):not(:has([type="checkbox"])) { flex: 99 1 9rem; min-width: 0; }
   .embar label.inline:not(:has([type="checkbox"])) > span:first-child { flex: 0 0 3.6rem; }
   .embar label.inline > :is(select, input:not([type="checkbox"])) { flex: 1 1 0; min-width: 0; }
   .embar > select, .embar > .emppick { flex: 1 1 100%; min-width: 0; }
-  .qbar select { flex: 1 1 0; min-width: 0; }
+  .qbar select { flex: 1 1 calc(100% - 2.5rem); min-width: 0; }
   .qbar select ~ select { flex-basis: 100%; }
 
   .modal .box { width: min(100%, 32rem); }
