@@ -138,8 +138,8 @@ Assets) is a different job and stays.
 | Edit paid time | everywhere | Employee Attendance Regularization, which writes the missing punch. **Never `Attendance`** (CLAUDE.md §5) | ours |
 | `att-team` | `/attendance/team` | Attendance, Employee Checkin, Shift Assignment (today Monthly Summary and Daily Detail) | ours |
 | `att-emp` | `/attendance/employee` | Attendance, Employee Checkin, Employee Overtime | ours |
-| `att-settings/general`: start, end, late minutes | `/attendance/settings/general` | Shift Type (29): `start_time`, `end_time`, `late_entry_grace_period`. Remote, selfie and auto-out have no single home | partial · D13 |
-| `att-settings/location` | `/attendance/settings/location` | Work Location (ours): latitude, longitude, radius | ours |
+| `att-settings/general`: start, end, late minutes | `/settings/attendance`, General | Shift Type (29): `start_time`, `end_time`, `late_entry_grace_period`. Remote, selfie and auto-out have no single home | partial · D13 |
+| `att-settings/location` | `/settings/attendance`, Location | Work Location (ours): latitude, longitude, radius | ours |
 | `att-settings/qr` | — | nothing punches by QR code | ⛔ |
 
 ### Payroll

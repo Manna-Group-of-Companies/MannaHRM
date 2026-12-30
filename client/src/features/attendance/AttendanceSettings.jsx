@@ -1,5 +1,6 @@
 /** Attendance Settings, as the HRDashboard reference draws it (21 October
- *  2026), on this site's records.
+ *  2026), on this site's records. Shown only under Settings since 30 December
+ *  2026, asked for.
  *
  *  General (D13): the reference has one working day for the company. This site
  *  has a Shift Type per shift, so the tab picks one and edits what the

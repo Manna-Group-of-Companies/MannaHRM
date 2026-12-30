@@ -270,9 +270,10 @@ const TABS = {
 	   Manage Shift moved here from Attendance the same day, asked for by HR:
 	   making shifts is setting up, beside the reference's Work schedules. And
 	   Calendar from Employees, also asked for: the holiday lists are setup too.
-	   App users on 22 October, beside Permission: who may use the phone app. */
+	   App users on 22 October, beside Permission: who may use the phone app.
+	   Attendance Settings from Attendance on 30 December, also asked for. */
 	settings: [["company", "Company info"], ["offices", "Offices"], ["departments", "Departments"], ["titles", "Job titles"],
-		["schedules", "Work schedules"], ["shifts", "Manage Shift"], ["calendar", "Calendar"], ["permission", "Permission"], ["appusers", "App users"], ["machines", "Machines"], ["password", "Change password"], ["notifications", "Notifications"],
+		["schedules", "Work schedules"], ["shifts", "Manage Shift"], ["attendance", "Attendance Settings"], ["calendar", "Calendar"], ["permission", "Permission"], ["appusers", "App users"], ["machines", "Machines"], ["password", "Change password"], ["notifications", "Notifications"],
 		["overview", "Setup readiness"], ["coverage", "Module coverage"], ["security", "Security"]],
 };
 
@@ -352,7 +353,7 @@ const PAGES = {
 	documents: { overview: CompanyDocuments, folder: CompanyDocuments },
 	news: { overview: News, item: News, new: News, edit: News },
 	settings: { overview: framed(Settings), coverage: framed(Coverage), security: framed(Security),
-		company: CompanyInfo, offices: Offices, departments: Departments, titles: Titles, schedules: Schedules, shifts: framed(Shifts), calendar: framed(Calendar),
+		company: CompanyInfo, offices: Offices, departments: Departments, titles: Titles, schedules: Schedules, shifts: framed(Shifts), attendance: framed(AttendanceSettings), calendar: framed(Calendar),
 		permission: Permission, appusers: AppUsers, machines: Machines, password: Password, notifications: NotificationSettings },
 };
 /* A page opened from another page rather than from a menu.

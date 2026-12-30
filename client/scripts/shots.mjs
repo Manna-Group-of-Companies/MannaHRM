@@ -294,11 +294,11 @@ const PAGES = [
 	["payroll-all", "/payroll/all", "Payroll — all of their menu"],
 	["msp", "/attendance/msp", "MSP — the punches somebody has to fix"],
 	["present", "/attendance/present", "Present Report — with where each punch-in was made"],
-	["app-punches", "/attendance/app", "App Punches — Factor HR's In / Out report layout", "Generate"],
+	/* App Punches was hidden on 30 Dec 2026, so its address is not photographed. */
 	["reports", "/reports", "All Reports — every one on Factor HR's Reports menu"],
 	["blueprint", "/attendance/manage-attendance-policy", "a blueprint — the biggest unbuilt item"],
 	["refused", "/attendance/online-attendance", "the one item that will not be built"],
-	["locations", "/attendance/settings", "Attendance Settings → Location — locations added and changed here",
+	["locations", "/settings/attendance", "Settings → Attendance Settings → Location — locations added and changed here",
 		(p) => p.getByRole("tab", { name: "Location", exact: true }).click()],
 	["lettertypes", "/onboard/lettertypes", "Letter Types, managed here"],
 	["settings-shifts", "/settings/shifts", "Settings → Manage Shift — shifts made and assigned here"],

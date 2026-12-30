@@ -27,7 +27,7 @@ import { EmptyState, PageHead, Pill } from "@/components/kit/ui";
 import { KitModal, ModalFoot, toast } from "@/components/kit/overlay";
 
 const ICON = {
-	company: "building", offices: "pin", departments: "layers", titles: "brief", schedules: "clock",
+	company: "building", offices: "pin", departments: "layers", titles: "brief", schedules: "clock", attendance: "clock",
 	shifts: "timer", calendar: "calendar", permission: "shield", appusers: "phone", password: "lock", notifications: "bell", overview: "check", coverage: "chart", security: "eye",
 };
 const why = (e) => String(e?.message || e || "The site would not do that.").slice(0, 240);
@@ -335,7 +335,7 @@ export function Schedules() {
 					<div className="k-list-row" key={n}>
 						<span className="k-icon-sq"><KitIcon name="clock" size={18} stroke={2} /></span>
 						<div className="k-grow"><b>{pickerText(n)}</b><small>{active.filter((e) => e.default_shift === n).length} people on it by default</small></div>
-						<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => navigate("attendance", "settings")}>Hours</button>
+						<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => navigate("settings", "attendance")}>Hours</button>
 					</div>
 				)) : <EmptyState icon="clock" title="No shifts yet" sub="" />}
 			</Card>

@@ -77,7 +77,10 @@ export const HIDDEN_PAGES = {
 		   Attendance the same day, also asked for, and Manage Shift, which is
 		   Settings → Manage Shift now. Monthly Basic Attendance too: it is a
 		   box on Reports, like the other ten. */
-		"locations", "team", "employee", "shifts", "monthly"],
+		"locations", "team", "employee", "shifts", "monthly",
+		/* 30 Dec 2026, asked for: Attendance Settings is Settings → Attendance
+		   Settings now, and App Punches is off the menu. */
+		"settings", "app"],
 	/* Team Time Off and Time Off Settings, 21 Oct 2026, asked for by HR, and
 	   Leave → All the same day, also asked for. */
 	leave: ["availed", "pending", "team", "settings", "all"],

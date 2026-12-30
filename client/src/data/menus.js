@@ -51,8 +51,9 @@ export const USER_MENUS = {
 	   Employees module is still USER_ONLY's four. */
 	/* Settings gained the HRDashboard reference's sections on 21 October 2026,
 	   ahead of this login's own three; Manage Shift joined them from
-	   Attendance the same day. App users on 22 October, beside Permission. */
-	"hr@mannarubber.com": { onboard: ["overview"], settings: ["company", "offices", "departments", "titles", "schedules", "shifts", "calendar",
+	   Attendance the same day. App users on 22 October, beside Permission.
+	   Attendance Settings on 30 December, beside Manage Shift. */
+	"hr@mannarubber.com": { onboard: ["overview"], settings: ["company", "offices", "departments", "titles", "schedules", "shifts", "attendance", "calendar",
 		"permission", "appusers", "machines", "password", "notifications", "overview", "coverage", "security"] },
 };
 

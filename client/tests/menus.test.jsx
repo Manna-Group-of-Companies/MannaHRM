@@ -64,6 +64,16 @@ describe("the Manna Rubber Products login's Attendance menu", () => {
 		expect(tabsFor("settings", MODULES.settings.tabs, "hr@mannarubber.com", true).map((t) => t[0])).toContain("shifts");
 	});
 
+	/* 30 December 2026, asked for: the page is shown in Settings and nowhere else. */
+	it("finds Attendance Settings under Settings and not under Attendance, for HR and a company login", () => {
+		expect(isHidden("attendance", "settings")).toBe(true);
+		expect(isHidden("settings", "attendance")).toBe(false);
+		expect(MODULES.settings.pages.attendance).toBeTruthy();
+		for (const user of ["hr@mannarubber.com", "hitechrubber@gmail.com"]) {
+			expect(tabsFor("settings", MODULES.settings.tabs, user, true).map((t) => t[0])).toContain("attendance");
+		}
+	});
+
 	it.each([["OT", OtReport], ["Weekly", WeeklyReport], ["Absent", AbsentReport], ["MSP", MspReport]])("%s report draws", async (_, C) => {
 		set(loadedState());
 		await act(async () => { render(<Provider store={store}><C /></Provider>); });

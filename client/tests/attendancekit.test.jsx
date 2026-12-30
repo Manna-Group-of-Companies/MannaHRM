@@ -6,6 +6,7 @@ import TeamAttendance from "@/features/attendance/TeamAttendance";
 import EmployeeAttendance from "@/features/attendance/EmployeeAttendance";
 import AttendanceSettings from "@/features/attendance/AttendanceSettings";
 import { reportsFor } from "@/features/attendance/DownloadReport";
+import { reportTables } from "@/features/reports/ReportsHub";
 import { ATT_REPORTS, runReport } from "@/features/attendance/reportrun";
 import { teamState } from "@/features/attendance/attstate";
 import { MODULES } from "@/routes/registry";
@@ -58,9 +59,11 @@ describe("the eleven reports", () => {
 
 	/* Monthly Basic Attendance left the menu on 21 October 2026, asked for by
 	   HR: it is a box on Reports, as the other ten are. */
-	it("keeps App Punches on the menu and Monthly Basic on Reports", () => {
+	it("keeps Monthly Basic off the menu, and App Punches off it and off Reports", () => {
 		expect(isHidden("attendance", "monthly")).toBe(true);
-		expect(isHidden("attendance", "app")).toBe(false);
+		expect(isHidden("attendance", "app")).toBe(true);
+		expect(MODULES.attendance.pages.app).toBeTruthy();
+		expect(reportTables([]).elsewhere.some((r) => r.subtab === "app")).toBe(false);
 		expect(MODULES.attendance.pages.monthly).toBeTruthy();
 	});
 
