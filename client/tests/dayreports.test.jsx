@@ -12,8 +12,9 @@ import { onBooks } from "@/lib/scope";
 import { getState, set, store } from "@/store";
 import { loadedState } from "./fixture";
 
-/* Present, In / Out Count and Head Count on the day picked (23 December 2026:
-   they read today's punches only, so any other date had nobody at work). */
+/* Present (its Day wise view), In / Out Count and Head Count on the day picked
+   (23 December 2026: they read today's punches only, so any other date had
+   nobody at work). Present's month is presentmonth.test.jsx. */
 
 const DAY = "2026-08-04";
 const E = (name, extra = {}) => ({ name, employee_name: name, employee_number: name, status: "Active", company: "Manna Rubber", default_shift: "Day", ...extra });
@@ -84,8 +85,8 @@ describe("the pages and the files", () => {
 		expect(document.body.textContent).not.toContain("No punches have reached");
 	});
 
-	it("the_Download_report_dialog_takes_a_day_for_all_three", async () => {
-		for (const k of ["present", "iocount", "headcount"]) expect(ATT_REPORTS.find((r) => r[0] === k)[2]).toBe("day");
+	it("the_Download_report_dialog_takes_a_day_for_the_two_that_ask_one", async () => {
+		for (const k of ["iocount", "headcount"]) expect(ATT_REPORTS.find((r) => r[0] === k)[2]).toBe("day");
 		site(punch);
 		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
 		expect(await runReport("iocount", "Excel", { day: DAY, from: DAY, to: DAY })).toContain("1 row");

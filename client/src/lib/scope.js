@@ -22,6 +22,13 @@ export const onBooks = (e, iso) => {
 	return (!joined || joined <= iso) && (left ? iso <= left : isOn(e));
 };
 
+/** On the books on any day from `from` to `to`: somebody who joined or left
+    part way through a month was here for some of it. */
+export const onBooksDuring = (e, from, to) => {
+	const left = String(e.relieving_date || "").slice(0, 10);
+	return (!left || left >= from) && onBooks(e, left && left < to ? left : to);
+};
+
 /** The date of birth the bridge gives a record it made for somebody who
     punched and was on no record — `PLACEHOLDER_BIRTH` in
     bridge/mannabridge/autoenrol.py. Kept in step by hand. */

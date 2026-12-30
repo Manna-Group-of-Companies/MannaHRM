@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   OT, Weekly, Absent and MSP Report — read off the range they are
+   OT, Weekly, Present, Absent and MSP Report — read off the range they are
    about, not off today's punches.
 
    Asked for on 16 September 2026 for the Manna Rubber Products login, whose
@@ -17,12 +17,14 @@ import { useEffect, useState } from "react";
 
 import { useApp } from "@/store";
 import { loadDda, loadShiftWindows } from "@/api/attendance";
-import { active } from "@/lib/scope";
+import { active, onBooksDuring, scoped } from "@/lib/scope";
 import { dailyRows, hm } from "@/lib/dailydetail";
-import { DAY, dmy, fmt, isoAgo, monthStart, tidyDept, todayIso, ymd } from "@/lib/format";
+import { monthlySummaryRows } from "@/lib/monthlysummary";
+import { DAY, dmy, fmt, isoAgo, lastOfMonth, monthStart, tidyDept, todayIso, ymd } from "@/lib/format";
 import { download, toCsv } from "@/lib/csv";
 import { Empty, Note, Scroll } from "@/components/ui";
 import ExportButtons from "@/components/ExportButtons";
+import Report from "@/features/reports/Report";
 
 /** The rows for a range off the store, once the read for exactly that range
     — and that one person, when `emp` is given — is in. Pure over `s`, so the
@@ -288,6 +290,104 @@ export function WeeklyReport() {
 			<Note>
 				Sunday to Saturday. P Present · HD Half Day · A Absent · L On Leave · WO Weekly Off · H Holiday · OT Sunday worked · ½ one punch only.
 			</Note>
+		</>
+	);
+}
+
+/* ------------------------------------------------------- Present Report --- */
+
+/** The month a range is the whole of, as `2026-12`, or "". */
+const wholeMonth = (from, to) => {
+	const ym = String(from).slice(0, 7);
+	return /^\d{4}-\d{2}$/.test(ym) && from === ym + "-01" && to === lastOfMonth(ym) ? ym : "";
+};
+
+/** `December 2026` for a whole month, else its two dates. */
+const rangeTitle = (from, to) => {
+	const ym = wholeMonth(from, to);
+	return ym ? new Date(from + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+		: `${dmy(from)} to ${dmy(to)}`;
+};
+
+const PRESENT_COLS = WHO.concat([
+	["Company", (r) => r.emp.company || ""],
+	["Present Days", (r) => r.P, "num"],
+	["Half Days", (r) => r.HD, "num"],
+	["Actual Time", (r) => r.actualHours, "mono"],
+]);
+
+/** The Present Report's dates off the store: a line for each person with a day
+    or a half day present in them. Counted by Monthly Summary Attendance's own
+    rows, so the two cannot give one person two figures for the same dates.
+    Everybody who was on the books in them, so the days of somebody who has
+    since left are there. */
+export function presentRowsFrom(s, from, to) {
+	const d = s.ddaData;
+	if (d.key !== `${from}|${to}|` || d.state !== "ok") return { ready: false, rows: [], err: "" };
+	const rows = monthlySummaryRows({
+		people: scoped(s).filter((e) => onBooksDuring(e, from, to)), from, to,
+		attendance: d.attendance, punches: d.punches, leave: d.leave, overtime: d.overtime,
+		holidaysOf: (e) => {
+			const co = s.companies.find((c) => c.name === e.company);
+			return s.holidays[e.holiday_list || (co && co.default_holiday_list) || ""] || [];
+		},
+		windows: s.shiftWindows, today: todayIso(),
+	});
+	return { ready: true, err: d.err, rows: rows.filter((r) => r.P || r.HD)
+		.sort((a, b) => (a.emp.employee_name || "").localeCompare(b.emp.employee_name || "")) };
+}
+
+/** The Present Report's file. */
+export const presentSheet = (rows, from, to) => sheetOf("Present Report", rangeTitle(from, to), PRESENT_COLS, rows);
+
+function PresentMonth() {
+	const s = useApp();
+	const [from, setFrom] = useState(monthStart());
+	const [to, setTo] = useState(lastOfMonth(todayIso().slice(0, 7)));
+	const bad = !from || !to || to < from;
+	useEffect(() => {
+		void loadShiftWindows();
+		if (!bad) void loadDda(from, to, "");
+	}, [from, to]);
+	const { ready, rows, err } = bad ? { ready: false, rows: [], err: "" } : presentRowsFrom(s, from, to);
+	const title = bad ? "" : rangeTitle(from, to);
+	/* The month fills both dates; either date then narrows it. */
+	const month = (ym) => { if (ym) { setFrom(ym + "-01"); setTo(lastOfMonth(ym)); } };
+
+	return (
+		<>
+			<Legend ico="✅" title="Present Report" n={rows.length} extra={title} />
+			<div className="embar">
+				<label className="inline"><span>Month</span><input type="month" value={wholeMonth(from, to)} onChange={(e) => month(e.target.value)} /></label>
+				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<span className="grow" />
+				<Csv name="present-report" cols={PRESENT_COLS} rows={err ? [] : rows} title="Present Report" sub={title} />
+			</div>
+			{err ? <div className="deerr" role="alert"><b>{err}</b></div>
+				: bad ? <Empty title="Pick a From date on or before the To date" />
+					: !ready ? <div className="regload">Reading {title}…</div>
+						: !rows.length ? <Empty title="Nobody present in these dates" />
+							: <Table cols={PRESENT_COLS} rows={rows} keyOf={(r) => r.emp.name} />}
+		</>
+	);
+}
+
+/** Month wise since 30 December 2026, and by any two dates, asked for by HR. The
+    one day it showed until then, with each punch-in's place, is Day wise. */
+export function PresentReport() {
+	const [by, setBy] = useState("month");
+	return (
+		<>
+			<div className="embar">
+				<label className="inline"><span>Show</span>
+					<select value={by} onChange={(e) => setBy(e.target.value)}>
+						<option value="month">Month wise</option>
+						<option value="day">Day wise</option>
+					</select>
+				</label>
+			</div>
+			{by === "day" ? <Report section="attendance" id="present" /> : <PresentMonth />}
 		</>
 	);
 }

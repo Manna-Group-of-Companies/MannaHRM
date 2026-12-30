@@ -554,7 +554,10 @@ existing `Attendance Log` history should be migrated is still open.
   Count and Head Count do too** since 23 December 2026
   (`features/attendance/dayinput.js`): Daily Detail's read and its work day,
   everybody on the books that day, and approved leave — they used the approval
-  queue's open applications before.
+  queue's open applications before. **Present is month wise** since 30 December
+  2026, or any From and To (`PresentReport` in `RangeReports.jsx`): each
+  person's present and half days, counted by Monthly Summary's own rows; the
+  one day with its punches is under Day wise.
 - **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a

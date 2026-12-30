@@ -293,7 +293,7 @@ const PAGES = [
 	["security-fields", "/settings/security", "Security → Employee fields — Write, Read or Hidden", "Employee fields"],
 	["payroll-all", "/payroll/all", "Payroll — all of their menu"],
 	["msp", "/attendance/msp", "MSP — the punches somebody has to fix"],
-	["present", "/attendance/present", "Present Report — with where each punch-in was made"],
+	["present", "/attendance/present", "Present Report — each person's present days, by month or by date"],
 	/* App Punches was hidden on 30 Dec 2026, so its address is not photographed. */
 	["reports", "/reports", "All Reports — every one on Factor HR's Reports menu"],
 	["blueprint", "/attendance/manage-attendance-policy", "a blueprint — the biggest unbuilt item"],

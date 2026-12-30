@@ -46,7 +46,7 @@ import TeamAttendance from "@/features/attendance/TeamAttendance";
 import EmployeeAttendance from "@/features/attendance/EmployeeAttendance";
 import AttendanceSettings from "@/features/attendance/AttendanceSettings";
 import AttendancePolicy from "@/features/attendance/AttendancePolicy";
-import { AbsentReport, MspReport, OtReport, WeeklyReport } from "@/features/attendance/RangeReports";
+import { AbsentReport, MspReport, OtReport, PresentReport, WeeklyReport } from "@/features/attendance/RangeReports";
 import SubmitAttendance from "@/features/attendance/SubmitAttendance";
 import InOut from "@/features/attendance/InOut";
 import AppPunches from "@/features/attendance/AppPunches";
@@ -320,8 +320,8 @@ const PAGES = {
 		daily: DailyDetail, monthly: MonthlyBasic, summary: MonthlySummary, statutory: Statutory,
 		shifts: Shifts,
 		/* Absent reads the day it is asked about; the spec version read today's
-		   punches whatever date was picked. */
-		present: report("attendance", "present"), absent: AbsentReport,
+		   punches whatever date was picked. Present is month wise. */
+		present: PresentReport, absent: AbsentReport,
 		ot: OtReport, weekly: WeeklyReport,
 		msp: MspReport, iocount: report("attendance", "iocount"),
 		shiftrep: report("attendance", "shiftrep"), headcount: report("attendance", "headcount"),
