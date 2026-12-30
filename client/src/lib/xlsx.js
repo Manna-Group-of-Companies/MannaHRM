@@ -254,16 +254,16 @@ export async function monthlyBasicXlsx(g, opts) {
 /** Monthly Summary's columns and one person's cells, in HR's order (30 December
     2026) — one list for the screen, the sheet and the PDF. */
 export const MS_COLS = [
-	["Emp Code", 12], ["Name", 28], ["Shift In", 9], ["Shift Out", 9],
+	["Emp Code", 12], ["Name", 28], ["Shift", 28], ["In", 8], ["Out", 8],
 	["Present Days", 10], ["Absent Days", 10], ["CL", 6], ["HD", 6], ["OT", 9], ["WH", 6], ["HO", 6],
 	["Actual Time", 11],
 ];
 export const msCells = (r) => [
-	r.emp.employee_number || r.emp.name, r.emp.employee_name || "", r.shiftIn, r.shiftOut,
+	r.emp.employee_number || r.emp.name, r.emp.employee_name || "", r.shift, r.shiftIn, r.shiftOut,
 	r.P, r.AB, r.CL, r.HD, r.OT, r.WH, r.HO, r.actualHours,
 ];
 /** What the short heads stand for, printed under the sheet and the PDF. */
-export const MS_KEY = "CL casual leave (days) · HD half day · OT approved overtime (h:mm) · "
+export const MS_KEY = "In and Out are the shift's hours · CL casual leave (days) · HD half day · OT approved overtime (h:mm) · "
 	+ "WH weekly holiday · HO holiday · Actual Time hours worked (h:mm).";
 
 export async function monthlySummaryXlsx(rows, opts) {
@@ -308,7 +308,7 @@ export async function monthlySummaryXlsx(rows, opts) {
 		const row = ws.addRow(cells);
 		row.eachCell((cell, colNumber) => {
 			cell.border = thinBorder();
-			cell.alignment = { horizontal: colNumber <= 2 ? "left" : "center" };
+			cell.alignment = { horizontal: colNumber <= 3 ? "left" : "center" };
 		});
 	}
 
@@ -318,7 +318,10 @@ export async function monthlySummaryXlsx(rows, opts) {
 		{ font: { bold: false, size: 8, italic: true } },
 	);
 
-	cols.forEach((c, i) => { ws.getColumn(i + 1).width = c[1]; });
+	/* The shift's as wide as its longest name: cut short, it was taken off the
+	   report once, and two shifts of one company differ only at the end. */
+	const widest = Math.max(...rows.map((r) => r.shift.length + 2));
+	cols.forEach(([head, width], n) => { ws.getColumn(n + 1).width = head === "Shift" ? Math.max(width, widest) : width; });
 
 	await downloadWorkbook(wb, name);
 }

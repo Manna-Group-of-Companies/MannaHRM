@@ -28,7 +28,7 @@ const row = (a) => monthlySummaryRows({
 
 describe("the columns", () => {
 	it("are_the_ones_HR_asked_for_in_that_order", () => {
-		expect(MS_COLS.map((c) => c[0])).toEqual(["Emp Code", "Name", "Shift In", "Shift Out",
+		expect(MS_COLS.map((c) => c[0])).toEqual(["Emp Code", "Name", "Shift", "In", "Out",
 			"Present Days", "Absent Days", "CL", "HD", "OT", "WH", "HO", "Actual Time"]);
 	});
 
@@ -42,7 +42,7 @@ describe("the columns", () => {
 			overtime: [{ employee: "E1", ot_date: "2026-09-02", hours: 1.5, status: "Approved" }],
 			holidaysOf: () => [{ holiday_date: "2026-09-05", description: "Onam" }],
 		});
-		expect(msCells(r)).toEqual(["MR001", "Anand", "08:30", "17:30", 2, 1, 1, 1, "1:30", 1, 1, "18:00"]);
+		expect(msCells(r)).toEqual(["MR001", "Anand", "Office", "08:30", "17:30", 2, 1, 1, 1, "1:30", 1, 1, "18:00"]);
 	});
 });
 
@@ -88,44 +88,56 @@ describe("overtime", () => {
 	});
 });
 
-describe("the shift time", () => {
+describe("the shift", () => {
 	const cook = "Cook shift (08:00-04:00)";
 
-	it("is_of_the_shift_most_days_were_worked_on_and_not_the_time_in_its_name", () => {
+	it("is_the_one_most_days_were_worked_on_and_its_In_and_Out_are_the_sites_own", () => {
 		const r = row({ attendance: [worked("2026-09-01", "08:00", "16:00", { shift: cook }),
 			worked("2026-09-02", "08:00", "16:00", { shift: cook }), worked("2026-09-03", "08:30", "17:30")] });
-		expect([r.shiftIn, r.shiftOut]).toEqual(["08:00", "16:00"]);
+		expect([r.shift, r.shiftIn, r.shiftOut]).toEqual(["Cook shift", "08:00", "16:00"]);
 	});
 
-	it("is_of_their_own_shift_when_two_tie_or_nothing_was_punched", () => {
-		expect(row({ attendance: [worked("2026-09-01", "08:00", "16:00", { shift: cook }), worked("2026-09-02", "08:30", "17:30")] }).shiftIn).toBe("08:30");
-		expect(row({}).shiftIn).toBe("08:30");
+	it("is_their_own_when_two_tie_or_nothing_was_punched", () => {
+		expect(row({ attendance: [worked("2026-09-01", "08:00", "16:00", { shift: cook }), worked("2026-09-02", "08:30", "17:30")] }).shift).toBe("Office");
+		expect(row({}).shift).toBe("Office");
 	});
 
 	it("is_blank_for_somebody_with_none", () => {
 		const r = row({ people: [{ ...E, default_shift: "" }] });
-		expect([r.shiftIn, r.shiftOut]).toEqual(["", ""]);
+		expect([r.shift, r.shiftIn, r.shiftOut]).toEqual(["", "", ""]);
 	});
 });
 
 describe("the Excel", () => {
 	afterEach(() => { delete URL.createObjectURL; delete URL.revokeObjectURL; });
 
-	it("has_those_columns_with_a_row_for_each_person_under_them", async () => {
+	/* The sheet, read back from the file the browser would save. */
+	const saved = async (rows) => {
 		let blob = null;
 		URL.createObjectURL = (b) => { blob = b; return "blob:x"; };
 		URL.revokeObjectURL = () => {};
-		const r = row({ from: "2026-09-05", attendance: [worked("2026-09-05", "08:30", "17:30"), on("2026-09-07", "Absent")] });
-		await monthlySummaryXlsx([r], { from: "2026-09-05", till: "2026-09-07", company: "C", name: "x.xlsx" });
-
+		await monthlySummaryXlsx(rows, { from: "2026-09-05", till: "2026-09-07", company: "C", name: "x.xlsx" });
 		const buf = await new Promise((done) => { const f = new FileReader(); f.onload = () => done(f.result); f.readAsArrayBuffer(blob); });
 		const wb = new (await import("exceljs")).default.Workbook();
 		await wb.xlsx.load(buf);
+		return wb.worksheets[0];
+	};
+	const SHIFT = MS_COLS.findIndex((c) => c[0] === "Shift") + 1;
+
+	it("has_those_columns_with_a_row_for_each_person_under_them", async () => {
 		const lines = [];
-		wb.worksheets[0].eachRow((x) => lines.push(x.values.slice(1)));
+		(await saved([row({ from: "2026-09-05", attendance: [worked("2026-09-05", "08:30", "17:30"), on("2026-09-07", "Absent")] })]))
+			.eachRow((x) => lines.push(x.values.slice(1)));
 		const head = lines.findIndex((l) => l[0] === "Emp Code");
 		expect(lines[head]).toEqual(MS_COLS.map((c) => c[0]));
-		expect(lines[head + 1]).toEqual(["MR001", "Anand", "08:30", "17:30", 1, 1, 0, 0, "0:00", 1, 0, "9:00"]);
+		expect(lines[head + 1]).toEqual(["MR001", "Anand", "Office", "08:30", "17:30", 1, 1, 0, 0, "0:00", 1, 0, "9:00"]);
+	});
+
+	it("is_wide_enough_for_the_longest_shift_name_and_never_narrower_than_its_head", async () => {
+		const long = "Manna Rubber Products Pvt.Ltd-Production12hrshift1";
+		const ws = await saved([row({}), row({ people: [{ ...E, default_shift: long }] })]);
+		expect(ws.getColumn(SHIFT).width).toBeGreaterThan(long.length);
+		expect((await saved([row({})])).getColumn(SHIFT).width).toBe(28);
 	});
 });
 
