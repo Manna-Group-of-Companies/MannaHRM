@@ -45,6 +45,27 @@ export const forSite = (pathname) =>
    describe a request the site never received. */
 const HOP = ["host", "cf-connecting-ip", "cf-ipcountry", "cf-ray", "cf-visitor", "x-real-ip"];
 
+/* Gates that set their clock from a reply's own `Date` line and drop the half
+   hour of India's +5:30, so they run exactly 30 minutes behind and undo a clock
+   put right at the machine. Hi-Tech Gate, 30 December 2026: 12:04 on its screen
+   at 12:34, and a time set by hand held only with its Cloud Server off. Leaving
+   the zone out of the handshake (manna_hr/adms.py) is not enough for this one.
+   Handed a `Date` thirty minutes on, its missing half hour lands it on the right
+   time.
+
+   By serial, and only a machine seen doing this: any other gate that reads the
+   line would be put 30 minutes fast. If this one's firmware is ever changed and
+   its clock runs 30 minutes ahead, take it out of here. */
+const DROPS_THE_HALF_HOUR = new Set(["CGKK211162173"]);
+const HALF_HOUR = 30 * 60 * 1000;
+
+/** The `Date` a machine is to be sent, or null to leave the reply's own. */
+export function dateForMachine(serial, siteDate, now = Date.now()) {
+	if (!DROPS_THE_HALF_HOUR.has((serial || "").trim())) return null;
+	const at = Date.parse(siteDate || "");
+	return new Date((Number.isNaN(at) ? now : at) + HALF_HOUR).toUTCString();
+}
+
 export async function forward(request, site) {
 	const origin = new URL(site).origin;
 	const url = new URL(request.url);
@@ -104,6 +125,8 @@ export async function forward(request, site) {
 		const body = await res.arrayBuffer();
 		out.delete("transfer-encoding");
 		out.set("content-length", String(body.byteLength));
+		const date = dateForMachine(url.searchParams.get("SN"), out.get("date"));
+		if (date) out.set("date", date);
 		return new Response(body, { status: res.status, statusText: res.statusText, headers: out });
 	}
 
