@@ -4,17 +4,18 @@ import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
 import { useEffect } from "react";
 import { scoped } from "@/lib/scope";
-import { fmt, nowStamp, tidyDept, todayIso, ymd } from "@/lib/format";
-import { MS_COLS, monthlySummaryXlsx, msCells } from "@/lib/xlsx";
+import { fmt, nowStamp, todayIso, ymd } from "@/lib/format";
+import { MS_COLS, MS_KEY, monthlySummaryXlsx, msCells } from "@/lib/xlsx";
 import { sheetsPdf } from "@/lib/export";
 import { Empty, Scroll } from "@/components/ui";
 
-/* Monthly Summary Attendance — Factor HR's own report, one row per person per
-   month: a headcount (P/HD/WO/HO/AB), how often they were late or left early
-   (LC/EG), leave by type (CL/LWP), overtime, and worked hours against the
-   shift's own hours. The arithmetic is lib/monthlysummary.js, built on the
-   same dailyRows every other attendance report here reads — see its own
-   header for what Standard Working Hours means and does not mean. */
+/* Monthly Summary Attendance — one row per person per month, in the columns HR
+   asked for (30 December 2026). The arithmetic is lib/monthlysummary.js, built
+   on the same dailyRows every other attendance report here reads; the columns
+   are MS_COLS in lib/xlsx.js, so the screen, the Excel and the PDF are one list. */
+
+/** The columns drawn in the figures' face. */
+const MONO = new Set(["Emp Code", "In", "Out", "OT", "Actual Time"]);
 
 function defaultRange() {
 	const now = new Date();
@@ -41,8 +42,8 @@ function msPeople(s) {
 async function msGenerate(force = true) {
 	const [from, till] = msRange(getState().msum);
 	patch("msum", { busy: true, err: "", from, till });
-	void loadShiftWindows();
-	await loadDda(from, till, "", force);
+	/* Both waited for: a file built before the windows came would have no In or Out. */
+	await Promise.all([loadShiftWindows(), loadDda(from, till, "", force)]);
 	const d = getState().ddaData;
 	if (d.key === `${from}|${till}|`) patch("msum", { when: nowStamp(), err: d.err || "" });
 	patch("msum", { busy: false });
@@ -73,7 +74,7 @@ async function msExport(s) {
 			from, till, company: s.company || "",
 			name: `monthly-summary-attendance-${from}-to-${till}.xlsx`,
 		});
-		patch("msum", { msg: "Exported, formatted the way Factor HR's own sheet is." });
+		patch("msum", { msg: `Exported ${fmt(rows.length)} ${rows.length === 1 ? "person" : "people"} to Excel.` });
 	} catch (e) {
 		patch("msum", { msg: `Could not build the spreadsheet: ${e && e.message ? e.message : e}` });
 	}
@@ -98,6 +99,7 @@ export async function msDownload(from, till, kind) {
 		sub: `${s.company || "All companies"} · ${from} to ${till}`,
 		head: MS_COLS.map((c) => c[0]),
 		rows: rows.map(msCells),
+		note: MS_KEY,
 	}], name);
 	return `Downloaded ${name} · ${rows.length} people.`;
 }
@@ -164,32 +166,14 @@ export default function MonthlySummary() {
 				<Scroll style={{ marginTop: ".7rem" }}>
 					<table className="muster">
 						<thead>
-							<tr>
-								<th>Emp code</th><th>Name</th><th>Department</th>
-								<th>Shift In</th><th>Shift Out</th><th>Days</th>
-								<th>P</th><th>HD</th><th>WO</th><th>HO</th><th>AB</th>
-								<th>LC</th><th>EG</th><th>OT</th><th>CL</th><th>LWP</th>
-								<th>Actual Hrs</th><th>Standard Hrs</th><th>Deficit Hrs</th>
-								<th>Actual/Day</th><th>Standard/Day</th>
-							</tr>
+							<tr>{MS_COLS.map(([head]) => <th key={head}>{head}</th>)}</tr>
 						</thead>
 						<tbody>
 							{rows.map((r) => (
 								<tr key={r.emp.name}>
-									<td className="mono">{r.emp.employee_number || r.emp.name}</td>
-									<td>{r.emp.employee_name || ""}</td>
-									<td className="muted">{tidyDept(r.emp.department)}</td>
-									<td className="mono muted">{r.shiftIn || "—"}</td>
-									<td className="mono muted">{r.shiftOut || "—"}</td>
-									<td>{r.daysInMonth}</td>
-									<td>{r.P}</td><td>{r.HD}</td><td>{r.WO}</td><td>{r.HO}</td><td>{r.AB}</td>
-									<td>{r.LC}</td><td>{r.EG}</td><td className="mono">{r.OT}</td>
-									<td>{r.CL}</td><td>{r.LWP}</td>
-									<td className="mono">{r.actualHours}</td>
-									<td className="mono muted">{r.standardHours}</td>
-									<td className="mono">{r.deficitHours}</td>
-									<td className="mono muted">{r.actualPerDay}</td>
-									<td className="mono muted">{r.standardPerDay}</td>
+									{msCells(r).map((v, i) => (
+										<td key={MS_COLS[i][0]} className={MONO.has(MS_COLS[i][0]) ? "mono" : undefined}>{v === "" ? "—" : v}</td>
+									))}
 								</tr>
 							))}
 						</tbody>

@@ -251,20 +251,20 @@ export async function monthlyBasicXlsx(g, opts) {
  * @param {object[]} rows - `monthlySummaryRows(...)`'s own return
  * @param {object} opts - { from, till, company, name }
  */
-/** Monthly Summary's columns and one person's cells — the sheet's, and the
-    PDF the Download report dialog writes off the same two. */
+/** Monthly Summary's columns and one person's cells, in HR's order (30 December
+    2026) — one list for the screen, the sheet and the PDF. */
 export const MS_COLS = [
-	["Emp Code", 12], ["Name", 24], ["Department", 18], ["Shift In", 9], ["Shift Out", 9],
-	["Days", 6], ["P", 5], ["HD", 5], ["WO", 5], ["HO", 5], ["AB", 5], ["LC", 5], ["EG", 5],
-	["OT", 8], ["CL", 5], ["LWP", 6],
-	["Actual Hrs", 11], ["Standard Hrs", 12], ["Deficit Hrs", 11],
-	["Actual/Day", 10], ["Standard/Day", 12],
+	["Emp Code", 12], ["Name", 26], ["Shift", 28], ["In", 8], ["Out", 8],
+	["Present Days", 10], ["Absent Days", 10], ["CL", 6], ["HD", 6], ["OT", 9], ["WH", 6], ["HO", 6],
+	["Actual Time", 11],
 ];
 export const msCells = (r) => [
-	r.emp.employee_number || r.emp.name, r.emp.employee_name || "", r.emp.department || "",
-	r.shiftIn, r.shiftOut, r.daysInMonth, r.P, r.HD, r.WO, r.HO, r.AB, r.LC, r.EG,
-	r.OT, r.CL, r.LWP, r.actualHours, r.standardHours, r.deficitHours, r.actualPerDay, r.standardPerDay,
+	r.emp.employee_number || r.emp.name, r.emp.employee_name || "", r.shift, r.shiftIn, r.shiftOut,
+	r.P, r.AB, r.CL, r.HD, r.OT, r.WH, r.HO, r.actualHours,
 ];
+/** What the short heads stand for, printed under the sheet and the PDF. */
+export const MS_KEY = "In and Out are the shift's hours · CL casual leave (days) · HD half day · OT approved overtime (h:mm) · "
+	+ "WH weekly holiday · HO holiday · Actual Time hours worked (h:mm).";
 
 export async function monthlySummaryXlsx(rows, opts) {
 	const ExcelJS = (await import("exceljs")).default;
@@ -314,11 +314,7 @@ export async function monthlySummaryXlsx(rows, opts) {
 
 	ws.addRow([]);
 	mergeCenter(
-		`Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")}. `
-		+ "P present · HD half day · WO weekly off · HO holiday · AB absent · LC late coming (days) · "
-		+ "EG early going (days) · OT overtime · CL casual leave (days) · LWP leave without pay (days). "
-		+ "Standard Working Hours is the shift's own span times Present days plus half of any Half Day — "
-		+ "this site has no payroll policy engine yet to weight leave or holiday into it.",
+		`Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")}. ${MS_KEY}`,
 		{ font: { bold: false, size: 8, italic: true } },
 	);
 
