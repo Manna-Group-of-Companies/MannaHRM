@@ -45,25 +45,24 @@ export const forSite = (pathname) =>
    describe a request the site never received. */
 const HOP = ["host", "cf-connecting-ip", "cf-ipcountry", "cf-ray", "cf-visitor", "x-real-ip"];
 
-/* Gates that set their clock from a reply's own `Date` line and drop the half
-   hour of India's +5:30, so they run exactly 30 minutes behind and undo a clock
-   put right at the machine. Hi-Tech Gate, 30 December 2026: 12:04 on its screen
-   at 12:34, and a time set by hand held only with its Cloud Server off. Leaving
-   the zone out of the handshake (manna_hr/adms.py) is not enough for this one.
-   Handed a `Date` thirty minutes on, its missing half hour lands it on the right
-   time.
+/* Hi-Tech Gate is told India's zone in minutes, on its handshake.
 
-   By serial, and only a machine seen doing this: any other gate that reads the
-   line would be put 30 minutes fast. If this one's firmware is ever changed and
-   its clock runs 30 minutes ahead, take it out of here. */
-const DROPS_THE_HALF_HOUR = new Set(["CGKK211162173"]);
-const HALF_HOUR = 30 * 60 * 1000;
+   A gate on ADMS sets its clock from the reply's `Date`, which is GMT, and the
+   last `TimeZone` it was told. This one was last told "5.5" (October 2026),
+   read it as 5, and has run exactly 30 minutes behind on every connection
+   since: the site stopped sending a zone on 2 November, so nothing has ever
+   replaced it. 330 is the form the bridge offers for this same trap.
 
-/** The `Date` a machine is to be sent, or null to leave the reply's own. */
-export function dateForMachine(serial, siteDate, now = Date.now()) {
-	if (!DROPS_THE_HALF_HOUR.has((serial || "").trim())) return null;
-	const at = Date.parse(siteDate || "");
-	return new Date((Number.isNaN(at) ? now : at) + HALF_HOUR).toUTCString();
+   By serial: every other gate keeps the right time as it is. It belongs in
+   manna_hr/adms.py, and is here because that waits on a deploy of the site.
+   Shifting `Date` instead does not work — Cloudflare writes its own over it. */
+const TOLD_THE_ZONE = new Map([["CGKK211162173", "330"]]);
+
+/** A machine's reply, with its zone added when it is a handshake that has none. */
+export function withZone(serial, text) {
+	const zone = TOLD_THE_ZONE.get((serial || "").trim());
+	if (!zone || !text.startsWith("GET OPTION FROM:") || /^TimeZone=/m.test(text)) return text;
+	return text.replace(/\n*$/, "\n") + `TimeZone=${zone}\n`;
 }
 
 export async function forward(request, site) {
@@ -122,11 +121,9 @@ export async function forward(request, site) {
 	   chunked reply. Buffered, it goes with a Content-Length. Nothing else is
 	   buffered — a payslip PDF has no reason to wait in this Worker. */
 	if (url.pathname === "/iclock" || url.pathname.startsWith("/iclock/")) {
-		const body = await res.arrayBuffer();
+		const body = new TextEncoder().encode(withZone(url.searchParams.get("SN"), await res.text()));
 		out.delete("transfer-encoding");
 		out.set("content-length", String(body.byteLength));
-		const date = dateForMachine(url.searchParams.get("SN"), out.get("date"));
-		if (date) out.set("date", date);
 		return new Response(body, { status: res.status, statusText: res.statusText, headers: out });
 	}
 

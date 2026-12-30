@@ -3,7 +3,7 @@
    the site. */
 
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import worker, { dateForMachine, forSite, forward } from "../worker/index.js";
+import worker, { forSite, forward, withZone } from "../worker/index.js";
 
 const SITE = "https://mannarubber.m.frappe.cloud";
 const HERE = "https://mannahrm.example.workers.dev";
@@ -225,31 +225,36 @@ describe("the fingerprint machines", () => {
 		expect(await res.text()).toMatch(/^GET OPTION FROM/);
 	});
 
-	test("hi_techs_gate_is_sent_a_date_half_an_hour_on_because_it_drops_the_half_hour_of_indian_time", async () => {
-		answer({ body: "OK", headers: [["date", "Wed, 30 Dec 2026 07:04:58 GMT"]] });
-		const res = await worker.fetch(
-			new Request("http://adms.mannarubber.com/iclock/getrequest?SN=CGKK211162173"),
-			{ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } },
-		);
-		// The gate adds five hours, not five and a half: 07:34:58 reads 12:34:58.
-		expect(res.headers.get("date")).toBe("Wed, 30 Dec 2026 07:34:58 GMT");
-		expect(await res.text()).toBe("OK");
+	const HELLO = (sn) => `GET OPTION FROM: ${sn}\nStamp=9\nRealtime=1\nEncrypt=0\n`;
+	const ask = (path) => worker.fetch(
+		new Request("http://adms.mannarubber.com/iclock/" + path),
+		{ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } },
+	);
+
+	test("hi_techs_gate_is_told_indias_zone_in_minutes_because_it_read_5_5_as_5", async () => {
+		answer({ body: HELLO("CGKK211162173") });
+		const res = await ask("cdata?SN=CGKK211162173&options=all");
+		const want = HELLO("CGKK211162173") + "TimeZone=330\n";
+		expect(await res.text()).toBe(want);
+		expect(res.headers.get("content-length")).toBe(String(want.length));
 	});
 
-	test("no_other_machines_clock_is_touched", async () => {
+	test("no_other_machine_is_told_a_zone_so_no_other_clock_is_touched", async () => {
 		for (const sn of ["CGKK211561350", "NYU7262002047", "6426150300688", "6426150300692"]) {
-			answer({ body: "OK", headers: [["date", "Wed, 30 Dec 2026 07:04:58 GMT"]] });
-			const res = await worker.fetch(
-				new Request("http://adms.mannarubber.com/iclock/getrequest?SN=" + sn),
-				{ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } },
-			);
-			expect(res.headers.get("date"), sn).toBe("Wed, 30 Dec 2026 07:04:58 GMT");
+			answer({ body: HELLO(sn) });
+			expect(await (await ask(`cdata?SN=${sn}&options=all`)).text(), sn).toBe(HELLO(sn));
 		}
-		expect(dateForMachine(null, "Wed, 30 Dec 2026 07:04:58 GMT")).toBeNull();
 	});
 
-	test("a_reply_with_no_date_of_its_own_is_dated_from_the_clock_here", () => {
-		const now = Date.parse("Wed, 30 Dec 2026 07:00:00 GMT");
-		expect(dateForMachine("CGKK211162173", null, now)).toBe("Wed, 30 Dec 2026 07:30:00 GMT");
+	test("only_the_handshake_carries_the_zone_never_the_answer_to_a_punch_or_a_refusal", async () => {
+		for (const body of ["OK", "OK: 3", "ERROR: not stored\n"]) {
+			answer({ body });
+			expect(await (await ask("cdata?SN=CGKK211162173&table=ATTLOG")).text()).toBe(body);
+		}
+	});
+
+	test("a_zone_the_site_sends_itself_is_left_as_the_site_sent_it", () => {
+		const said = HELLO("CGKK211162173") + "TimeZone=330\n";
+		expect(withZone("CGKK211162173", said)).toBe(said);
 	});
 });
