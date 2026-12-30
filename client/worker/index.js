@@ -45,24 +45,40 @@ export const forSite = (pathname) =>
    describe a request the site never received. */
 const HOP = ["host", "cf-connecting-ip", "cf-ipcountry", "cf-ray", "cf-visitor", "x-real-ip"];
 
-/* Hi-Tech Gate is told India's zone in minutes, on its handshake.
+/* **One setting, for one gate, for one night** (30 December 2026, the user's yes
+   the same day). Hi-Tech Gate runs exactly 30 minutes behind whenever ADMS is
+   on: it sets its clock from the `Date` of every reply and, it seems, a zone of
+   +5 it once read out of "5.5". Its menu has no time zone, `TimeZone=330` is
+   read as 5 too, and Cloudflare writes its own `Date` over ours. So the gate is
+   told its zone as a command, once a minute, until it has it.
 
-   A gate on ADMS sets its clock from the reply's `Date`, which is GMT, and the
-   last `TimeZone` it was told. This one was last told "5.5" (October 2026),
-   read it as 5, and has run exactly 30 minutes behind on every connection
-   since: the site stopped sending a zone on 2 November, so nothing has ever
-   replaced it. 330 is the form the bridge offers for this same trap.
+   This is the only command anything here sends down `/iclock/getrequest`, which
+   is also the road `CLEAR LOG` travels and the machine's log is the last copy of
+   a punch that failed to deliver (CLAUDE.md §5). So it is two fixed strings and
+   one serial: nothing in a request reaches the text. It replaces nothing but the
+   site's own `OK`, and stops by itself at `ZONE_UNTIL`. Take the block out once
+   it has been tried.
 
-   By serial: every other gate keeps the right time as it is. It belongs in
-   manna_hr/adms.py, and is here because that waits on a deploy of the site.
-   Shifting `Date` instead does not work — Cloudflare writes its own over it. */
-const TOLD_THE_ZONE = new Map([["CGKK211162173", "330"]]);
+   Two spellings, turn about, because ZKTeco's papers use both `SET OPTION` and
+   `SET OPTIONS` and which one this firmware reads is not known. */
+const ZONE_GATE = "CGKK211162173";
+const ZONE_UNTIL = Date.parse("2026-12-31T07:00:00+05:30");
+const ZONE_COMMANDS = ["C:5301:SET OPTION MachineTZ=+0530\n", "C:5302:SET OPTIONS MachineTZ=+0530\n"];
+/* A machine asks again as soon as it has done a command. Without this and the
+   20 seconds below it would be told the same thing, and write it to its own
+   memory, as fast as it could ask. This one is per copy of the Worker, so the
+   20 seconds is what holds when Cloudflare runs several. */
+let zoneSentIn = -1;
 
-/** A machine's reply, with its zone added when it is a handshake that has none. */
-export function withZone(serial, text) {
-	const zone = TOLD_THE_ZONE.get((serial || "").trim());
-	if (!zone || !text.startsWith("GET OPTION FROM:") || /^TimeZone=/m.test(text)) return text;
-	return text.replace(/\n*$/, "\n") + `TimeZone=${zone}\n`;
+export function zoneCommand(request, now) {
+	const url = new URL(request.url);
+	if (request.method !== "GET" || now >= ZONE_UNTIL) return null;
+	if (!/^\/iclock\/getrequest(\.aspx)?$/.test(url.pathname)) return null;
+	if (url.searchParams.get("SN") !== ZONE_GATE) return null;
+	const minute = Math.floor(now / 60000);
+	if (minute === zoneSentIn || now % 60000 >= 20000) return null;
+	zoneSentIn = minute;
+	return ZONE_COMMANDS[minute % 2];
 }
 
 export async function forward(request, site) {
@@ -121,7 +137,11 @@ export async function forward(request, site) {
 	   chunked reply. Buffered, it goes with a Content-Length. Nothing else is
 	   buffered — a payslip PDF has no reason to wait in this Worker. */
 	if (url.pathname === "/iclock" || url.pathname.startsWith("/iclock/")) {
-		const body = new TextEncoder().encode(withZone(url.searchParams.get("SN"), await res.text()));
+		let body = await res.arrayBuffer();
+		if (res.status === 200 && new TextDecoder().decode(body).trim() === "OK") {
+			const command = zoneCommand(request, Date.now());
+			if (command) body = new TextEncoder().encode(command);
+		}
 		out.delete("transfer-encoding");
 		out.set("content-length", String(body.byteLength));
 		return new Response(body, { status: res.status, statusText: res.statusText, headers: out });

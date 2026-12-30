@@ -2,8 +2,8 @@
    answer on the way back. `fetch` is stubbed throughout — nothing here reaches
    the site. */
 
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import worker, { forSite, forward, withZone } from "../worker/index.js";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import worker, { forSite, forward } from "../worker/index.js";
 
 const SITE = "https://mannarubber.m.frappe.cloud";
 const HERE = "https://mannahrm.example.workers.dev";
@@ -224,37 +224,68 @@ describe("the fingerprint machines", () => {
 		expect(res.headers.get("transfer-encoding")).toBeNull();
 		expect(await res.text()).toMatch(/^GET OPTION FROM/);
 	});
+});
 
-	const HELLO = (sn) => `GET OPTION FROM: ${sn}\nStamp=9\nRealtime=1\nEncrypt=0\n`;
-	const ask = (path) => worker.fetch(
-		new Request("http://adms.mannarubber.com/iclock/" + path),
-		{ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } },
-	);
+describe("Hi-Tech Gate is told its time zone, until the morning of 31 December 2026", () => {
+	const GATE = "CGKK211162173";
+	const at = (t, day = "30") => vi.setSystemTime(new Date(`2026-12-${day}T${t}+05:30`));
+	const ask = async (serial, path = "getrequest", init = {}) => {
+		const res = await forward(new Request(`http://adms.mannarubber.com/iclock/${path}?SN=${serial}`, init), SITE);
+		return res.text();
+	};
+	beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+	afterEach(() => { vi.useRealTimers(); });
 
-	test("hi_techs_gate_is_told_indias_zone_in_minutes_because_it_read_5_5_as_5", async () => {
-		answer({ body: HELLO("CGKK211162173") });
-		const res = await ask("cdata?SN=CGKK211162173&options=all");
-		const want = HELLO("CGKK211162173") + "TimeZone=330\n";
-		expect(await res.text()).toBe(want);
-		expect(res.headers.get("content-length")).toBe(String(want.length));
+	test("the_gate_gets_the_zone_and_both_spellings_take_turns", async () => {
+		answer({ body: "OK" });
+		at("18:20:05");
+		const first = await ask(GATE);
+		at("18:21:05");
+		const second = await ask(GATE);
+		expect([first, second].sort()).toEqual([
+			"C:5301:SET OPTION MachineTZ=+0530\n",
+			"C:5302:SET OPTIONS MachineTZ=+0530\n",
+		]);
 	});
 
-	test("no_other_machine_is_told_a_zone_so_no_other_clock_is_touched", async () => {
-		for (const sn of ["CGKK211561350", "NYU7262002047", "6426150300688", "6426150300692"]) {
-			answer({ body: HELLO(sn) });
-			expect(await (await ask(`cdata?SN=${sn}&options=all`)).text(), sn).toBe(HELLO(sn));
+	test("it_is_sent_once_a_minute_however_fast_the_gate_asks", async () => {
+		answer({ body: "OK" });
+		at("18:30:01");
+		expect(await ask(GATE)).toMatch(/^C:530/);
+		at("18:30:02");
+		expect(await ask(GATE)).toBe("OK");
+		at("18:31:20");
+		expect(await ask(GATE)).toBe("OK");
+	});
+
+	test("no_other_machine_is_ever_sent_a_command", async () => {
+		answer({ body: "OK" });
+		at("18:40:01");
+		for (const sn of ["CGKK211561350", "NYU7262002047", "6426150300688", "6426150300692", "", GATE + "0"]) {
+			expect(await ask(sn), sn).toBe("OK");
 		}
 	});
 
-	test("only_the_handshake_carries_the_zone_never_the_answer_to_a_punch_or_a_refusal", async () => {
-		for (const body of ["OK", "OK: 3", "ERROR: not stored\n"]) {
-			answer({ body });
-			expect(await (await ask("cdata?SN=CGKK211162173&table=ATTLOG")).text()).toBe(body);
-		}
+	test("a_post_of_punches_and_a_handshake_keep_the_sites_own_answer", async () => {
+		at("18:50:01");
+		answer({ body: "OK" });
+		expect(await ask(GATE, "cdata", { method: "POST", body: "1\t2026-12-30 18:00:00\t0\n" })).toBe("OK");
+		expect(await ask(GATE, "devicecmd", { method: "POST", body: "ID=5301&Return=0" })).toBe("OK");
+		answer({ body: "GET OPTION FROM: X\n" });
+		expect(await ask(GATE, "cdata")).toBe("GET OPTION FROM: X\n");
 	});
 
-	test("a_zone_the_site_sends_itself_is_left_as_the_site_sent_it", () => {
-		const said = HELLO("CGKK211162173") + "TimeZone=330\n";
-		expect(withZone("CGKK211162173", said)).toBe(said);
+	test("a_site_that_failed_is_not_covered_up_with_a_command", async () => {
+		answer({ body: "ERROR: not stored\n", status: 500 });
+		at("18:55:01");
+		expect(await ask(GATE)).toBe("ERROR: not stored\n");
+	});
+
+	test("it_stops_by_itself_and_nothing_in_the_request_reaches_the_text", async () => {
+		answer({ body: "OK" });
+		at("19:00:01");
+		expect(await ask(GATE + "&cmd=CLEAR%20LOG")).toMatch(/^C:530[12]:SET OPTIONS? MachineTZ=\+0530\n$/);
+		at("07:00:01", "31");
+		expect(await ask(GATE)).toBe("OK");
 	});
 });
