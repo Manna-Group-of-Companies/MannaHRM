@@ -294,7 +294,7 @@ export function WeeklyReport() {
 	);
 }
 
-/* ------------------------------------------------------- Present Report --- */
+/* -------------------------------------------- Present and Absent Reports --- */
 
 /** The month a range is the whole of, as `2026-12`, or "". */
 const wholeMonth = (from, to) => {
@@ -309,19 +309,12 @@ const rangeTitle = (from, to) => {
 		: `${dmy(from)} to ${dmy(to)}`;
 };
 
-const PRESENT_COLS = WHO.concat([
-	["Company", (r) => r.emp.company || ""],
-	["Present Days", (r) => r.P, "num"],
-	["Half Days", (r) => r.HD, "num"],
-	["Actual Time", (r) => r.actualHours, "mono"],
-]);
-
-/** The Present Report's dates off the store: a line for each person with a day
-    or a half day present in them. Counted by Monthly Summary Attendance's own
-    rows, so the two cannot give one person two figures for the same dates.
-    Everybody who was on the books in them, so the days of somebody who has
-    since left are there. */
-export function presentRowsFrom(s, from, to) {
+/** A line for each person the dates have a day for, off the store. `keep` says
+    which people. Counted by Monthly Summary Attendance's own rows, so no two
+    reports can give one person two figures for the same dates. Everybody who
+    was on the books in them, so the days of somebody who has since left are
+    there. */
+function countsFrom(s, from, to, keep) {
 	const d = s.ddaData;
 	if (d.key !== `${from}|${to}|` || d.state !== "ok") return { ready: false, rows: [], err: "" };
 	const rows = monthlySummaryRows({
@@ -333,14 +326,35 @@ export function presentRowsFrom(s, from, to) {
 		},
 		windows: s.shiftWindows, today: todayIso(),
 	});
-	return { ready: true, err: d.err, rows: rows.filter((r) => r.P || r.HD)
+	return { ready: true, err: d.err, rows: rows.filter(keep)
 		.sort((a, b) => (a.emp.employee_name || "").localeCompare(b.emp.employee_name || "")) };
 }
 
-/** The Present Report's file. */
-export const presentSheet = (rows, from, to) => sheetOf("Present Report", rangeTitle(from, to), PRESENT_COLS, rows);
+const PRESENT_COLS = WHO.concat([
+	["Company", (r) => r.emp.company || ""],
+	["Present Days", (r) => r.P, "num"],
+	["Half Days", (r) => r.HD, "num"],
+	["Actual Time", (r) => r.actualHours, "mono"],
+]);
+const ABSENT_COLS = WHO.concat([
+	["Designation", (r) => r.emp.designation || ""],
+	["Company", (r) => r.emp.company || ""],
+	["Absent Days", (r) => r.AB, "num"],
+	["Machine Code", (r) => r.emp.attendance_device_id || "", "mono"],
+]);
 
-function PresentMonth() {
+/** Everybody with a day or a half day present in the dates. */
+export const presentRowsFrom = (s, from, to) => countsFrom(s, from, to, (r) => r.P || r.HD);
+/** Everybody with a day the site or the rule calls Absent. A day nobody has
+    decided yet is not one. */
+export const absentRowsFrom = (s, from, to) => countsFrom(s, from, to, (r) => r.AB);
+
+/** The two reports' files. */
+export const presentSheet = (rows, from, to) => sheetOf("Present Report", rangeTitle(from, to), PRESENT_COLS, rows);
+export const absentSheet = (rows, from, to) => sheetOf("Absent Report", rangeTitle(from, to), ABSENT_COLS, rows);
+
+/** Each person's days over a month, or any From and To. */
+function DaysByPerson({ ico, title, cols, rowsFrom, nobody }) {
 	const s = useApp();
 	const [from, setFrom] = useState(monthStart());
 	const [to, setTo] = useState(lastOfMonth(todayIso().slice(0, 7)));
@@ -349,33 +363,32 @@ function PresentMonth() {
 		void loadShiftWindows();
 		if (!bad) void loadDda(from, to, "");
 	}, [from, to]);
-	const { ready, rows, err } = bad ? { ready: false, rows: [], err: "" } : presentRowsFrom(s, from, to);
-	const title = bad ? "" : rangeTitle(from, to);
+	const { ready, rows, err } = bad ? { ready: false, rows: [], err: "" } : rowsFrom(s, from, to);
+	const dates = bad ? "" : rangeTitle(from, to);
 	/* The month fills both dates; either date then narrows it. */
 	const month = (ym) => { if (ym) { setFrom(ym + "-01"); setTo(lastOfMonth(ym)); } };
 
 	return (
 		<>
-			<Legend ico="✅" title="Present Report" n={rows.length} extra={title} />
+			<Legend ico={ico} title={title} n={rows.length} extra={dates} />
 			<div className="embar">
 				<label className="inline"><span>Month</span><input type="month" value={wholeMonth(from, to)} onChange={(e) => month(e.target.value)} /></label>
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
 				<span className="grow" />
-				<Csv name="present-report" cols={PRESENT_COLS} rows={err ? [] : rows} title="Present Report" sub={title} />
+				<Csv name={title.toLowerCase().replace(" ", "-")} cols={cols} rows={err ? [] : rows} title={title} sub={dates} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div>
 				: bad ? <Empty title="Pick a From date on or before the To date" />
-					: !ready ? <div className="regload">Reading {title}…</div>
-						: !rows.length ? <Empty title="Nobody present in these dates" />
-							: <Table cols={PRESENT_COLS} rows={rows} keyOf={(r) => r.emp.name} />}
+					: !ready ? <div className="regload">Reading {dates}…</div>
+						: !rows.length ? <Empty title={nobody} />
+							: <Table cols={cols} rows={rows} keyOf={(r) => r.emp.name} />}
 		</>
 	);
 }
 
-/** Month wise since 30 December 2026, and by any two dates, asked for by HR. The
-    one day it showed until then, with each punch-in's place, is Day wise. */
-export function PresentReport() {
+/** Month wise or Day wise, for the two reports that have both. */
+function MonthOrDay({ month, day }) {
 	const [by, setBy] = useState("month");
 	return (
 		<>
@@ -387,14 +400,21 @@ export function PresentReport() {
 					</select>
 				</label>
 			</div>
-			{by === "day" ? <Report section="attendance" id="present" /> : <PresentMonth />}
+			{by === "day" ? day : month}
 		</>
 	);
 }
 
-/* -------------------------------------------------------- Absent Report --- */
+/** Month wise since 30 December 2026, and by any two dates, asked for by HR. The
+    one day it showed until then, with each punch-in's place, is Day wise. */
+export function PresentReport() {
+	return (
+		<MonthOrDay day={<Report section="attendance" id="present" />}
+			month={<DaysByPerson ico="✅" title="Present Report" cols={PRESENT_COLS} rowsFrom={presentRowsFrom} nobody="Nobody present in these dates" />} />
+	);
+}
 
-const ABSENT_COLS = WHO.concat([
+const ABSENT_DAY_COLS = WHO.concat([
 	["Designation", (r) => r.emp.designation || ""],
 	["Company", (r) => r.emp.company || ""],
 	["Shift", (r) => r.shift],
@@ -402,11 +422,7 @@ const ABSENT_COLS = WHO.concat([
 	["Machine Code", (r) => r.emp.attendance_device_id || "", "mono"],
 ]);
 
-/** The Absent Report's file: whoever the site or the rule calls Absent. */
-export const absentSheet = (rows, day) =>
-	sheetOf("Absent Report", dmy(day), ABSENT_COLS, rows.filter((r) => r.status === "Absent"));
-
-export function AbsentReport() {
+function AbsentDay() {
 	const [day, setDay] = useState(isoAgo(0));
 	const { ready, rows, err } = useRange(day, day);
 	/* A day nobody has decided yet is not an absence: today before the shift
@@ -420,13 +436,21 @@ export function AbsentReport() {
 			<div className="embar">
 				<label className="inline"><span>Date</span><input type="date" value={day} onChange={(e) => setDay(e.target.value || todayIso())} /></label>
 				<span className="grow" />
-				<Csv name="absent-report" cols={ABSENT_COLS} rows={list} title="Absent Report" sub={dmy(day)} />
+				<Csv name="absent-report" cols={ABSENT_DAY_COLS} rows={list} title="Absent Report" sub={dmy(day)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
-			{!ready ? <div className="regload">Reading {dmy(day)}…</div>
+			{err ? null : !ready ? <div className="regload">Reading {dmy(day)}…</div>
 				: !list.length ? <Empty title="Nobody absent" />
-					: <Table cols={ABSENT_COLS} rows={list} keyOf={(r) => r.emp.name} />}
+					: <Table cols={ABSENT_DAY_COLS} rows={list} keyOf={(r) => r.emp.name} />}
 		</>
+	);
+}
+
+/** The same two views as Present, asked for by HR the same day. */
+export function AbsentReport() {
+	return (
+		<MonthOrDay day={<AbsentDay />}
+			month={<DaysByPerson ico="⭕" title="Absent Report" cols={ABSENT_COLS} rowsFrom={absentRowsFrom} nobody="Nobody absent in these dates" />} />
 	);
 }
 

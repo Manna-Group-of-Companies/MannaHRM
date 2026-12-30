@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as client from "@/api/client";
 import * as exporter from "@/lib/export";
-import { PresentReport, presentRowsFrom, presentSheet } from "@/features/attendance/RangeReports";
+import { AbsentReport, PresentReport, absentRowsFrom, absentSheet, presentRowsFrom, presentSheet } from "@/features/attendance/RangeReports";
 import { ATT_REPORTS, runReport } from "@/features/attendance/reportrun";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
 import { onBooksDuring } from "@/lib/scope";
 import { set, store } from "@/store";
 import { loadedState } from "./fixture";
 
-/* Present Report month wise and by date (HR, 30 December 2026). September 2026's Sundays
+/* Present and Absent Reports month wise and by date (HR, 30 December 2026). September 2026's Sundays
    are the 6th, 13th, 20th and 27th. */
 
 const [FROM, TO] = ["2026-09-01", "2026-09-30"];
@@ -22,6 +22,11 @@ const site = (people, attendance, extra = {}) => ({
 	ddaData: { key: `${FROM}|${TO}|`, state: "ok", err: "", attendance, punches: [], leave: [], overtime: [], ...extra },
 });
 const figures = (s) => presentRowsFrom(s, FROM, TO).rows.map((r) => [r.emp.name, r.P, r.HD]);
+const absences = (s) => absentRowsFrom(s, FROM, TO).rows.map((r) => [r.emp.name, r.AB]);
+/* Every working day of the month but the dates given, so only those can be absent. */
+const presentBut = (name, ...absent) => Array.from({ length: 30 }, (_, i) => `2026-09-${String(i + 1).padStart(2, "0")}`)
+	.filter((iso) => new Date(iso + "T00:00:00").getDay() !== 0)
+	.map((iso) => A(name, iso, absent.includes(iso) ? "Absent" : "Present"));
 
 describe("the month", () => {
 	it("counts_each_persons_present_and_half_days", () => {
@@ -63,6 +68,37 @@ describe("the month", () => {
 	});
 });
 
+describe("the month's absences", () => {
+	it("counts_each_persons_absent_days_and_leaves_out_who_had_none", () => {
+		expect(absences(site([E("B"), E("A"), E("Z")], [...presentBut("A", "2026-09-01", "2026-09-02"),
+			...presentBut("B", "2026-09-03"), ...presentBut("Z")]))).toEqual([["A", 2], ["B", 1]]);
+	});
+
+	it("does_not_count_a_Sunday_a_half_day_or_approved_leave", () => {
+		const rows = presentBut("A").filter((r) => !["2026-09-07", "2026-09-08"].includes(r.attendance_date));
+		expect(absences(site([E("A")], [...rows, A("A", "2026-09-07", "Half Day"), A("A", "2026-09-08", "On Leave")]))).toEqual([]);
+	});
+
+	it("counts_a_past_day_with_nothing_on_it_and_not_a_day_still_to_come", () => {
+		const s = site([E("A")], []);
+		s.ddaData.key = "2099-01-01|2099-01-31|";
+		expect(absentRowsFrom(s, "2099-01-01", "2099-01-31").rows).toEqual([]);
+		expect(absences(site([E("A")], []))).toEqual([["A", 26]]);
+	});
+
+	it("has_the_days_of_somebody_who_left_part_way_through_it_up_to_the_day_they_left", () => {
+		expect(absences(site([E("L", { status: "Left", relieving_date: "2026-09-03" })], [A("L", "2026-09-01", "Present")]))).toEqual([["L", 2]]);
+	});
+
+	it("is_headed_by_its_name_in_the_file", () => {
+		const { rows } = absentRowsFrom(site([E("A", { attendance_device_id: "77" })], presentBut("A", "2026-09-01")), FROM, TO);
+		const sh = absentSheet(rows, FROM, TO);
+		expect([sh.title, sh.sub]).toEqual(["Absent Report", "September 2026"]);
+		expect(sh.head).toEqual(["Emp Code", "Name", "Department", "Designation", "Company", "Absent Days", "Machine Code"]);
+		expect(sh.rows[0].slice(5)).toEqual([1, "77"]);
+	});
+});
+
 describe("the page and the file", () => {
 	/* Answers the dates asked for, as the site does. */
 	const read = (attendance) => vi.spyOn(client, "listAll").mockImplementation(async (dt, fields, filters) => {
@@ -72,8 +108,8 @@ describe("the page and the file", () => {
 	});
 	const days = () => Promise.resolve([A("HR-EMP-00001", "2026-09-01", "Present"), A("HR-EMP-00001", "2026-09-02", "Present")]);
 	const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-	const open = async () => {
-		await act(async () => { render(<Provider store={store}><PresentReport /></Provider>); });
+	const open = async (Page = PresentReport) => {
+		await act(async () => { render(<Provider store={store}><Page /></Provider>); });
 		await act(async () => { fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-09" } }); });
 		await settle();
 	};
@@ -129,5 +165,40 @@ describe("the page and the file", () => {
 		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
 		expect(await runReport("present", "Excel", { from: FROM, to: TO })).toContain("1 row");
 		expect(file.mock.calls[0][0][0].sub).toBe("September 2026");
+	});
+
+	it("Absent_opens_month_wise_counts_the_dates_picked_and_still_has_one_day", async () => {
+		read(() => Promise.resolve(presentBut("HR-EMP-00001", "2026-09-01", "2026-09-02", "2026-09-22")));
+		const anand = () => [...document.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("Anand Raghavan")).children[5].textContent;
+		await open(AbsentReport);
+		expect(anand()).toBe("3");
+		await act(async () => { fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-15" } }); });
+		await settle();
+		expect(anand()).toBe("2");
+		await act(async () => { fireEvent.change(screen.getByLabelText("Show"), { target: { value: "day" } }); });
+		await settle();
+		expect(screen.getByLabelText("Date")).toBeTruthy();
+		expect(screen.queryByLabelText("Month")).toBeNull();
+	});
+
+	it("a_refused_read_is_never_drawn_as_nobody_absent_by_month_or_by_day", async () => {
+		read(() => Promise.reject(new Error("403")));
+		await open(AbsentReport);
+		expect(screen.getByRole("alert").textContent).toContain("attendance");
+		expect(document.body.textContent).not.toContain("Nobody absent");
+		await act(async () => { fireEvent.change(screen.getByLabelText("Show"), { target: { value: "day" } }); });
+		await settle();
+		expect(screen.getByRole("alert").textContent).toContain("attendance");
+		expect(document.body.textContent).not.toContain("Nobody absent");
+	});
+
+	it("Absent_comes_from_the_Download_report_dialog_by_dates", async () => {
+		expect(ATT_REPORTS.find((r) => r[0] === "absent")[2]).toBe("range");
+		read(() => Promise.resolve(presentBut("HR-EMP-00001", "2026-09-01")));
+		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
+		await runReport("absent", "Excel", { from: FROM, to: TO });
+		const [sheet] = file.mock.calls[0][0];
+		expect(sheet.title).toBe("Absent Report");
+		expect(sheet.rows.find((r) => r[1] === "Anand Raghavan")[5]).toBe(1);
 	});
 });

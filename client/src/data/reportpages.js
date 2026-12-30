@@ -25,7 +25,7 @@ export const ATT_TILES = [
 	["monthly", "Monthly Basic Attendance Report", "The month as a grid, a letter a day.", "calendar"],
 	["summary", "Monthly Summary Attendance Report", "The month's totals for each person.", "chart"],
 	["present", "Present Report", "Each person's present days, by month or by date.", "tick"],
-	["absent", "Absent Report", "Who was absent on a day.", "x"],
+	["absent", "Absent Report", "Each person's absent days, by month or by date.", "x"],
 	["msp", "MSP Report", "The single punches somebody has to fix.", "info"],
 	["iocount", "In / Out Count Report", "How many ins and outs each person made on a day.", "list"],
 	["shiftrep", "Employee Shift Report", "Each person's shift.", "clock"],

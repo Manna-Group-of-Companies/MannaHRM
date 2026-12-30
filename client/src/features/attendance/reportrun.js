@@ -22,7 +22,7 @@ import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { sheetsPdf, sheetsXlsx } from "@/lib/export";
 import { askText, reportFor, reportInput, specSheet } from "@/data/reports";
 import { dmy, fmt, monthStart, todayIso } from "@/lib/format";
-import { absentSheet, mspSheet, otSheet, presentRowsFrom, presentSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
+import { absentRowsFrom, absentSheet, mspSheet, otSheet, presentRowsFrom, presentSheet, rangeRowsFrom, weekDays, weeklySheet } from "@/features/attendance/RangeReports";
 import { readDayInput } from "@/features/attendance/dayinput";
 import { ddaDownload } from "@/features/attendance/DailyDetail";
 import { ioDownloadFor } from "@/features/attendance/InOut";
@@ -35,7 +35,7 @@ export const ATT_REPORTS = [
 	["daily", "Daily Detail Attendance Report", "range"],
 	["summary", "Monthly Summary Attendance", "range"],
 	["present", "Present Report", "range"],
-	["absent", "Absent Report", "day"],
+	["absent", "Absent Report", "range"],
 	["msp", "MSP Report", "range"],
 	["iocount", "In / Out Count Report", "day"],
 	/* A range since 17 November 2026: Factor HR's has a column per day. */
@@ -99,15 +99,13 @@ export async function runReport(key, kind, ask) {
 	let sheet;
 	if (key === "shiftrep") {
 		sheet = await shiftSheet(s, ask.from, ask.to);
-	} else if (key === "present") {
+	} else if (key === "present" || key === "absent") {
+		const [rowsFrom, sheetFor] = key === "present" ? [presentRowsFrom, presentSheet] : [absentRowsFrom, absentSheet];
 		await Promise.all([loadShiftWindows(), loadDda(ask.from, ask.to, "")]);
-		const r = presentRowsFrom(getState(), ask.from, ask.to);
+		const r = rowsFrom(getState(), ask.from, ask.to);
 		if (r.err) throw new Error(r.err);
 		if (!r.ready) throw new Error("These dates are still being read. Try again.");
-		sheet = presentSheet(r.rows, ask.from, ask.to);
-	} else if (key === "absent") {
-		const { rows } = await rangeRows(ask.day, ask.day);
-		sheet = absentSheet(rows, ask.day);
+		sheet = sheetFor(r.rows, ask.from, ask.to);
 	} else if (key === "msp") {
 		const { rows } = await rangeRows(ask.from, ask.to);
 		sheet = mspSheet(rows, ask.from, ask.to);
