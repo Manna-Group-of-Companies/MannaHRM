@@ -465,7 +465,7 @@ export default function CreateLetters({ onCreate }) {
 					actions={
 						<Desk className="embtn" label="Open on the site"
 							href={s.site && deskUrl(s.site, "Employee Letter", open.name)}
-							title="Open this letter on the ERPNext site.">
+							title="Open this letter on the site.">
 							Open on the site
 						</Desk>
 					}

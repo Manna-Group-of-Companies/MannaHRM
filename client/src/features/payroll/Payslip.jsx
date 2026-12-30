@@ -195,7 +195,7 @@ function slipHtml(r) {
 		${sl
 			? `<p class="crit">From ${esc(sl.name)} on the site${draft
 				? " &mdash; <b>a draft</b>: not finalized, and not what will be paid until it is"
-				: ""}. Every figure is hrms&rsquo;s own. Generated ${esc(nowStamp())}.</p>`
+				: ""}. Every figure is the site&rsquo;s own. Generated ${esc(nowStamp())}.</p>`
 			: `<p class="crit"><b>No amount is printed on this slip.</b> There is no salary slip for this
 			person in ${esc(r.month)} on the site &mdash; the month has not been run, or they had no salary
 			structure for it. The annual cost on record is
@@ -343,7 +343,7 @@ function PslForm({ s }) {
 
 	return (
 		<div className="fhscreen ddaform">
-			<div className="fhtitle">Salary Payslip</div>
+			<div className="pgtitle">Salary Payslip</div>
 
 			<div className="ddabar">
 				<div className="fld wide">
@@ -415,7 +415,7 @@ function PslForm({ s }) {
 						    where they drew it. There is no Excel button on this bar and none
 						    is added: Report Output does that job on this screen. */}
 						<Desk className="embtn ic" href={s.site && deskImport(s.site)} label="Import employees from Excel"
-							title="Import Employees from Excel. Opens ERPNext's Data Import on the site, which previews the file before it writes — this dashboard has no importer of its own.">
+							title="Import Employees from Excel. Opens the site's Data Import on the site, which previews the file before it writes — this dashboard has no importer of its own.">
 							<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none"
 								strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
 								<path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
@@ -450,7 +450,7 @@ function PslForm({ s }) {
 								</button>
 								<Desk href={s.site && deskNew(s.site, "Auto Email Report")} className=""
 									label="Create Schedule Report"
-									title="ERPNext's Auto Email Report — a query or report, a frequency, and who it goes to. It runs on the site's scheduler, which is the only clock that keeps time when this browser is closed.">
+									title="The site's Auto Email Report — a query or report, a frequency, and who it goes to. It runs on the site's scheduler, which is the only clock that keeps time when this browser is closed.">
 									Create Schedule Report
 								</Desk>
 								<Desk href={s.site && deskUrl(s.site, "Auto Email Report")} className=""

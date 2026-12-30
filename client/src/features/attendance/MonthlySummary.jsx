@@ -146,7 +146,7 @@ export default function MonthlySummary() {
 					</label>
 					<label className="mbf">
 						<span>&nbsp;</span>
-						<span className="flex gap-[.3rem] items-center">
+						<span className="flex gap-[.5rem] items-center">
 							<button className="btn tpl" onClick={() => void msExport(s)}>
 								<i className="fico" aria-hidden="true">📊</i> Excel
 							</button>

@@ -126,7 +126,7 @@ function LpForm({ s }) {
 
 	return (
 		<div className="fhscreen ddaform">
-			<div className="fhtitle">Loan Projection</div>
+			<div className="pgtitle">Loan Projection</div>
 
 			{/* Their dialog puts each label to the left of its control. Every form
 			    here puts it above instead, for the reason already recorded on the
@@ -144,7 +144,7 @@ function LpForm({ s }) {
 
 					<div className="ddafield">
 						<span className="lab">Particular Employee</span>
-						<div className="flex gap-[.3rem] items-center">
+						<div className="flex gap-[.5rem] items-center">
 							<span className="find rev grow border border-line-ctl rounded px-[.5rem] py-[.1rem] bg-white">
 								<input
 									type="search"

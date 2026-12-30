@@ -168,7 +168,7 @@ export default function Adhoc() {
 						    a build. See docs/FACTOHR_SCREENS.md §27. */}
 						<Desk className="embtn pri adadd" href={s.site && deskNew(s.site, "Additional Salary")}
 							label="Add"
-							title="One amount, one person, one component, one date. Opens a new Additional Salary on the ERPNext site — nothing here writes payroll, and no payroll doctype is read by this dashboard.">
+							title="One amount, one person, one component, one date. Opens a new Additional Salary on the site — nothing here writes payroll, and no payroll doctype is read by this dashboard.">
 							+ Add
 						</Desk>
 						{/* Edit and Delete act on a selected row of theirs. There is no row on
@@ -193,7 +193,7 @@ export default function Adhoc() {
 						    offered while the structure behind it does not exist. */}
 						<TitleIcon path="M12 16V4M7 9l5-5 5 5M4 20h16" label="Import"
 							href={s.site && deskImport(s.site)}
-							title="Loads amounts from a spreadsheet. Opens ERPNext's Data Import on the site — nothing is written until the preview there is accepted. One row per person per component, not one row per grid." />
+							title="Loads amounts from a spreadsheet. Opens the site's Data Import on the site — nothing is written until the preview there is accepted. One row per person per component, not one row per grid." />
 						<TitleIcon path="M14 4h5v16h-5M10 8l4 4-4 4M3 12h11" label="Export"
 							onClick={() => adhocCsv(FH_ADHOC_ROWS)}
 							title="Export their component list and what would stand behind each row here, as CSV. Not a payment file — there are no amounts on this side to put in one." />

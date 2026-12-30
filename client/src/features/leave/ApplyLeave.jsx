@@ -1,7 +1,6 @@
 import { getState, patch, update, useApp } from "@/store";
 import { useEffect } from "react";
 import { loadLeaveFor } from "@/api/load";
-import { deskNewWith, deskUrl } from "@/lib/desk";
 import { CAL_MONTHS } from "@/data/masters";
 import { DAY, dayOf, dmy, fmt, monthCells, thisMonth, todayIso, tidyDept, ymd } from "@/lib/format";
 import { esc } from "@/lib/doc";
@@ -808,15 +807,12 @@ export default function ApplyLeave() {
 			return patch("apply", { msg: `<b>${what} — not saved.</b> ${r.refuse}` });
 		}
 		if (!r.ok) {
-			const alloc = s.site && deskNewWith(s.site, "Leave Allocation", { employee: f.emp, leave_type: f.type });
 			return patch("apply", {
 				noAlloc: !!r.noAllocation,
 				msg: `<b>${what} — the site refused it:</b> ${esc(r.error)}`
 					+ (r.noAllocation
 						? ` <br>${outsideWhy(s, f.type, from, till, who)} `
-						+ "For other amounts, "
-						+ (alloc ? `<a href="${esc(alloc)}" target="_blank" rel="noopener">allocate it on the desk</a>` : "allocate it on the desk")
-						+ ". Nothing has been written."
+						+ "Nothing has been written."
 						: " Nothing has been written."),
 			});
 		}
@@ -826,13 +822,12 @@ export default function ApplyLeave() {
 		update((st) => ({
 			approvals: { ...st.approvals, leave: [...(st.approvals.leave || []), r.made] },
 		}));
-		const link = s.site ? deskUrl(s.site, DOCTYPE, r.made.name) : "";
 		/* The site files a half day short of balance as Leave Without Pay
 		   (manna_hr/halfday.py), so what was saved is said from its reply. */
 		const filed = r.made.leave_type || f.type;
 		patch("apply", {
 			msg: `<b>${what} — saved as `
-				+ (link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(r.made.name)}</a>` : esc(r.made.name))
+				+ esc(r.made.name)
 				+ (filed !== f.type ? `, Open, as ${esc(filed)} — not enough ${esc(f.type)} left.</b>` : ", Open.</b>")
 				+ " It is waiting on Dashboard → Approvals → Leave"
 				+ (r.approver.user

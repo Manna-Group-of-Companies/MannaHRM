@@ -140,8 +140,8 @@ async function clearSides(emp, day, plan, reason, user) {
 	const which = [plan.cleared.in && "Time In", plan.cleared.out && "Time Out"].filter(Boolean).join(" and ");
 	return `${dmy(day)}: ${which} cleared.`
 		+ (done.length ? ` Set aside, kept on record: ${done.join(", ")}.` : "")
-		+ (stuck.length ? ` Could not set aside ${stuck.join("; ")} — mark it Skip Auto Attendance on the desk.` : "")
-		+ (marked.length ? ` ${marked[0].name} already marks the day ${marked[0].status || "decided"}, and the shift job will not rebuild it until that row is cancelled on the desk.` : "");
+		+ (stuck.length ? ` Could not set aside ${stuck.join("; ")} — mark it Skip Auto Attendance on the site.` : "")
+		+ (marked.length ? ` ${marked[0].name} already marks the day ${marked[0].status || "decided"}, and the shift job will not rebuild it until that row is cancelled on the site.` : "");
 }
 
 /** The new times: an Approved correction, then the punches. `ask` raises the
@@ -202,7 +202,7 @@ async function saveTimes(emp, day, plan, reason, open, dt, user, ask) {
 			msg: `The time was not saved: ${w.error} `
 				+ (back.ok
 					? `${regName} is left pending on Dashboard → Approvals to try again.`
-					: `${regName || "The correction"} still says Approved (${back.error}) — fix it on the desk.`),
+					: `${regName || "The correction"} still says Approved (${back.error}) — fix it on the site.`),
 		};
 	}
 

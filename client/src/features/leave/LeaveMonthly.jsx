@@ -159,7 +159,7 @@ function Toolbar({ s, rows }) {
 				</label>
 				<label className="mbf">
 					<span>Download as</span>
-					<span className="flex gap-[.3rem] items-center">
+					<span className="flex gap-[.5rem] items-center">
 						<select value={f.fmt} aria-label="File type" onChange={(e) => patch("lvm", { fmt: e.target.value })}>
 							<option value="Excel">Excel</option>
 							<option value="PDF">PDF</option>
@@ -255,7 +255,7 @@ export default function LeaveMonthly() {
 
 	return (
 		<>
-			<div className="fhtitle">Leave Monthly Availed</div>
+			<div className="pgtitle">Leave Monthly Availed</div>
 			<Toolbar s={s} rows={rows} />
 			<Table s={s} rows={rows} />
 		</>

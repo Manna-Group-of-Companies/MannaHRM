@@ -73,7 +73,7 @@ async function readPunches(ids, start, end) {
 }
 
 /** The days punches filled, as a sentence for the page. */
-const filledSaid = (n) => `${n} day${n === 1 ? "" : "s"} had no Attendance in Frappe and ${n === 1 ? "was" : "were"} taken from the punches.`;
+const filledSaid = (n) => `${n} day${n === 1 ? "" : "s"} had no Attendance on the site and ${n === 1 ? "was" : "were"} taken from the punches.`;
 
 /** The company's Holiday List, as the days of the month that are a weekly off and
     the days that are a holiday. Sundays are the register's own business. */
@@ -216,7 +216,7 @@ export async function loadPreviewReads(company, ym, start, end) {
 	let marks = attendance || new Map();
 	let punchDays = 0;
 	if (attendance !== null && people.length) {
-		const punches = await safe("The punches", "days hrms has not marked stay empty",
+		const punches = await safe("The punches", "days the site has not marked stay empty",
 			() => readPunches(people.map((p) => p.name), start, end), null);
 		if (punches) ({ attendance: marks, filled: punchDays } = fillFromPunches(attendance, punches, { people, ym, shifts }));
 		if (punchDays) warnings.push(filledSaid(punchDays));

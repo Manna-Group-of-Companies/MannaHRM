@@ -34,7 +34,7 @@ export default function Coverage() {
 								<td>
 									<span className={"cov " + s.cov}>{COV_LABEL[s.cov]}</span>
 								</td>
-								<td className="muted">
+								<td className="muted covpages">
 									{SUBTABS[s.key] ? (
 										SUBTABS[s.key].map((t) => t[1]).join(" · ")
 									) : (

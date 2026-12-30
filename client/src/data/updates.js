@@ -40,14 +40,14 @@ export const UPDATES = [
 		on: "2026-09-08",
 		title: "The pencil on Employee Profile edits the record here",
 		who: "HR",
-		what: "It used to open the ERPNext desk. It now opens the boxes on the page itself: one edit "
+		what: "It used to open the site. It now opens the boxes on the page itself: one edit "
 			+ "and one Save for the whole record, and only the fields that changed are written. A "
-			+ "field this site has no column for gets no box at all, because Frappe accepts a key it "
+			+ "field this site has no column for gets no box at all, because the site accepts a key it "
 			+ "does not have and drops it silently — which looks exactly like a save that worked.",
 	},
 	{
 		on: "2026-09-08",
-		title: "ERPNext is the only place data lives",
+		title: "The site is the only place data lives",
 		who: "Anyone installing this",
 		what: "All 21 doctypes were created on the site and the JSON copies were removed from the "
 			+ "repo. The site owns the schema; export_from_site.py brings it back into the repo's "

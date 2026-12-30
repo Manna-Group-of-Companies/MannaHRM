@@ -299,7 +299,7 @@ function Card({ s, e, picked, onPick }) {
 				<div className="acts">
 					<Desk className="fhact on" href={s.site && deskUrl(s.site, "Employee", e.name)}
 						label="Edit on the site"
-						title="Opens this Employee on the ERPNext site, where the exit fields are written.">
+						title="Opens this Employee on the site, where the exit fields are written.">
 						<Ico path={ICON.pen} />
 					</Desk>
 					<button className="fhact on" title="Open this person's record here"

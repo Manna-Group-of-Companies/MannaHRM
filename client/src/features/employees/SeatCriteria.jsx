@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/store";
-import { deskUrl } from "@/lib/desk";
 import { CRITERIA_FIELDS, criteriaOf, hasCriteria } from "@/lib/resumescore";
 import { openingFor } from "@/lib/vacancy";
 import { createOpening, loadApplicants, readCriteriaNote, rescore, saveCriteria, storedScore } from "@/api/recruitment";
@@ -171,9 +170,7 @@ export default function SeatCriteria({ seat, openings, criteriaOk, onOpenings, o
 			<p className="rseat">
 				{seat.company}
 				{seat.who ? ` · ${seat.who.status === "Left" ? "vacated by" : "replacing"} ${seat.who.employee_name || seat.who.name}` : ""}
-				{opening && s.site ? (
-					<> · <a className="fhname" href={deskUrl(s.site, "Job Opening", opening.name)} target="_blank" rel="noopener noreferrer">{opening.name}</a></>
-				) : null}
+				{opening ? ` · ${opening.name}` : ""}
 				{opening?.status === "Closed" ? " · Closed" : ""}
 			</p>
 

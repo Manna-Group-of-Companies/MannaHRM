@@ -207,7 +207,7 @@ function ddaPaper(s, list) {
 		<table>
 			<thead><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>
 			<tbody>${body}</tbody>
-			<tfoot><tr><td colspan="${cols.length}">Generated ${esc(nowStamp())}. Day Status, In, Out and Work Duration are hrms's Attendance where the day has been processed; a status marked * comes from the day's punches because it has not been processed yet. Late, Early and Overtime are against the shift's window.</td></tr></tfoot>
+			<tfoot><tr><td colspan="${cols.length}">Generated ${esc(nowStamp())}. Day Status, In, Out and Work Duration are the site's Attendance where the day has been processed; a status marked * comes from the day's punches because it has not been processed yet. Late, Early and Overtime are against the shift's window.</td></tr></tfoot>
 		</table>`);
 }
 

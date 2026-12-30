@@ -81,42 +81,42 @@ export const CT_FORM = [
 	{ key: "code", label: "Code", kind: "text", where: "grid", state: "live", field: "fieldname",
 		req: true,
 		why: "Becomes the fieldname on Employee, prefixed `custom_` and lower-cased with underscores — "
-			+ "Frappe reserves the unprefixed namespace for its own fields, and a custom field that "
+			+ "The site reserves the unprefixed namespace for its own fields, and a custom field that "
 			+ "collides with a standard one is the kind of mistake nobody finds until an upgrade." },
 
 	{ key: "desc", label: "Description", kind: "text", where: "grid", state: "live", field: "label",
-		why: "The label on the form. Their word for it is Description; Frappe's is `label`, and it is "
+		why: "The label on the form. Their word for it is Description; the site's is `label`, and it is "
 			+ "the same string — what a person reads beside the box." },
 
 	{ key: "parent", label: "Parent Category Type", kind: "select", where: "grid", state: "build",
-		why: "Factor HR nests category types under one another. Frappe has no hierarchy for custom "
+		why: "Factor HR nests category types under one another. The site has no hierarchy for custom "
 			+ "fields — a field belongs to a doctype and sits after another field, and that is the whole "
 			+ "of its structure. Nesting would have to be rebuilt as a doctype of its own." },
 
 	{ key: "rprio", label: "Report Display Priority", kind: "number", where: "grid", state: "build",
-		why: "Where this category sorts on a report. Frappe reports order by whatever the report asks "
+		why: "Where this category sorts on a report. Reports order by whatever the report asks "
 			+ "for; a field carries no standing priority of its own, so there is nothing to write this to." },
 
 	{ key: "sprio", label: "Screen Display Priority", kind: "number", where: "grid", state: "build",
-		why: "Where it sits on the form. Frappe answers this with `insert_after` — a field name, not a "
+		why: "Where it sits on the form. The site answers this with `insert_after` — a field name, not a "
 			+ "number — so the two do not convert: a priority of 3 does not say which field it goes "
 			+ "after. Carried into the description so whoever places it can read the intent." },
 
 	{ key: "prompt", label: "Prompt Message", kind: "text", where: "grid", state: "live",
 		field: "description",
-		why: "`Custom Field.description` — the grey line Frappe prints under the box. Their word for it "
+		why: "`Custom Field.description` — the grey line the site prints under the box. Their word for it "
 			+ "is a prompt and it goes to the same place." },
 
 	{ key: "visible", label: "Is Visible", kind: "select", where: "grid", state: "live",
 		field: "hidden", invert: true,
-		why: "`Custom Field.hidden`, inverted — theirs asks whether it is shown and Frappe's asks "
+		why: "`Custom Field.hidden`, inverted — theirs asks whether it is shown and the site's asks "
 			+ "whether it is hidden. The inversion happens on the way over rather than being left to "
 			+ "whoever reads the two forms side by side." },
 
 	{ key: "rcd", label: "Report Category Display", kind: "rcd", where: "grid", state: "build",
 		why: "Which of their six reports this category prints on — see CT_RCD, screenshotted open on "
 			+ "5 September 2026. It has no answer on this side and the reason is the same one the two "
-			+ "Display Priorities have: an ERPNext report prints the columns the report asks for, so "
+			+ "Display Priorities have: a report prints the columns the report asks for, so "
 			+ "nothing about a field decides which reports it appears on. Carried into the description "
 			+ "so whoever builds those reports can read what was wanted." },
 
@@ -126,19 +126,19 @@ export const CT_FORM = [
 			+ "mandatory has to mean if it means anything." },
 
 	{ key: "promptchange", label: "Prompt On Change", kind: "check", where: "check", state: "build",
-		why: "Warn somebody when this category changes on a person. Frappe has no per-field confirmation "
+		why: "Warn somebody when this category changes on a person. The site has no per-field confirmation "
 			+ "— that is a client script on the doctype, which is code rather than a checkbox, and it is "
 			+ "not something a dashboard should be writing." },
 
 	{ key: "addcode", label: "Add Category Code In Reports", kind: "check", where: "check",
 		state: "build",
 		why: "Print the code beside the value on reports. A property of Factor HR's report engine rather "
-			+ "than of the field; ERPNext reports print what the report asks for." },
+			+ "than of the field; reports print what the report asks for." },
 
 	{ key: "nofilter", label: "Don't Display this in Category Filter", kind: "check", where: "wide",
 		state: "live", field: "in_standard_filter", invert: true,
 		why: "`Custom Field.in_standard_filter`, inverted — whether the field appears in the filter bar. "
-			+ "Their box asks not to show it and Frappe's asks to show it; the same switch from opposite "
+			+ "Their box asks not to show it and the site's asks to show it; the same switch from opposite "
 			+ "ends." },
 ];
 
@@ -266,7 +266,7 @@ export const CT_VIEW_WHY = "Factor HR's own properties for this category type. T
     which is what + Add does. Sending an edit down the Add path adds a second
     `department` beside the first, and both of them look like real fields. */
 export const CT_EDIT_WHY = "Their Edit Category Type. The properties that have somewhere to land here are "
-	+ "properties of the Employee field this category reads onto, and Frappe writes those through "
+	+ "properties of the Employee field this category reads onto, and the site writes those through "
 	+ "Customize Form — so Save opens that, on the site, with the field named.";
 
 /** The values behind one category type, as this side holds them.

@@ -85,5 +85,5 @@ export function summary(p) {
 		parts.push(`${p.early_forgiven_per_month} early goings forgiven`);
 	}
 	if (Number(p.ot_enabled)) parts.push("overtime counted");
-	return parts.length ? parts.join(" · ") : "Every rule off: days are as hrms makes them.";
+	return parts.length ? parts.join(" · ") : "Every rule off: days are as the site makes them.";
 }

@@ -11,8 +11,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/store";
 import { loadFrappePayroll } from "@/api/frappepayroll";
-import { FRAPPE_PAYROLL, FRAPPE_PAYROLL_REPORTS, docState } from "@/data/frappepayroll";
-import { deskUrl } from "@/lib/desk";
+import { FRAPPE_PAYROLL, docState } from "@/data/frappepayroll";
 import { MON, dmy, fmt, lastOfMonth } from "@/lib/format";
 import { Cols, Desk, Empty, Panel, Scroll } from "@/components/ui";
 import Link from "@/routes/Link";
@@ -30,10 +29,8 @@ export function periodText(start, end) {
 	return `${dmy(a)} – ${dmy(b)}`;
 }
 
-/** A card that opens its doctype's list on the desk — the whole card, so the
-    target is the size of the thing being pointed at. Without a site to point
-    at it is the same card, not a link. */
-function DocCard({ site, dt, n, groupWide }) {
+/** One kind of payroll record, and how many of it the site holds. */
+function DocCard({ dt, n, groupWide }) {
 	const body = (
 		<>
 			<span className="fptop">
@@ -46,17 +43,12 @@ function DocCard({ site, dt, n, groupWide }) {
 				: groupWide ? <span className="fpnote">Every company — this one has no company field.</span> : null}
 		</>
 	);
-	return site ? (
-		<a className="fpcard" href={deskUrl(site, dt)} target="_blank" rel="noreferrer"
-			title={`Open the ${dt} list in Frappe`}>
-			{body}
-		</a>
-	) : <div className="fpcard">{body}</div>;
+	return <div className="fpcard">{body}</div>;
 }
 
 export default function FrappePayroll() {
 	const s = useApp();
-	const { company, site } = s;
+	const { company } = s;
 	const [data, setData] = useState(null);
 	const [busy, setBusy] = useState(false);
 
@@ -80,7 +72,7 @@ export default function FrappePayroll() {
 	return (
 		<>
 			<div className="emhead">
-				<h2>Frappe Payroll</h2>
+				<h2>Payroll Records</h2>
 				<span className="n">
 					{company || "all companies"}
 				</span>
@@ -88,10 +80,6 @@ export default function FrappePayroll() {
 					<button type="button" className="embtn" disabled={busy || !data} onClick={() => void refresh()}>
 						{busy ? "Reading…" : "Refresh"}
 					</button>
-					<Desk className="embtn pri" href={site && `${site}/app/payroll`}
-						label="Open Payroll in Frappe" title="hrms' own Payroll workspace, on the desk">
-						Open in Frappe
-					</Desk>
 				</span>
 			</div>
 
@@ -100,7 +88,7 @@ export default function FrappePayroll() {
 					<h3>{g.title}</h3>
 					<div className="fpgrid">
 						{g.rows.map(([dt, , byCo]) => (
-							<DocCard key={dt} site={site} dt={dt}
+							<DocCard key={dt} dt={dt}
 								n={data ? data.counts[dt] : undefined} groupWide={Boolean(company) && !byCo} />
 						))}
 					</div>
@@ -113,8 +101,7 @@ export default function FrappePayroll() {
 						: runs === null ? <Empty title="The site would not list payroll runs">This login cannot read Payroll Entry.</Empty>
 						: runs.length === 0 ? (
 							<Empty title="No payroll has been run yet">
-								Start one from <Link section="payroll" subtab="process">Salary Process</Link>, or
-								as a Payroll Entry in Frappe.
+								Start one from <Link section="payroll" subtab="process">Salary Process</Link>.
 							</Empty>
 						) : (
 							<Scroll>
@@ -123,7 +110,7 @@ export default function FrappePayroll() {
 									<tbody>
 										{runs.map((r) => (
 											<tr key={r.name}>
-												<td>{site ? <a href={deskUrl(site, "Payroll Entry", r.name)} target="_blank" rel="noreferrer">{r.name}</a> : r.name}</td>
+												<td>{r.name}</td>
 												<td>{r.company || "—"}</td>
 												<td className="mono">{periodText(r.start_date, r.end_date)}</td>
 												<td><span className={"fpstate " + docState(r).toLowerCase()}>{docState(r)}</span></td>
@@ -149,9 +136,7 @@ export default function FrappePayroll() {
 									<tbody>
 										{slips.map((r) => (
 											<tr key={r.name}>
-												<td>{site
-													? <a href={deskUrl(site, "Salary Slip", r.name)} target="_blank" rel="noreferrer">{r.employee_name || r.employee}</a>
-													: (r.employee_name || r.employee)}</td>
+												<td>{r.employee_name || r.employee}</td>
 												<td className="mono">{periodText(r.start_date, r.end_date)}</td>
 												<td className="num">{money(r.gross_pay)}</td>
 												<td className="num">{money(r.net_pay)}</td>
@@ -165,17 +150,6 @@ export default function FrappePayroll() {
 				</Panel>
 			</Cols>
 
-			<Panel title="Payroll reports in Frappe" ico="📊">
-				<ul className="fpreports">
-					{FRAPPE_PAYROLL_REPORTS.map(([name]) => (
-						<li key={name}>
-							{site
-								? <a href={`${site}/app/query-report/${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">{name}</a>
-								: <b>{name}</b>}
-						</li>
-					))}
-				</ul>
-			</Panel>
 		</>
 	);
 }

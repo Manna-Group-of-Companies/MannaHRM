@@ -54,7 +54,7 @@ export const ACTIONS = [
 		+ "the page loaded."],
 	["Save with Remarks", "form", "save",
 		"Employee Master's variant: a save carrying a note about why. Nothing here writes a remark "
-		+ "against a change, because Frappe keeps its own Version trail of what changed and who "
+		+ "against a change, because the site keeps its own Version trail of what changed and who "
 		+ "changed it — what is missing is the why, and that is a field on the record."],
 	["Submit", "form", "submit",
 		"Freezes the document. **Not a save**: no field on it can be changed again, and the way back "

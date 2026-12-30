@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Modal, Scroll } from "@/components/ui";
 import { SheetDrop, useSheet } from "@/features/onboard/sheet";
 import { apiCreate } from "@/api/client";
-import { deskImport } from "@/lib/desk";
 import { load } from "@/api/load";
 import { useApp } from "@/store";
 import { CAT_MAKE, catMasters, planImport, writeCatTemplate } from "@/lib/catsheet";
@@ -253,17 +252,6 @@ export default function CategoryImport({ only, onClose }) {
 							{busy ? `Creating ${done} of ${plan.make.length}…` : `Import${plan.make.length ? ` ${plan.make.length}` : ""}`}
 						</button>
 						<button className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
-						{/* The wizard this item used to be, kept rather than replaced. It is
-						    the only way to update an existing master, the only way to load a
-						    doctype this dialog refuses, and it has an error report of its
-						    own — so it is the right answer often enough to stay one click
-						    away. */}
-						{s.site ? (
-							<a className="bulkwhy" href={deskImport(s.site)} target="_blank" rel="noreferrer"
-								title="ERPNext's own Data Import — a preview, an error report, and Update Existing Records, which this dialog deliberately does not do.">
-								Or open ERPNext&rsquo;s Data Import ↗
-							</a>
-						) : null}
 					</div>
 				</div>
 			}

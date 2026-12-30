@@ -330,7 +330,7 @@ function AssetDelete({ s, asset, onClose }) {
 				<button className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
 				<Desk className="embtn" label="Open on the site"
 					href={s.site && deskUrl(s.site, "Asset", asset.name)}
-					title="Open this asset on the ERPNext site, where a submitted one is cancelled before it is deleted.">
+					title="Open this asset on the site, where a submitted one is cancelled before it is deleted.">
 					Open on the site
 				</Desk>
 			</div>
@@ -517,7 +517,7 @@ function AddTypesDialog({ s, onClose }) {
 							<th>Name</th>
 							{/* Their second column, at their width, dead. */}
 							<th className="empty"
-								title="A display rule about a stock level. An Asset is one capitalised thing and has no on-hand quantity — in ERPNext that is Bin against an Item, which an Asset is not. There is nothing on either side to tick.">
+								title="A display rule about a stock level. An Asset is one capitalised thing and has no on-hand quantity — on the site that is Bin against an Item, which an Asset is not. There is nothing on either side to tick.">
 								Hide out of stock assets
 							</th>
 						</tr>
@@ -575,7 +575,7 @@ function AddTypesDialog({ s, onClose }) {
 			<p className="attwhy">
 				<Desk className="aflink" label="Open the Asset Category master"
 					href={s.site && deskNew(s.site, "Asset Category")}
-					title="Open a blank Asset Category on the ERPNext site — where a category also carries its depreciation schedule, which nothing here sets.">
+					title="Open a blank Asset Category on the site — where a category also carries its depreciation schedule, which nothing here sets.">
 					Open the Asset Category master
 				</Desk>
 			</p>
@@ -838,7 +838,7 @@ export default function AssetEntry() {
 						<Desk className="embtn" data-act="open" label="Open on the site"
 							href={asset && s.site ? deskUrl(s.site, "Asset", asset.name) : ""}
 							dead={asset ? undefined : NO_PICK}
-							title="Open this asset on the ERPNext site — for the fields this form does not carry, and for the ones it will not write: status and custodian move by submitting an Asset Movement, not by typing.">
+							title="Open this asset on the site — for the fields this form does not carry, and for the ones it will not write: status and custodian move by submitting an Asset Movement, not by typing.">
 							<Ic d={D.ex} /> Open
 						</Desk>
 
@@ -975,7 +975,7 @@ export default function AssetEntry() {
 			    any box for the field it reads, or why there is none. */}
 			<div className="afkey">
 				<span><FieldChip state="live" /> read off the record</span>
-				<span><FieldChip state="stock" /> ERPNext&rsquo;s own field{tier === "full" ? "" : ", not in this read"}</span>
+				<span><FieldChip state="stock" /> The site&rsquo;s own field{tier === "full" ? "" : ", not in this read"}</span>
 				<span>
 					<FieldChip state="build" /> {ASSET_FORM_GAPS} with nothing behind them anywhere —{" "}
 					{ASSET_FORM.filter((f) => f.state === "build").map((f) => f.label).join(", ")}

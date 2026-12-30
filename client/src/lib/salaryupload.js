@@ -335,7 +335,7 @@ export function planUpload(table, ctx) {
 	const { company, people = [], assignments = [], structures = [], comps = [], bankFields = false, insurance = [] } = ctx;
 	if (!company) return { ok: false, error: "Pick a company in the top bar. A salary structure belongs to one company." };
 	const fixed = companyMethod(structures, company);
-	if (fixed === "mixed") return { ok: false, error: `${company} has salary structures made under both EPF calculations. Settle that in Frappe before uploading more.` };
+	if (fixed === "mixed") return { ok: false, error: `${company} has salary structures made under both EPF calculations. Settle that on the site before uploading more.` };
 	/* Not asked on the upload — the 5-tab Excel asks when it is downloaded. A
 	   company with no structures yet gets Calculation 1. */
 	const method = ctx.method || fixed || "full";

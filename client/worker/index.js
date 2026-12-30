@@ -130,11 +130,12 @@ export async function forward(request, site) {
 	return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
-/* The desk is not opened through this hostname (30 November 2026, asked for
-   by IT): the dashboard's address is the dashboard, and the desk is at the
-   site's own. `/app` and `/desk` stay forwarded for the one thing above —
+/* The desk is not opened from this hostname at all. Since 30 November 2026 a
+   visit was sent on to the site's own address; since 30 December 2026 it comes
+   back to the dashboard (both asked for by IT: nobody is to land on ERPNext
+   from here). `/app` and `/desk` stay forwarded for the one thing above —
    `fetchCsrf` reading a token in the background — and only somebody *opening*
-   them, in the address bar or a link, is sent to the site's own address.
+   them, in the address bar or an old link, is turned round.
 
    Told apart by the browser's own word for it, `Sec-Fetch-Mode: navigate`,
    which a page cannot set on its own requests. A browser too old to send it
@@ -155,8 +156,7 @@ export default {
 	fetch(request, env) {
 		const url = new URL(request.url);
 		if (isDeskVisit(request)) {
-			// Concatenated, for the reason `forward` gives.
-			return Response.redirect(new URL(env.ERP_URL).origin + url.pathname + url.search, 302);
+			return Response.redirect(url.origin + "/", 302);
 		}
 		return forSite(url.pathname)
 			? forward(request, env.ERP_URL)

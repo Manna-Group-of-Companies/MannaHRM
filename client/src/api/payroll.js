@@ -112,7 +112,7 @@ export async function startSalaryProcess(company, start, end, posting) {
 	const r = await apiDocMethod("Payroll Entry", made.name, "fill_employee_details");
 	const rows = employeeRows(r.docs?.[0]?.employees);
 	if (!rows.length) {
-		throw new Error(`${made.name} was made, but hrms found nobody to pay: nobody in ${company} has a `
+		throw new Error(`${made.name} was made, but the site found nobody to pay: nobody in ${company} has a `
 			+ "salary structure assignment for this month. It is a draft and can be deleted on the site.");
 	}
 	const w = await apiWrite("Payroll Entry", made.name, { employees: rows });
@@ -144,7 +144,7 @@ export async function addLateSlips(company, start, end, posting, employees) {
 	if (!rows.length) {
 		/* An empty draft run would sit on the month as its newest entry. */
 		await apiDelete("Payroll Entry", made.name).catch(() => {});
-		throw new Error(`hrms would not put any of them on a run for this month — check each one's `
+		throw new Error(`The site would not put any of them on a run for this month — check each one's `
 			+ "status, joining date and salary structure assignment on the site.");
 	}
 	const w = await apiWrite("Payroll Entry", made.name, { employees: rows });

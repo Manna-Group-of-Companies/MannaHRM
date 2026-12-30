@@ -184,7 +184,12 @@ export function startRouter() {
 	}
 	apply(first);
 
-	const onPop = () => apply(routeFromPath(window.location.pathname));
+	const onPop = () => {
+		/* Back on a phone with the menu open: the page changed underneath it and
+		   the menu stayed over the answer. */
+		set({ drawer: false });
+		apply(routeFromPath(window.location.pathname));
+	};
 	window.addEventListener("popstate", onPop);
 	return () => window.removeEventListener("popstate", onPop);
 }

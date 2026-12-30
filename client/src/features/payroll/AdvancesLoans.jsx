@@ -263,7 +263,7 @@ export default function AdvancesLoans() {
 				<div className="ctl prrow payfind">
 					<label className="sr-only" htmlFor="al-find">Find</label>
 					<input id="al-find" type="search" placeholder="name or code" value={find} onChange={(e) => setFind(e.target.value)} />
-					<Desk href={site && deskUrl(site, "Additional Salary")} label="Additional Salary in Frappe">Cancel or change one in Frappe</Desk>
+					<Desk href={site && deskUrl(site, "Additional Salary")} label="Additional Salary on the site">Cancel or change one on the site</Desk>
 				</div>
 				{rows === undefined ? <p className="muted">Reading…</p> : shown.length === 0 ? (
 					<Empty title="Nothing here yet">Advances and loans you give above appear here with what is left to come.</Empty>

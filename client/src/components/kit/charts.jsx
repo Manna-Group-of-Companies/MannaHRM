@@ -8,7 +8,7 @@
    the palette and the checker holds every hue to 3:1 on the card.
    --------------------------------------------------------------------------- */
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const role = (name) => `rgb(var(--${name}))`;
 
@@ -31,10 +31,35 @@ const reduced = () =>
 	typeof window === "undefined" || !window.matchMedia
 	|| !window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 
+/** The width an element is drawn at, kept up to date; `w` until it is measured
+    and wherever nothing can measure it. */
+function useWidth(w) {
+	const ref = useRef(null);
+	const [width, setWidth] = useState(w);
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return undefined;
+		const read = () => { if (el.clientWidth) setWidth(el.clientWidth); };
+		read();
+		if (typeof ResizeObserver === "undefined") return undefined;
+		const ro = new ResizeObserver(read);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
+	return [ref, width];
+}
+
+/** Room one month's name needs under the axis. */
+const LABEL_ROOM = 44;
+
 /** Lines over months. `series` is `[{ name, tone, data }]`; `fmt` writes a
     value for the axis and the tooltip. */
-export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "Chart", w = 620, h = 270 }) {
+export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "Chart", w: w0 = 620, h = 270 }) {
 	const [at, setAt] = useState(-1);
+	/* Drawn at the width it is given, one unit to a pixel. Stretching a fixed
+	   620 scaled the words with the lines: twice their size across a report,
+	   and too small to read on a phone. */
+	const [wrap, w] = useWidth(w0);
 	const n = labels.length;
 	const pl = 46;
 	const pr = 12;
@@ -48,6 +73,9 @@ export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "C
 	const step = (w - pl - pr) / Math.max(1, n - 1);
 	const x = (i) => pl + i * step;
 	const bw = Math.min(40, step * 0.6);
+	/* Every name where they fit, else every second or third — counted back from
+	   the last, which is the month being asked about. */
+	const every = Math.max(1, Math.ceil(LABEL_ROOM / step));
 	const animate = !reduced();
 
 	const ticks = [0, 1, 2, 3, 4].map((k) => mn + ((mx - mn) * k) / 4);
@@ -59,7 +87,7 @@ export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "C
 	const top = at >= 0 ? Math.max(...series.map((s) => s.data[at] ?? mn)) : mn;
 
 	return (
-		<div className="k-chart-wrap">
+		<div className="k-chart-wrap" ref={wrap}>
 			<svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: "block", overflow: "visible", touchAction: "pan-y" }}
 				role="img" aria-label={label} onPointerMove={move} onPointerLeave={() => setAt(-1)}>
 				{ticks.map((v) => (
@@ -68,7 +96,9 @@ export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "C
 				{labels.map((m, i) => (
 					<g key={"l" + i}>
 						<line x1={x(i)} x2={x(i)} y1={pt} y2={h - pb} stroke="rgb(var(--line))" />
-						<text x={x(i)} y={h - 8} fontSize="11.5" textAnchor="middle" fill="rgb(var(--ink-2))">{m}</text>
+						{(n - 1 - i) % every === 0 ? (
+							<text x={x(i)} y={h - 8} fontSize="11.5" textAnchor="middle" fill="rgb(var(--ink-2))">{m}</text>
+						) : null}
 					</g>
 				))}
 				<rect x={at >= 0 ? x(at) - bw / 2 : pl - bw / 2} y={pt} height={h - pt - pb} width={bw} rx="8"
@@ -88,6 +118,9 @@ export function LineChart({ labels, series, min, max, fmt = (v) => v, label = "C
 				opacity: at >= 0 ? 1 : 0,
 				left: at >= 0 ? `${(x(at) / w) * 100}%` : 0,
 				top: `${(y(top) / h) * 100}%`,
+				/* Hung by the same share of itself as it is along the chart: centred in
+				   the middle, and never past either edge. */
+				transform: at >= 0 ? `translate(-${(x(at) / w) * 100}%, -118%)` : undefined,
 			}}>
 				{at >= 0 ? (
 					<>

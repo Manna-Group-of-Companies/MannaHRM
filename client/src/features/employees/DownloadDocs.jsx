@@ -219,7 +219,7 @@ export default function DownloadDocs({ onClose }) {
 					    the same job. */}
 					<p className="hint">
 						<Desk className="dllink" href={s.site && deskUrl(s.site, "File")}
-							title="Opens the File list on the ERPNext site, under whoever is logged in there.">
+							title="Opens the File list on the site, under whoever is logged in there.">
 							Open the File list on the site
 						</Desk>
 					</p>

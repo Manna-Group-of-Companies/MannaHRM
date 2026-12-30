@@ -74,13 +74,13 @@ export const SHW_STEPS = [
 export const SHW_KINDS = [
 	{ key: "time", label: "Time Based", state: "live",
 		blurb: "Employee need to come on fix working timings ?",
-		why: "This is what ERPNext's Shift Type *is*: a start, an end, and tolerances either side. "
+		why: "This is what the site's Shift Type *is*: a start, an end, and tolerances either side. "
 			+ "Everything on the next two steps lands in a field, which is true of this choice and of "
 			+ "no other on the list." },
 
 	{ key: "flexi", label: "Flexi Shift", state: "build",
 		blurb: "Employee need to complete defined hours (continously) during day but timing is not fixed ?",
-		why: "A duration with no window. ERPNext's shift is a window — `start_time` and `end_time` are "
+		why: "A duration with no window. The site's shift is a window — `start_time` and `end_time` are "
 			+ "required for the attendance job to mark anybody against it — so there is nowhere to put "
 			+ "\"eight hours, whenever\". Its working-hours thresholds decide half day and absent within "
 			+ "a shift; they do not replace the shift." },
@@ -88,7 +88,7 @@ export const SHW_KINDS = [
 	{ key: "capture", label: "Capture Work Hours", state: "part",
 		blurb: "Need to record employee's total hours worked during entire day, first punch consider IN "
 			+ "punch and second to be considered OUT punch ?",
-		why: "The closest of the three to something ERPNext can do, and it is a pair of settings rather "
+		why: "The closest of the three to something the site can do, and it is a pair of settings rather "
 			+ "than a kind of shift: `determine_check_in_and_check_out` reading alternating entries, and "
 			+ "`working_hours_calculation_based_on` set to first check-in and last check-out. Neither is "
 			+ "on this site's Shift Type model, so the shift still needs a window here." },
@@ -96,7 +96,7 @@ export const SHW_KINDS = [
 	{ key: "auto", label: "Autoshift", state: "build",
 		blurb: "Employee may come to any shift, system to auto decide the shift for the day based on "
 			+ "punch timings?",
-		why: "The shift is decided by the punch rather than by the roster. ERPNext does the opposite and "
+		why: "The shift is decided by the punch rather than by the roster. The site does the opposite and "
 			+ "does it on purpose: a punch is measured against the Shift Assignment that already names "
 			+ "the day, which is what makes an absence provable. There is no field for this because it "
 			+ "is the other half of a different design." },
@@ -111,7 +111,7 @@ export const SHW_KINDS = [
 export const SHW_TIMING = [
 	{ key: "hasbreak", label: "This shift contains break", kind: "check", state: "build",
 		blurb: "(if this shift does have defined break like lunch break then this option needs to be checked)",
-		why: "No break on ERPNext's Shift Type — not a field, not a child table. A lunch hour is "
+		why: "No break on the site's Shift Type — not a field, not a child table. A lunch hour is "
 			+ "deducted, if it is deducted at all, by whatever computes working hours, and this site does "
 			+ "not compute them. Ticking it is carried into the new document's remarks rather than "
 			+ "silently dropped." },
@@ -127,8 +127,8 @@ export const SHW_TIMING = [
 	{ key: "early", label: "But employee can come early by", kind: "mins", state: "live",
 		field: "begin_check_in_before_shift_start_time",
 		why: "`begin_check_in_before_shift_start_time` — how long before the start a punch still counts "
-			+ "as this shift's. Minutes. Factor HR's form opens on 0; this one opens on ERPNext's 60, "
-			+ "because on ERPNext 0 means a punch a minute before the start belongs to no shift, and "
+			+ "as this shift's. Minutes. Factor HR's form opens on 0; this one opens on the site's 60, "
+			+ "because on the site 0 means a punch a minute before the start belongs to no shift, and "
 			+ "the day of somebody who turned up early reads as absent." },
 
 	{ key: "late", label: "But employee can go late by", kind: "mins", state: "live",
@@ -156,12 +156,12 @@ export const SHW_GRACE = [
 export const SHW_GRACE_MODES = [
 	{ key: "all", label: "If grace time applicable to all employee which are falling under this shift",
 		state: "live",
-		why: "One grace for the shift, which is what ERPNext holds: the two grace fields are on the "
+		why: "One grace for the shift, which is what the site holds: the two grace fields are on the "
 			+ "Shift Type and apply to everybody assigned to it." },
 
 	{ key: "cat", label: "If grace time applicable by category", state: "build",
 		why: "Grace that differs by category — the same category master the shift list's own CATEGORY "
-			+ "COUNT column counts. ERPNext has one grace per shift and no way to vary it per person or "
+			+ "COUNT column counts. The site has one grace per shift and no way to vary it per person or "
 			+ "per group, so this choice has nowhere to land. It is offered because it is theirs, and "
 			+ "picking it says on the form what the site will actually do: apply the numbers above to "
 			+ "everybody, or nothing at all if they are left blank." },

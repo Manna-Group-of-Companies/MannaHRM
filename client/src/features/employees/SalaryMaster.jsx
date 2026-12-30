@@ -178,7 +178,7 @@ export default function SalaryMaster() {
 						    payroll pays somebody the wrong amount. Over there that shows up
 						    as a refused row rather than as a payslip. */}
 						<Desk href={s.site && deskImport(s.site)} label="Import"
-							title="Loads salary from a spreadsheet. Opens ERPNext's Data Import on the site — nothing is written until the preview there is accepted, and the structure this would load into does not exist yet.">
+							title="Loads salary from a spreadsheet. Opens the site's Data Import on the site — nothing is written until the preview there is accepted, and the structure this would load into does not exist yet.">
 							<svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none"
 								strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
 								<path d="M12 16V4M7 9l5-5 5 5M4 20h16" />

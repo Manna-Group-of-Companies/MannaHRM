@@ -135,7 +135,7 @@ function WorkPattern({ s }) {
 										<td className="act">
 											<Desk className="k-btn k-btn-line k-btn-sm" label={`Edit the assignment of ${r.employee_name || r.employee} on the site`}
 												href={s.site && deskUrl(s.site, "Shift Assignment", r.name)}
-												title="Open this assignment on the ERPNext site.">
+												title="Open this assignment on the site.">
 												<KitIcon name="edit" size={14} stroke={2} />
 											</Desk>
 										</td>
@@ -214,7 +214,7 @@ function ShiftPattern({ s }) {
 					{pattern ? (
 						<Desk className="k-btn k-btn-ink k-btn-sm" label="Roster on the site"
 							href={s.site && deskNew(s.site, "Shift Assignment")}
-							title="A dated Shift Assignment on the ERPNext site — what a punch is actually measured against.">
+							title="A dated Shift Assignment on the site — what a punch is actually measured against.">
 							<KitIcon name="plus" size={14} stroke={2} />Roster on the site
 						</Desk>
 					) : (
@@ -273,7 +273,7 @@ function ShiftPattern({ s }) {
 							    measured against. */}
 							<Desk className="k-btn k-btn-line k-btn-sm" label={`Delete ${r.name} on the site`}
 								href={s.site && deskUrl(s.site, "Shift Type", r.name)}
-								title="Open this Shift Type on the ERPNext site, where Menu → Delete removes it.">
+								title="Open this Shift Type on the site, where Menu → Delete removes it.">
 								<KitIcon name="trash" size={14} stroke={2} />
 							</Desk>
 						</div>

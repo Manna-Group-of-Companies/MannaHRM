@@ -75,7 +75,7 @@ export const CAT_GROUP_BY = [
 	["department", "Department", "department", ""],
 	["designation", "Designation", "designation", ""],
 	["gratuity", "Gratuity Applicable", "", "Gratuity Applicable is a category over there and a <b>rule</b> here: hrms carries gratuity as a Gratuity Rule plus a payroll component, and <code>Employee</code> has no such flag to group by. Nothing to section the report on until that rule is written."],
-	["lwf", "LWF Applicable", "", "LWF is a state levy, and ERPNext handles it as a salary component with a condition rather than as a flag on the person. There is no field on <code>Employee</code> to group by, and one group-wide deduction would be wrong for somebody the moment two companies sit in two states."],
+	["lwf", "LWF Applicable", "", "LWF is a state levy, and the site handles it as a salary component with a condition rather than as a flag on the person. There is no field on <code>Employee</code> to group by, and one group-wide deduction would be wrong for somebody the moment two companies sit in two states."],
 ];
 
 /** What Show Categories appends, in the order it appends them. The label on

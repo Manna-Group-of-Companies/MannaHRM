@@ -576,7 +576,7 @@ export default function AssignEntry() {
 					    goes there rather than opening a file box that could not finish the
 					    job. */}
 					<Desk href={s.site && deskImport(s.site)} label="Import"
-						title="Loads assignments from a spreadsheet. Opens ERPNext's Data Import on the site — nothing is written until the preview there is accepted.">
+						title="Loads assignments from a spreadsheet. Opens the site's Data Import on the site — nothing is written until the preview there is accepted.">
 						<Ic d="M12 16V4M7 9l5-5 5 5M4 20h16" />
 					</Desk>
 					<button className="embtn" aria-label="Refresh" title="Read the site again."
@@ -620,7 +620,7 @@ export default function AssignEntry() {
 										{s.moveTier === "full" ? dmy(h.issue?.transaction_date) : "not read"}
 									</td>
 									<td className="dead"
-										title="Nothing holds it. An ERPNext handover ends when a second movement brings the asset back, so there is no date set in advance to read.">
+										title="Nothing holds it. A handover ends when a second movement brings the asset back, so there is no date set in advance to read.">
 										—
 									</td>
 									<td>
@@ -629,7 +629,7 @@ export default function AssignEntry() {
 										</span>
 									</td>
 									<td className="dead"
-										title="Asset Movement has no remarks field. Frappe hangs Comments off the document instead, which is signed and dated rather than editable into agreement later.">
+										title="Asset Movement has no remarks field. The site hangs Comments off the document instead, which is signed and dated rather than editable into agreement later.">
 										—
 									</td>
 									<td className="act">
@@ -641,7 +641,7 @@ export default function AssignEntry() {
 										</button>
 										<Desk className="fhact on" label="Edit"
 											href={s.site && deskUrl(s.site, "Asset", a.name)}
-											title="Open this asset on the ERPNext site, where its custodian can be changed — which is what an assignment is over there.">
+											title="Open this asset on the site, where its custodian can be changed — which is what an assignment is over there.">
 											<Ic d="M4 20h4L20 8l-4-4L4 16Z" w={15} />
 										</Desk>
 									</td>

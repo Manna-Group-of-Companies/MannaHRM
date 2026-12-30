@@ -190,10 +190,10 @@ export default function BankSheet() {
 			)}
 			{msg && <Note className={msg.kind === "warn" ? "warn" : undefined}>{msg.text}</Note>}
 			{busy === "calc" && <Note>Working out {label}'s salary…</Note>}
-			{run === "queued" && <Note>hrms is making {label}'s salary slips. This page fills in as they arrive.</Note>}
+			{run === "queued" && <Note>The site is making {label}'s salary slips. This page fills in as they arrive.</Note>}
 			{step.why && <Note>{step.why}</Note>}
 			{run === "failed" && entry && site && (
-				<Note className="warn"><Desk href={deskUrl(site, "Payroll Entry", entry.name)} label="Open the run in Frappe">Open {entry.name} in Frappe</Desk></Note>
+				<Note className="warn">The run {entry.name} failed. Ask IT to look at it on the site.</Note>
 			)}
 			{ok && run === "final" && t.count > 0 && (
 				<Note>
@@ -207,7 +207,7 @@ export default function BankSheet() {
 				<Note className="warn">
 					{t.otherCount} {t.otherCount === 1 ? "person has" : "people have"} no bank account on their Employee record, so the bank
 					cannot be paid for them until it is added.{" "}
-					<Desk href={site && deskUrl(site, "Employee")} label="Employees in Frappe">Open Employees in Frappe</Desk>
+					<Desk href={site && deskUrl(site, "Employee")} label="Employees on the site">Open Employees on the site</Desk>
 				</Note>
 			)}
 			{ok && t.count > 0 && run === "slips" && !waiting && (

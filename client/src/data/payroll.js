@@ -66,7 +66,7 @@ export const FH_ADHOC_FILTERS = [
 export const FH_ADHOC_ROWS = [
   { head: "CTC Wise Input" },
   { desc: "GRATUITY AMOUNT MANUAL", map: "Gratuity",
-    why: "Gratuity is a statutory payment on leaving, not a monthly adhoc line. Frappe HR computes it "
+    why: "Gratuity is a statutory payment on leaving, not a monthly adhoc line. The site computes it "
        + "from a Gratuity Rule and the length of service; “manual” here says theirs does not." },
   { desc: "HEALTH INSURANCE CTC", map: "Salary Component",
     why: "Employer cost carried in the CTC rather than money that reaches a bank account — a "
@@ -310,7 +310,7 @@ export const PT_COLS = [
 	["State", false, null, "no state field on Employee — and the slab is chosen by it"],
 	["PT registration", false, null, "no enrolment or registration number is held anywhere on this site"],
 	["Gross for the month", false, null, "payroll not started, and no payroll doctype is readable"],
-	["Slab", false, null, "Frappe HR has the deduction mechanism and no slab master"],
+	["Slab", false, null, "The site has the deduction mechanism and no slab master"],
 	["PT deducted", false, null, "payroll not started"],
 ];
 
@@ -455,14 +455,14 @@ export const BONUS_COLS = [
     `what` is the doctype that would stand behind the stage here. */
 export const FH_FNF_TABS = [
   ["separation", "1", "Separation", "Employee Separation",
-   "Frappe HR ships <code>Employee Separation</code> — one document per leaver, raised from a template, "
+   "The site ships <code>Employee Separation</code> — one document per leaver, raised from a template, "
    + "carrying the exit activities as rows. It is the doctype that would hold this whole screen."],
   ["clearance", "2", "Exit Employees Clearance", "Employee Separation → activities",
    "Not a doctype of its own: the clearance list is the activity table inside "
    + "<code>Employee Separation</code>, one row per department that has to sign off. Which departments "
    + "sign off here, and in what order, is a policy answer nobody has given yet."],
   ["settlement", "3", "Final Settlement", "Full and Final Statement",
-   "Frappe HR ships <code>Full and Final Statement</code>, which gathers the payables and receivables, "
+   "The site ships <code>Full and Final Statement</code>, which gathers the payables and receivables, "
    + "and <code>Gratuity</code> beside it. Neither is installed on this site, so there is nothing "
    + "here for this screen to read."],
 ];
@@ -487,7 +487,7 @@ export const FH_FNF_STAGES = [
    + "this site to be in a state at all."],
   ["Clearance", "clr",
    "Green on every row of their capture. Nothing on this site holds an exit clearance: it would be the "
-   + "activity table inside Employee Separation, and Frappe HR is not installed."],
+   + "activity table inside Employee Separation, and the HR module is not installed."],
   ["FNF", "fnf",
    "Amber on every row of their capture — sixteen waiting, none processed. Marked unfinished here for a "
    + "different reason: no settlement can be processed on this site at all."],
@@ -501,15 +501,15 @@ export const FH_FNF_FIELDS = [
   ["DOJ", "<code>date_of_joining</code>", "live",
    "The one column filled on every row of their capture, and the one this page can fill too."],
   ["DOL", "<code>relieving_date</code>", "live",
-   "The field exists on ERPNext&rsquo;s <code>Employee</code> and is read here. Empty on every row of "
+   "The field exists on the site&rsquo;s <code>Employee</code> and is read here. Empty on every row of "
    + "their capture, which is a finding about their data rather than a gap on our side — a leaving "
    + "queue that does not record when anybody left."],
   ["EXP DOL", "<code>resignation_letter_date</code> + <code>notice_number_of_days</code>", "stock",
-   "<b>Computed here, not stored.</b> ERPNext holds the day notice was given and the length of the "
+   "<b>Computed here, not stored.</b> The site holds the day notice was given and the length of the "
    + "notice period; an expected last day is arithmetic on the two. Factor HR appears to hold it as a "
    + "field of its own — it is a column on their card — and it was empty on every row."],
   ["FNF Processed Datetime", "<code>Full and Final Statement</code>", "build",
-   "Nothing on this site can hold it. The doctype ships with Frappe HR, which is not installed, and no "
+   "Nothing on this site can hold it. The doctype ships with the HR module, which is not installed, and no "
    + "screen here reads a payroll doctype even once it is."],
 ];
 
@@ -575,7 +575,7 @@ export const SREG_OPTIONS = [
    "<b>This one writes.</b> It repairs a bank account number on the master as the register is "
    + "built — which is a payroll run editing employee records, and worth knowing before it is "
    + "switched on anywhere. This page only reads, so it cannot and should not. Corrections belong "
-   + "on the desk, where the version trail is."],
+   + "on the site, where the version trail is."],
 ];
 
 /** The register itself, in the column order Factor HR's own reads.
@@ -671,7 +671,7 @@ export const SP_TILES = [
     why: "Salary slips on the site for the month, draft or finalized, out of the run." },
   { k: "stopsal", label: "Stop salary", seen: "0",
     map: "",
-    why: "Their hold on somebody's whole salary. Frappe HR ships no such flag on Employee or on Salary "
+    why: "Their hold on somebody's whole salary. The site ships no such flag on Employee or on Salary "
        + "Slip — it is a custom field plus a rule in the run, and it does not exist here." },
   { k: "stoppay", label: "Stop payment", seen: "0",
     map: "",
@@ -772,7 +772,7 @@ export const BT_GROUPS = [
   ["bank", "Bank Details", [
     ["mode", "Salary Mode",
      "Live once the bank fields answer — <code>salary_mode</code> on <code>Employee</code>, which "
-     + "ERPNext ships holding Bank, Cash or Cheque. Anybody not on Bank is in no transfer file at "
+     + "The site ships holding Bank, Cash or Cheque. Anybody not on Bank is in no transfer file at "
      + "all, and is listed here so they are paid some other way rather than missed."],
     ["bankname", "Bank",
      "Live once the bank fields answer, and built from what the master actually holds rather than "
@@ -804,7 +804,7 @@ export const BT_ACTIONS = [
    + "empty. It is drawn empty rather than zero because a zero is a figure somebody can be paid."],
   ["file", "Generate Payment File", "⤓",
    "<b>Refused, and it would still be refused if payroll ran tomorrow.</b> Three things are missing "
-   + "at once: the amount (no readable slip), the IFSC (<b>no such field on ERPNext's Employee</b> "
+   + "at once: the amount (no readable slip), the IFSC (<b>no such field on the site's Employee</b> "
    + "— see the Bank pane of any profile), and the layout to write them in (no bank named, so no "
    + "format). There is a fourth: the debit side. Nothing here reads <code>Bank Account</code>, so "
    + "the account the money would leave cannot even be named. What this page can do "
@@ -812,7 +812,7 @@ export const BT_ACTIONS = [
   ["register", "Hold Salary Register", "\u{1F5CE}",
    "<b>Nothing on this site can hold a salary, so there is no register to open.</b> Factor HR holds "
    + "pay as a state on the payroll — Stop Salary and Stop Payment, two different holds, both on "
-   + "their Salary Process screen. Frappe HR ships neither: no flag on <code>Employee</code>, none "
+   + "their Salary Process screen. The site ships neither: no flag on <code>Employee</code>, none "
    + "on <code>Salary Slip</code>. It is a custom field plus a rule inside the run, and it has to "
    + "be built before anybody's pay can be held here at all."],
   ["preview", "Preview", "", ""],
@@ -833,11 +833,11 @@ export const BT_FILE_COLS = [
    "<code>bank_ac_no</code>, read on this page person by person. How many are missing one is the "
    + "single number here worth acting on long before payroll is ready"],
   ["IFSC / branch code", "Which branch of which bank", "build",
-   "<b>No field on ERPNext's Employee.</b> An Indian NEFT or RTGS line cannot be written without "
+   "<b>No field on the site's Employee.</b> An Indian NEFT or RTGS line cannot be written without "
    + "it. A custom field, and then 160 values that only Factor HR holds — so it is an export item "
    + "as much as a build item"],
   ["IBAN", "The UAE company's equivalent", "live",
-   "ERPNext's own field, and the one the Kerala companies do not use. The two are not alternatives "
+   "The site's own field, and the one the Kerala companies do not use. The two are not alternatives "
    + "on one file: they are two files, to two banks, in two formats"],
   ["Amount", "Net pay", "build",
    "<code>Salary Slip.net_pay</code>. Not readable, and never generated — see Show Amounts"],

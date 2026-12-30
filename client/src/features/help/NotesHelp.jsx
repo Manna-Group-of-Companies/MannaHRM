@@ -78,9 +78,8 @@ export function openDoc(s, n) {
 		navigate(page[0], page[1]);
 		return;
 	}
-	if (n.document_type && n.document_name && s.site) {
-		window.open(`${s.site}/app/${n.document_type.toLowerCase().replace(/ /g, "-")}/${encodeURIComponent(n.document_name)}`, "_blank", "noreferrer");
-	}
+	/* A record with no page here opens nothing: this dashboard never sends
+	   anybody to the site's own screens (30 December 2026, asked for by IT). */
 }
 
 /* ---------------------------------------------------- the top bar's bell --- */

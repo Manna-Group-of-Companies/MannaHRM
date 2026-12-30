@@ -442,7 +442,7 @@ export default function BankTransfer() {
 	return (
 		<>
 			<div className="fhscreen">
-				<div className="fhtitle">Bank Transfer</div>
+				<div className="pgtitle">Bank Transfer</div>
 
 				<div className="ddatabs" role="tablist" aria-label="Bank Transfer">
 					{BT_TABS.map((t) => (

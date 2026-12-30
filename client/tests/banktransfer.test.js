@@ -51,10 +51,10 @@ describe("which step Bank Transfer takes", () => {
 		expect(at({ state: "final", entry }).transfer).toBe(false);
 	});
 
-	it("leaves slips made on the desk, with no run behind them, to the desk", () => {
+	it("leaves slips with no run behind them to the site", () => {
 		const s = at({ state: "slips", entry: null });
 		expect(s.transfer).toBe(false);
-		expect(s.why).toMatch(/made on the desk/);
+		expect(s.why).toMatch(/made on the site/);
 	});
 
 	it("says a failed run failed, and takes no step on it", () => {

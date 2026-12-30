@@ -391,7 +391,7 @@ export const NOTES = {
 	"Change Employee Shift": "One person, one date, a different shift. hrms has `Shift Assignment` "
 		+ "for exactly this and nothing here uses it yet.",
 	"Manage Attendance Policy": "**The one that matters.** This is the attendance policy engine — "
-		+ "the roughly 30% of Factor HR that is not stock Frappe HR, and the part that decides what "
+		+ "the roughly 30% of Factor HR that is not standard, and the part that decides what "
 		+ "people are paid. See docs/FACTOHR.md.",
 	"Assign Attendance Policy": "Per employee or per category. Meaningless until the policy engine "
 		+ "above exists.",
@@ -413,13 +413,13 @@ export const NOTES = {
 		+ "data the site has, which makes it one of the cheapest items on this list.",
 	"Employees Directory": "A searchable list of everybody. Employee Master is that list with more "
 		+ "columns; whether a lighter directory is wanted is a question, not a gap.",
-	"Send Email Notification": "Frappe has the mail queue and the templates. What is missing is a "
+	"Send Email Notification": "The site has the mail queue and the templates. What is missing is a "
 		+ "decision about who may send to everybody.",
 	"Separation / Exit Clearance": "`Employee Separation` is stock hrms and unused on this site. "
 		+ "The clearance checklist is Factor HR's own and has no equivalent.",
 	"Loan Type": "The site's loan design makes the application the loan, so the type sits on it. "
 		+ "See docs/DOCTYPES.md.",
-	"Bank Master": "ERPNext has `Bank` and `Bank Account` as stock doctypes.",
+	"Bank Master": "The site has `Bank` and `Bank Account` as stock doctypes.",
 	"Calendar": "Built here against `Holiday List`.",
-	"Financial Year": "ERPNext's `Fiscal Year`, stock, already on the site.",
+	"Financial Year": "The site's `Fiscal Year`, stock, already on the site.",
 };

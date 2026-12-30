@@ -250,7 +250,7 @@ const TABS = {
 	payroll: [["overview", "Payroll"], ["setup", "Salary Setup"], ...managedTabs("payroll"), ["increments", "Increments"], ["advances", "Advances & Loans"], ["slips", "Payslips"],
 		["transfer", "Bank Transfer"], ["adhoc", "Adhoc Payments/Deductions"], ["process", "Salary Process"],
 		["sheet", "Salary Sheet"], ["payslip", "Salary Payslip"], ["register", "Salary Register"],
-		["bank", "Bank Transfer"], ["frappe", "Frappe Payroll"], ["fnf", "Final Settlement"],
+		["bank", "Bank Transfer"], ["frappe", "Payroll Records"], ["fnf", "Final Settlement"],
 		["itdec", "IT Declarations"], ["bonus", "Bonus Working Report"], ["ptax", "Prof. Tax Statement"], ["all", "All"]],
 	/* Captured 29 Aug 2026, the menu and nothing else. None of the four pages
 	   under it has been opened, and no doctype on this site can hold a loan, so

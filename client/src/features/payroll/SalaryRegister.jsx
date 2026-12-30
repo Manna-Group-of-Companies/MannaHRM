@@ -163,7 +163,7 @@ function SregForm({ s }) {
 
 	return (
 		<div className="fhscreen ddaform">
-			<div className="fhtitle">Salary Register</div>
+			<div className="pgtitle">Salary Register</div>
 
 			{/* Their tabs and their two buttons on one line, which is where their form
 			    puts them — the other reports carry the same two on the bar below. */}
@@ -209,7 +209,7 @@ function SregForm({ s }) {
 							</button>
 							<Desk href={s.site && deskNew(s.site, "Auto Email Report")} className=""
 								label="Create Schedule Report"
-								title="ERPNext's Auto Email Report — a query or report, a frequency, and who it goes to. It runs on the site's scheduler, which is the only clock that keeps time when this browser is closed.">
+								title="The site's Auto Email Report — a query or report, a frequency, and who it goes to. It runs on the site's scheduler, which is the only clock that keeps time when this browser is closed.">
 								Create Schedule Report
 							</Desk>
 							<Desk href={s.site && deskUrl(s.site, "Auto Email Report")} className=""
@@ -257,7 +257,7 @@ function SregForm({ s }) {
 								</span>
 								<Desk className="embtn ic" href={s.site && deskImport(s.site)}
 									label="Import employees from Excel"
-									title="Import Employees from Excel. Opens ERPNext's Data Import on the site, which previews the file before it writes — this dashboard has no importer of its own.">
+									title="Import Employees from Excel. Opens the site's Data Import on the site, which previews the file before it writes — this dashboard has no importer of its own.">
 									<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none"
 										strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
 										<path d="M12 16V4M7 9l5-5 5 5M4 20h16" />

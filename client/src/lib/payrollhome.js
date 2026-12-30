@@ -70,7 +70,7 @@ export function homeSteps({ setup, extras, pay, people, end }) {
 			: drafts.length
 				? {
 					state: "warn", count: live.length, drafts: drafts.length,
-					text: `${plural(drafts.length, "item is", "items are")} still a draft. Frappe takes nothing from pay until it is submitted.`,
+					text: `${plural(drafts.length, "item is", "items are")} still a draft. The site takes nothing from pay until it is submitted.`,
 				}
 				: { state: "done", text: `${plural(live.length, "item", "items")} added and submitted.`, drafts: 0, count: live.length };
 	}
@@ -83,7 +83,7 @@ export function homeSteps({ setup, extras, pay, people, end }) {
 	if (!ok) runStep = { state: "unknown", text: pay && pay.state === "error" ? pay.err : "Reading the month…" };
 	else if (run === "none") runStep = { state: "todo", text: "Salary has not been run for this month yet." };
 	else if (run === "draft") runStep = { state: "todo", text: "The people are picked. Create the salary slips to continue." };
-	else if (run === "queued") runStep = { state: "wait", text: "Frappe is making the salary slips. Refresh in a minute." };
+	else if (run === "queued") runStep = { state: "wait", text: "The site is making the salary slips. Refresh in a minute." };
 	else if (run === "failed") {
 		const why = failReason(entry);
 		runStep = { state: "warn", text: why ? `The salary slips could not be made: ${why}` : "The salary slips could not be made, and the site gave no reason. Try again." };

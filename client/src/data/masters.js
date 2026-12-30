@@ -103,12 +103,12 @@ export const CAL_OFF = "Week Off";
 /** Why their label is four words and ours is two. On the legend, where somebody
     comparing the two screens will be looking. */
 export const CAL_PAID_WHY = "Factor HR's bar reads “Week Off Full Paid Day”. The pay half is dropped "
-	+ "here rather than copied: nothing on an ERPNext Holiday, Holiday List or Employee records how a "
+	+ "here rather than copied: nothing on a Holiday, Holiday List or Employee records how a "
 	+ "non-working day is paid, so a bar claiming it would be this dashboard inventing a pay treatment. "
 	+ "The day type is derivable and is what is drawn.";
 
 /** What a day with nothing in the list means, on the working-day bar itself. */
-export const CAL_WORK_WHY = "Not a record — a day this holiday list does not mention. ERPNext holds holidays "
+export const CAL_WORK_WHY = "Not a record — a day this holiday list does not mention. The site holds holidays "
 	+ "and says nothing about working days, so this bar is the absence of a holiday drawn as a fact, which "
 	+ "is exactly what it is.";
 
@@ -128,11 +128,11 @@ export const CAL_DT = "Holiday List";
    open, and they stay disabled. */
 export const CAL_TOOLS = [
   {k: "new", label: "New", ico: "＋", needsList: false,
-   tip: "Create a holiday list on the ERPNext site — this page only reads. Opens in a new tab."},
+   tip: "Create a holiday list on the site — this page only reads. Opens in a new tab."},
   {k: "edit", label: "Edit", ico: "✎", needsList: true,
-   tip: "Open this holiday list on the ERPNext site. Editing it changes who is expected at the gate, so it is a write and it belongs there. Opens in a new tab."},
+   tip: "Open this holiday list on the site. Editing it changes who is expected at the gate, so it is a write and it belongs there. Opens in a new tab."},
   {k: "delete", label: "Delete", ico: "⊘", needsList: true,
-   tip: "Open this holiday list on the ERPNext site, where Menu → Delete removes it. Deleting one leaves everybody on it with no weekly off, so it is deliberately two steps rather than one click here."},
+   tip: "Open this holiday list on the site, where Menu → Delete removes it. Deleting one leaves everybody on it with no weekly off, so it is deliberately two steps rather than one click here."},
 ];
 
 export const CTC_UNITS = ["Yearly","Monthly","Daily"];
@@ -144,14 +144,14 @@ export const CTC_BY = [["","(none)"],["company","Company"],["department","Depart
    rather than as a footnote, so the answer arrives where the question was
    asked. */
 export const CTC_WHY = {
-  incr: "With Increment History needs a dated salary revision per person. ERPNext keeps that in Salary Structure Assignment rows over time and our site has none, so there is no history to show — today's number is the only number.",
+  incr: "With Increment History needs a dated salary revision per person. The site keeps that in Salary Structure Assignment rows over time and our site has none, so there is no history to show — today's number is the only number.",
   attdays: "Based on Attendance Days needs generated Attendance, and there are 0 rows. It also needs the divisor — 26 days, calendar days, or working days — which is an attendance policy nobody has stated. That divisor is the difference between two payslips.",
   hidegroup: "Hide Wage Type Group hides the earning-head grouping in Factor HR's output. There is nothing to hide here: no earning heads have been loaded at all, which is the ask behind E1.",
-  catcode: "Show Category Code In Place Of Description swaps a category's name for its code. Their Category Type master carries both — Department is code P001 — and ours carries only the name: ERPNext's Department, Designation and Branch are named documents with no separate code field. So there is no code to show in place of anything, and adding one is a Custom Field per master.",
+  catcode: "Show Category Code In Place Of Description swaps a category's name for its code. Their Category Type master carries both — Department is code P001 — and ours carries only the name: the site's Department, Designation and Branch are named documents with no separate code field. So there is no code to show in place of anything, and adding one is a Custom Field per master.",
   grouptotal: "Display Group Wise Total needs the grouping to exist before it can be totalled. Filter By above does group the output, and the total it would print is the sum of one number per person — which is the CTC already on the record, and blank on most of them.",
   qual: "Show Qualification reads the education rows on the record, which live in a child table. A list call cannot reach a child table, so this needs one document read per person — 161 requests to print one column. Worth doing for a filtered handful; not for everybody.",
   exp: "Show Experience is the same child table problem as Qualification, one table along: past employment sits in its own rows on the record. There is a second gap behind it — nothing on our side computes years of service into a number, and whether that means service here or total career is a question their column does not answer.",
-  rating: "Show Rating has nothing behind it at all. Factor HR carries an appraisal rating per person — see the CTC Rating Data Import above, which is how it gets loaded — and ERPNext keeps appraisals in hrms, which was installed on this site only recently and holds no Appraisal rows. So this column would be empty for all 161 people.",
+  rating: "Show Rating has nothing behind it at all. Factor HR carries an appraisal rating per person — see the CTC Rating Data Import above, which is how it gets loaded — and the site keeps appraisals in hrms, which was installed on this site only recently and holds no Appraisal rows. So this column would be empty for all 161 people.",
 };
 
 /* The five boxes under More options, photographed expanded on 31 August 2026.
@@ -186,7 +186,7 @@ export const CTC_RATING_MENU = [
    + "pay somebody the wrong amount without anybody noticing. Every write here goes in as you and under "
    + "your own roles, which is exactly why this one is not offered: a file picker that rewrites a pay "
    + "field on hundreds of records has no preview, no per-row refusal and nothing to read back. "
-   + "ERPNext&rsquo;s own Data Import has all three, and <code>ctc</code> wants a rule on the site in "
+   + "The site&rsquo;s own Data Import has all three, and <code>ctc</code> wants a rule on the site in "
    + "front of it either way."],
   ["template", "⬇", "Download Rating Upload Template",
    "The columns are ours rather than theirs: Factor HR's own template has never been seen, so this is "
@@ -238,13 +238,13 @@ export const CTC_RATING_MENU = [
     worth drawing. */
 export const IMPORT_MENU = [
 	["import", "up", "Data import from file",
-		"ERPNext's Data Import: a spreadsheet in, master records out, with a preview and an error report "
+		"The site's Data Import: a spreadsheet in, master records out, with a preview and an error report "
 		+ "of its own. It writes on the site, under the site's validation — which is where a bulk write "
 		+ "belongs, and why a screen with no reader of its own sends you there rather than pretending "
 		+ "to do it in a browser tab."],
 	["template", "down", "Download template",
 		"The columns Data Import wants, with what the site already holds already in them — so a new value "
-		+ "is a row added at the bottom rather than a list retyped. The ID column is Frappe's own: rows "
+		+ "is a row added at the bottom rather than a list retyped. The ID column is the site's own: rows "
 		+ "carrying one are what an Update Existing Records import matches on, and a row with it left "
 		+ "blank is a new record."],
 ];
@@ -254,7 +254,7 @@ export const IMPORT_MENU = [
     written for the link — see `ImportMenu`'s `importWhy`. */
 export const CAT_IMPORT_WHY = "Reads a CSV here and says what every row would do before anything is "
 	+ "written: which values are new, which the site already holds, and which cannot be written from "
-	+ "this side at all. Only the new ones are created, as you, under your own roles. ERPNext's own "
+	+ "this side at all. Only the new ones are created, as you, under your own roles. The site's own "
 	+ "Data Import is one click further on, on the dialog's footer, and is still the way to update "
 	+ "something that already exists.";
 
@@ -263,7 +263,7 @@ export const CAT_IMPORT_WHY = "Reads a CSV here and says what every row would do
     difference between the two — so the reason is one string. */
 export const CAT_TEMPLATE_WHY = "The values the site already holds, in the columns the import above "
 	+ "reads — so a new value is a row added at the bottom rather than a list retyped. The ID column is "
-	+ "Frappe's own: a row carrying one is a record that already exists and is skipped, and a row with "
+	+ "The site's own: a row carrying one is a record that already exists and is skipped, and a row with "
 	+ "it left blank is the new one.";
 
 /* ---------------------------------------------------------------------------
@@ -767,7 +767,7 @@ export const CAL_NEW_BLANK = () => ({
 
 export const CAL_NEW_WHY = "Factor HR's create screen: name the calendar, then give days a status on an "
 	+ "empty month. `Holiday List` is not creatable through this API — it decides who is expected at the "
-	+ "gate — so Save writes the file ERPNext's Data Import loads, and that wizard previews every row "
+	+ "gate — so Save writes the file the site's Data Import loads, and that wizard previews every row "
 	+ "before it writes.";
 
 export const CAL_EDIT_WHY = "Opens this calendar's real days on the same grid the New screen uses — click a "
@@ -792,7 +792,7 @@ export const CAL_EDIT_ID = "ID";
 
 export const CAL_EDIT_SAVE_WHY = "Writes this calendar's days as a Data Import file, with the ID column so "
 	+ "an Update Existing Records run finds the calendar rather than making a second one. **Check the "
-	+ "preview before it writes:** Frappe matches child rows by a row id this API does not read, so these "
+	+ "preview before it writes:** the site matches child rows by a row id this API does not read, so these "
 	+ "days arrive as additions to the ones already on the list rather than as a replacement of them.";
 
 
@@ -811,9 +811,9 @@ export const CAL_EDIT_SAVE_WHY = "Writes this calendar's days as a Data Import f
    read, so Data Import's preview is where a round trip gets checked.
    --------------------------------------------------------------------------- */
 
-export const CAL_TEMPLATE_WHY = "The days this calendar carries, in the columns ERPNext's Data Import "
+export const CAL_TEMPLATE_WHY = "The days this calendar carries, in the columns the site's Data Import "
 	+ "wants and with the ID column so a loaded file updates this calendar rather than making another. "
-	+ "Add a day as a row at the bottom. Check the preview: Frappe matches child rows by a row id this "
+	+ "Add a day as a row at the bottom. Check the preview: the site matches child rows by a row id this "
 	+ "API does not read, so rows arrive as additions to the days already on the list.";
 
 export const CAL_TEMPLATE_DEAD = "There is no calendar on this site to write a template for. A template "

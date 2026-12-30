@@ -153,7 +153,7 @@ export function planOldLoans(table, ctx) {
 		const clash = existing.find((x) => x.employee === p.name && x.salary_component === component
 			&& Number(x.docstatus) < 2 && String(x.payroll_date || "").slice(0, 7) >= from);
 		if (clash) {
-			bad(`already has ${kind} instalments from ${String(clash.payroll_date).slice(0, 7)} — cancel them in Frappe first, or this would take it twice`);
+			bad(`already has ${kind} instalments from ${String(clash.payroll_date).slice(0, 7)} — cancel them on the site first, or this would take it twice`);
 			continue;
 		}
 

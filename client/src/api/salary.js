@@ -76,7 +76,7 @@ export async function saveRevision(emp, draft, say = () => {}) {
 		throw new Error(
 			"Nothing to save: no wage type has an amount against it."
 			+ (plan.skipped.length
-				? " The figures typed are all totals, which hrms derives rather than stores."
+				? " The figures typed are all totals, which the site derives rather than stores."
 				: ""),
 		);
 	}

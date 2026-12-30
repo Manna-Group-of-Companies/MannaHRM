@@ -296,7 +296,7 @@ export default function ImportOnboarding() {
 					<h3>Import employee(s) from onboarding</h3>
 					<span className={"cov " + (s.candState === "ok" ? (full ? "live" : "part") : "part")}>
 						{s.candState === "ok"
-							? (full ? "Their screen, our queue" : "ERPNext's fields only")
+							? (full ? "Their screen, our queue" : "The site's fields only")
 							: s.candState === "error" ? "Not read" : "Reading…"}
 					</span>
 					<span className="n">
@@ -433,8 +433,8 @@ export default function ImportOnboarding() {
 													? deskUrl(s.site, "Employee", c.employee)
 													: deskUrl(s.site, "Employee Onboarding", c.name))}
 												title={c.employee
-													? `Open ${c.employee} — the employee this candidate became — on the ERPNext site.`
-													: "Open this onboarding record on the ERPNext site."}>
+													? `Open ${c.employee} — the employee this candidate became — on the site.`
+													: "Open this onboarding record on the site."}>
 												<Ic d={ONB_ICON.out} />
 											</Desk>
 										</span>

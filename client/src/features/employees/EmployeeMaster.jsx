@@ -9,8 +9,6 @@ import { OFFICE_FIELD, isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails, scoped, uniq } from "@/lib/scope";
 import { fmt, tidyDept, todayIso } from "@/lib/format";
 import EmployeeCard from "@/components/EmployeeCard";
-import { NO_SITE } from "@/components/ui";
-import { deskImport, deskUrl } from "@/lib/desk";
 import { ONB_BLANK } from "@/data/candidates";
 import { openEmployee } from "@/features/employees/openEmployee";
 import ExportEmployees from "@/features/employees/ExportEmployees";
@@ -66,18 +64,11 @@ export function masterRows(s) {
 
 /** One entry on the Add New Employee caret's list.
 
-    An anchor when there is somewhere on the site to send it and a disabled
-    button when there is not — the same bargain `Desk` makes, drawn inside a
-    menu rather than as a control of its own. The reason is on the item either
-    way, because "Picture Import is greyed out" is a question somebody will ask
+    A page here, or a disabled button when there is none. The reason is on the
+    item either way, because "Picture Import is greyed out" is a question somebody will ask
     once and should be able to answer by hovering. */
-function ImportItem({ row, site, onPick, onGo }) {
+function ImportItem({ row, onPick, onGo }) {
 	const [label, ico, target, why] = row;
-	const href = !target ? "" : target === "import" ? deskImport(site) : deskUrl(site, "Holiday List");
-	/* Three states, not two. No target at all is a thing this site cannot do; a
-	   target with no site yet is a link that will work in a moment. Saying the
-	   first when it is the second sends somebody looking for a missing feature. */
-	const dead = !target ? why : !site ? NO_SITE : "";
 
 	const glyph = (
 		<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none"
@@ -101,22 +92,11 @@ function ImportItem({ row, site, onPick, onGo }) {
 		);
 	}
 
-	if (dead) {
-		return (
-			<button role="menuitem" disabled title={dead}>
-				{glyph}
-				{label}
-			</button>
-		);
-	}
 	return (
-		<a role="menuitem" href={href} target="_blank" rel="noreferrer" title={why}
-			/* The document handler leaves anything inside `.empdrop` alone, so a
-			   menu that does not close itself here stays open behind the new tab. */
-			onClick={onPick}>
+		<button role="menuitem" disabled title={why}>
 			{glyph}
 			{label}
-		</a>
+		</button>
 	);
 }
 
@@ -137,7 +117,7 @@ function ImportItem({ row, site, onPick, onGo }) {
 
     The last of those has a fourth state the others do not: nothing to write. A
     file of headers and no rows is not an empty answer, it is a confusing one. */
-function MoreItem({ row, site, empty, onPick, onExport, onGo }) {
+function MoreItem({ row, empty, onPick, onExport, onGo }) {
 	const [label, ico, dt, why, page] = row;
 
 	const glyph = (
@@ -178,25 +158,6 @@ function MoreItem({ row, site, empty, onPick, onExport, onGo }) {
 			</button>
 		);
 	}
-
-	if (!site) {
-		return (
-			<button role="menuitem" disabled title={NO_SITE}>
-				{glyph}
-				{label}
-			</button>
-		);
-	}
-
-	return (
-		<a role="menuitem" href={deskUrl(site, dt)} target="_blank" rel="noreferrer" title={why}
-			/* Same as the import list: `.empdrop` is exempt from the document
-			   handler, so the menu has to close itself on the way out. */
-			onClick={onPick}>
-			{glyph}
-			{label}
-		</a>
-	);
 }
 
 /* The drawer's groups, in the reference's order with ours added: what each
@@ -457,7 +418,7 @@ export default function EmployeeMaster() {
 					</button>
 					<div className="emmenu end" role="menu" aria-label="Import employees" hidden={!s.empnew}>
 						{EMP_IMPORTS.map((row) => (
-							<ImportItem key={row[0]} row={row} site={s.site}
+							<ImportItem key={row[0]} row={row}
 								onPick={() => set({ empnew: false })}
 								onGo={(pg) => go({ section: "employees", subtab: pg })} />
 						))}
@@ -471,7 +432,7 @@ export default function EmployeeMaster() {
 					</button>
 					<div className="emmenu end" role="menu" aria-label="More employee actions" hidden={!s.empmore}>
 						{EMP_MORE.filter((row) => !readOnly || !row[2]).map((row) => (
-							<MoreItem key={row[0]} row={row} site={s.site} empty={!all.length}
+							<MoreItem key={row[0]} row={row} empty={!all.length}
 								onPick={() => set({ empmore: false })}
 								onExport={exportNow}
 								onGo={(pg) => go({ section: "employees", subtab: pg, onb: ONB_BLANK() })} />

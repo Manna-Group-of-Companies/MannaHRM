@@ -52,7 +52,7 @@ export const ONB_CELLS = [
 ];
 
 /** What a cell of a column the read did not carry says, on the cell itself. */
-export const NOT_READ = "This column is not on ERPNext's own Employee Onboarding — it is one of the four "
+export const NOT_READ = "This column is not on the site's own Employee Onboarding — it is one of the four "
 	+ "this site adds. The site refused the longer field list, so nothing is claimed here: an empty cell "
 	+ "would be indistinguishable from a candidate nobody has filled in.";
 

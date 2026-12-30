@@ -451,7 +451,7 @@ export default function Dashboard({ company, embedded = false }) {
 							<div className="wishtabs">
 								<span><b>{fmt(birthdays.length)}</b> Birthdays</span>
 								<span><b>{fmt(anniversaries.length)}</b> Work</span>
-								<span className="off" title="ERPNext's Employee has no wedding date under any name.">
+								<span className="off" title="The site's Employee has no wedding date under any name.">
 									<b>—</b> Marriage
 								</span>
 							</div>

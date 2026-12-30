@@ -195,7 +195,7 @@ function DecideDialog({ close }) {
 									<>
 										Submits this application on the site as <b>Approved</b>, as you. The site checks the
 										balance and any overlapping leave, books the days against the balance, and marks them
-										On Leave in attendance. Undoing it is a cancel on the desk.
+										On Leave in attendance. Undoing it is a cancel on the site.
 									</>
 								) : (
 									<>Submits it as <b>Rejected</b>. No leave is booked. The note below goes on its comments.</>

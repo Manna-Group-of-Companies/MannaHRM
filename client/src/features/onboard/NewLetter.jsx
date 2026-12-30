@@ -329,15 +329,6 @@ export default function NewLetter({ onCancel }) {
 						</Gap>
 					</div>
 				)}
-
-				{done && !s.site && (
-					<div className="mt-[.6rem]">
-						<Gap>
-							The letter is written and on the register; only <b>Open on the site</b> has nowhere to
-							go, because the server has not named a desk and <b>DESK_URL</b> is unset.
-						</Gap>
-					</div>
-				)}
 			</div>
 		</div>
 	);

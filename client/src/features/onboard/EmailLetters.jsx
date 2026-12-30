@@ -140,7 +140,7 @@ export default function EmailLetters({ onClose }) {
 							<div>
 								<label className="bulklab" htmlFor="em-to">To Email Address</label>
 								<select id="em-to" className="dectl" value={to}
-									title="Their dropdown picks a field rather than an address: CompanyEmail means each person's own company email. All three are on ERPNext's Employee."
+									title="Their dropdown picks a field rather than an address: CompanyEmail means each person's own company email. All three are on the site's Employee."
 									onChange={(e) => setTo(e.target.value)}>
 									{ADDRESS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
 								</select>

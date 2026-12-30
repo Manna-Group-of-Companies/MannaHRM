@@ -157,7 +157,7 @@ function SrForm({ s }) {
 		if (k === "schedule") {
 			openScheduler("stat");
 			return set({
-				srMsg: "<b>The schedule is created on the site.</b> Frappe’s <em>Auto Email Report</em> sends "
+				srMsg: "<b>The schedule is created on the site.</b> The site’s <em>Auto Email Report</em> sends "
 					+ "a saved report on a cron to a list of people, which is exactly what this dialog fills "
 					+ "in — and it still needs the one thing this page cannot supply: an outgoing mail account "
 					+ "on the bench. Worth knowing the day somebody asks who receives the PF return each month.",
@@ -165,7 +165,7 @@ function SrForm({ s }) {
 		}
 		if (k === "background") {
 			set({
-				srMsg: "There is no queue behind this page. In ERPNext a long report is enqueued and mailed "
+				srMsg: "There is no queue behind this page. On the site a long report is enqueued and mailed "
 					+ "when it finishes; here it is computed in the browser from records already loaded, so "
 					+ "Generate is instant and this button has nothing to hand off to.",
 			});

@@ -146,7 +146,7 @@ export function plan(total, live, text) {
 	const theirs = live.filter((a) => !isAuto(a.reason)).map((a) => a.name);
 	const ours = live.filter((a) => isAuto(a.reason));
 	if (theirs.length) {
-		return { cancel: [], create: null, blocked: `${theirs.join(", ")} already adjusts this allocation, and hrms allows one.` };
+		return { cancel: [], create: null, blocked: `${theirs.join(", ")} already adjusts this allocation, and the site allows one.` };
 	}
 	const have = ours.reduce((n, a) => n + Number(a.leaves || 0), 0);
 	const sameText = text == null || !ours.length || String(ours[0].reason || "").trim() === text.trim();

@@ -48,7 +48,7 @@ export function leaveDoc(f, emp, today) {
 	   leave rounded up by half a day without their knowing. */
 	if (fromHalf && tillHalf) {
 		return {
-			refuse: "Half a day at both ends needs two <code>half_day_date</code> values, and Frappe HR's "
+			refuse: "Half a day at both ends needs two <code>half_day_date</code> values, and the site's "
 				+ "Leave Application has one. Raise it as two applications, or make one end a full day.",
 		};
 	}

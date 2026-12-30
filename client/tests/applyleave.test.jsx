@@ -175,7 +175,7 @@ describe("the page", () => {
 		expect(view.container.textContent).toMatch(/Needs a leave type\. Nothing has been sent\./);
 	});
 
-	it("no_allocation_points_at_give_monthly_leave_and_links_the_desk_to_allocate", async () => {
+	it("no_allocation_points_at_give_monthly_leave_and_never_out_of_the_dashboard", async () => {
 		creates = () => Promise.reject(new Error("Application period cannot be outside leave allocation period"));
 		patch("apply", FORM);
 		const view = draw();
@@ -184,9 +184,7 @@ describe("the page", () => {
 		expect(text).toMatch(/the site refused it: Application period cannot be outside leave allocation period/);
 		expect(text).toMatch(/Press Give monthly leave/);
 		expect(text).toMatch(/Nothing has been written/);
-		const link = view.getByRole("link", { name: "allocate it on the desk" });
-		expect(link.getAttribute("href")).toBe(
-			"https://erp.example.invalid/app/leave-allocation/new?employee=HR-EMP-00002&leave_type=Casual+Leave");
+		expect(view.container.querySelector('a[href*="/app/"]')).toBeNull();
 		expect(getState().approvals.leave.map((r) => r.name)).not.toContain("HR-LAP-2026-00001");
 	});
 

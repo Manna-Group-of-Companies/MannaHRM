@@ -160,7 +160,7 @@ export async function salarySheetWorkbook(sheet, opts) {
 
 	ws.addRow([]).height = 6;
 	band(
-		"Gross Salary, Total Deductions and Net Pay are the figures on each Frappe HR salary slip. "
+		"Gross Salary, Total Deductions and Net Pay are the figures on each salary slip. "
 		+ "Columns tinted green are leave encashment; columns tinted orange are advance and loan instalments recovered this month. "
 		+ `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`,
 		{ size: 8, italic: true, color: MUTED, height: 28 },

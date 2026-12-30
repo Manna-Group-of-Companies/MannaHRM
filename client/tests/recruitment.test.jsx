@@ -138,7 +138,7 @@ describe("resumes for an open seat", () => {
 		const view = await panel();
 		expect(view.container.textContent).toContain("replacing Ravi Varma");
 		const rows = [...view.container.querySelectorAll("table.rlist tbody tr")];
-		expect(rows.map((r) => r.children[1].querySelector("a").textContent)).toEqual(["High Scorer", "Low Scorer"]);
+		expect(rows.map((r) => r.children[1].querySelector("b").textContent)).toEqual(["High Scorer", "Low Scorer"]);
 		expect(rows[0].textContent).toContain("9.3/10");
 	});
 

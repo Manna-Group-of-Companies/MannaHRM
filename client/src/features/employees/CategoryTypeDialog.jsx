@@ -257,7 +257,7 @@ export default function CategoryTypeDialog({ onClose }) {
 								    Edit: on the read-only form it would be a claim about a
 								    field that does not exist. */}
 								{!view && r.key === "code" && fieldnameFor(f.code) ? (
-									<span className="hint mono" title="What Frappe would store it as.">
+									<span className="hint mono" title="What the site would store it as.">
 										{fieldnameFor(f.code)}
 									</span>
 								) : null}
@@ -365,7 +365,7 @@ export default function CategoryTypeDialog({ onClose }) {
 				</button>
 			) : (
 				<Desk className="btn tpl" href={href}
-					title="Opens Frappe's Customize Form for Employee on the site, where a field's label, prompt, mandatory, hidden and filter properties are set.">
+					title="Opens the site's Customize Form for Employee on the site, where a field's label, prompt, mandatory, hidden and filter properties are set.">
 					Save
 				</Desk>
 			)}

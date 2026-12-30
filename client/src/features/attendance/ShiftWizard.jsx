@@ -210,14 +210,14 @@ export default function ShiftWizard({ onClose }) {
 					    changing it is Frappe's rename, not a save. */}
 					<input id="shw_name" value={f.name} readOnly={w.ours === true}
 						title={w.ours === true
-							? "The name is this shift's id. Renaming it is done on the ERPNext site, where every assignment that names it is renamed with it."
+							? "The name is this shift's id. Renaming it is done on the site, where every assignment that names it is renamed with it."
 							: "Shift Type is named by exactly what is typed here."}
 						onChange={(e) => setF({ name: e.target.value })} />
 				</div>
 				{/* Their tick, top right. It has no field, and their own list shows the
 				    column blank on every row — so it is drawn where they draw it and
 				    answered on the panel below rather than quietly ignored. */}
-				<label className="schoff" title={dropped[0] || "No such field on ERPNext's Shift Type."}>
+				<label className="schoff" title={dropped[0] || "No such field on the site's Shift Type."}>
 					<input type="checkbox" checked={f.isdefault}
 						onChange={(e) => setF({ isdefault: e.target.checked })} />
 					Is Default
@@ -349,8 +349,8 @@ export default function ShiftWizard({ onClose }) {
 						<button className="btn tpl" onClick={() => void save()}
 							disabled={Boolean(missing) || w.busy || w.state === "loading"}
 							title={missing || (w.ours === true
-								? "Changes this Shift Type on the ERPNext site — only the boxes that were changed."
-								: "Creates this Shift Type on the ERPNext site, as you, under the site's own validation.")}>
+								? "Changes this Shift Type on the site — only the boxes that were changed."
+								: "Creates this Shift Type on the site, as you, under the site's own validation.")}>
 							{w.busy ? "Saving…" : "Save"}
 						</button>
 						<button className="btn ghost" disabled={w.busy}

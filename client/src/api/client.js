@@ -1,3 +1,4 @@
+import { plainName } from "@/lib/sitename";
 import axios from "axios";
 
 /* ---------------------------------------------------------------------------
@@ -84,7 +85,7 @@ function reason(e) {
 	if (typeof d.message === "string" && d.message) msgs.push(d.message);
 	if (!msgs.length && typeof d.exception === "string") msgs.push(d.exception.trim().split("\n").pop());
 	if (!msgs.length && d.exc_type) msgs.push(String(d.exc_type));
-	return msgs.join(" ").replace(/<[^>]+>/g, "") || e?.message || String(e);
+	return plainName(msgs.join(" ").replace(/<[^>]+>/g, "") || e?.message || String(e));
 }
 
 /* ---------------------------------------------------------------------------

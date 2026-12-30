@@ -30,16 +30,16 @@ describe("opening a notification", () => {
 		expect(s.openRecord).toEqual({ doctype: page[3], name: "X-0001" });
 	});
 
-	it("sends a managed doctype whose page is hidden to the desk rather than to a page that is not there", () => {
+	it("opens nothing for a managed doctype whose page is hidden, and never leaves the dashboard", () => {
 		const hidden = MANAGED.find((m) => isHidden(m[0], m[1]));
 		if (!hidden) return;
 		act(() => openDoc({ ...getState(), site: "https://x.example" }, { document_type: hidden[3], document_name: "X-1" }));
-		expect(window.open).toHaveBeenCalled();
+		expect(window.open).not.toHaveBeenCalled();
 		expect(getState().openRecord).toBeNull();
 	});
 
-	it("sends a doctype with no page here to the desk", () => {
+	it("never leaves the dashboard for a doctype with no page here", () => {
 		act(() => openDoc({ ...getState(), site: "https://x.example" }, { document_type: "Sales Order", document_name: "SO-1" }));
-		expect(window.open).toHaveBeenCalledWith("https://x.example/app/sales-order/SO-1", "_blank", "noreferrer");
+		expect(window.open).not.toHaveBeenCalled();
 	});
 });

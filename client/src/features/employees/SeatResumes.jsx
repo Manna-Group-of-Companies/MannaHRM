@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/store";
-import { deskUrl } from "@/lib/desk";
 import { dmy } from "@/lib/format";
 import { criteriaOf, hasCriteria } from "@/lib/resumescore";
 import { ACCEPT } from "@/lib/resumetext";
@@ -220,9 +219,7 @@ export default function SeatResumes({ seat, openings, criteriaOk, onOpenings, on
 				{seat.company}
 				{seat.who ? ` · ${seat.who.status === "Left" ? "vacated by" : "replacing"} ${seat.who.employee_name || seat.who.name}` : ""}
 				{seat.who?.relieving_date ? ` · ${seat.who.status === "Left" ? "left" : "leaves"} ${dmy(seat.who.relieving_date)}` : ""}
-				{opening && s.site ? (
-					<> · <a className="fhname" href={deskUrl(s.site, "Job Opening", opening.name)} target="_blank" rel="noopener noreferrer">{opening.name}</a></>
-				) : null}
+				{opening ? ` · ${opening.name}` : ""}
 				{opening?.status === "Closed" ? " · Closed" : ""}
 			</p>
 
@@ -342,11 +339,7 @@ export default function SeatResumes({ seat, openings, criteriaOk, onOpenings, on
 										<tr key={r.name}>
 											<td className="num">{i + 1}</td>
 											<td>
-												{s.site ? (
-													<a className="fhname" href={deskUrl(s.site, "Job Applicant", r.name)} target="_blank" rel="noopener noreferrer">
-														{r.applicant_name || r.name}
-													</a>
-												) : <b>{r.applicant_name || r.name}</b>}
+												<b>{r.applicant_name || r.name}</b>
 												<div className="rsub">{[r.email_id, r.phone_number].filter(Boolean).join(" · ")}</div>
 											</td>
 											<td>{r.source || "-"}</td>

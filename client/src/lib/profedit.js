@@ -119,7 +119,7 @@ export function whyNotEditable(key, how) {
 			+ "saved. Edit those instead — a name typed here reverts the next time anybody saves.";
 	}
 	if (NEVER_EDITABLE.has(key)) return "The site sets this one; it is not typed.";
-	if (PROFILE_PLUMBING.has(key)) return "Frappe's own bookkeeping.";
+	if (PROFILE_PLUMBING.has(key)) return "The site's own bookkeeping.";
 	return "";
 }
 

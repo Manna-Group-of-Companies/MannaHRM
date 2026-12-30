@@ -245,7 +245,7 @@ export function Modal({ title, actions, foot, why, extra, wide, msg, onClose }) 
 					    under the header and has to bring the top padding those two were
 					    carrying for it. */}
 					{extra ? (
-						<div className={"px-[1rem] pb-[1rem]" + (actions || msg || why ? "" : " pt-[1rem]")}>
+						<div className={"mbody" + (actions || msg || why ? "" : " first")}>
 							{extra}
 						</div>
 					) : null}
@@ -276,7 +276,7 @@ export function Modal({ title, actions, foot, why, extra, wide, msg, onClose }) 
    at startup rather than a state anybody sits in — but a link with no href
    still looks live, and a live-looking control that does nothing is the thing
    every dead button on this dashboard was written to avoid. */
-export const NO_SITE = "Which desk this opens has not been settled yet — this opens there once it has.";
+export const NO_SITE = "This opens once the site has answered.";
 
 /** A control that does its job on the ERPNext site instead of here.
 
@@ -412,27 +412,9 @@ export function ImportMenu({
 							</button>
 						);
 					}
-					/* An anchor when there is a site to send it to and a disabled button
-					   when there is not — the same three-state bargain EmployeeMaster's
-					   own import list makes, and drawn the same way rather than through
-					   `Desk`, because `role="menuitem"` has to be on the control itself. */
-					if (!href) {
-						return (
-							<button key={k} role="menuitem" disabled title={NO_SITE}>
-								{mark}
-								{text}
-							</button>
-						);
-					}
-					return (
-						<a key={k} role="menuitem" href={href} target="_blank" rel="noreferrer" title={why}
-							/* `.empdrop` is exempt from the document handler, so the menu has
-							   to close itself on the way out. */
-							onClick={onClose}>
-							{mark}
-							{text}
-						</a>
-					);
+					/* No picker here means no way to load a file: nothing on this
+					   dashboard sends anybody to the site's own screens. */
+					return null;
 				})}
 			</div>
 		</span>

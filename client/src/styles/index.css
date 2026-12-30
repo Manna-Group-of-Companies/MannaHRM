@@ -294,11 +294,12 @@
     @apply flex flex-wrap gap-y-[.4rem] gap-x-[.9rem] items-center bg-card border border-line
            rounded-lg px-[1rem] py-[.7rem] text-fine text-ink-2 shadow-raise;
   }
-  .legend .right { @apply ml-auto; }
+  .legend .right { @apply ml-auto inline-flex flex-wrap items-center gap-[.5rem]; }
   /* Settings → Security's field search — the same box as a card's Find. */
   .legend .find input {
-    @apply text-read px-[.7rem] py-[.4rem] border border-line-ctl rounded bg-card;
-    min-height: 2.1rem;
+    @apply text-read px-[.875rem] py-[.4rem] border border-line-ctl bg-card;
+    min-height: 2.875rem;
+    border-radius: 12px;
     width: min(16rem, 100%);
   }
   .cov {
@@ -496,7 +497,7 @@
   }
   .cols-chart .bar:hover i { filter: brightness(1.1); }
   .cols-chart .bar .v { @apply font-mono text-micro tabular-nums text-ink-2 leading-none; }
-  .cols-chart .bar .k { @apply font-body text-tiny text-ink-3 truncate max-w-full; }
+  .cols-chart .bar .k { @apply font-body text-tiny text-ink-3 truncate max-w-full shrink-0; }
 
   /* ---- the meter ---- */
   .meter { @apply flex flex-col gap-[.3rem]; }
@@ -729,7 +730,9 @@
      one-line address becomes four lines nobody can read. */
   .rfield.wide { grid-column: 1 / -1; }
   .rfield > .k { @apply font-body text-tiny font-semibold text-ink-3; }
-  .rfield > .k .req { color: rgb(var(--bad)); }
+  /* `.req` is also the approvals request row, a padded grid: without these the
+     star took a line of its own under the label. */
+  .rfield > .k .req { display: inline; padding: 0; border: 0; color: rgb(var(--bad)); }
   .rfield input, .rfield select, .rfield textarea {
     @apply text-read px-[.6rem] py-[.4rem] border border-line-ctl rounded bg-card text-ink w-full;
     min-height: 2.1rem;
@@ -780,6 +783,17 @@
     border-left-color: rgb(var(--brand)); color: rgb(var(--brand-deep));
   }
   .note b { @apply font-display; }
+  /* A warning and a failure, in their own colours. Sixty screens pass `warn`
+     and six pass `bad`, and until 30 December 2026 neither had a rule — so
+     "Bank details could not be read" was drawn in the green of a success. */
+  .note.warn {
+    background: rgb(var(--part-wash)); border-color: rgb(var(--part) / .35);
+    border-left-color: rgb(var(--part)); color: rgb(var(--part));
+  }
+  .note.bad {
+    background: rgb(var(--bad-wash)); border-color: rgb(var(--bad-tint));
+    border-left-color: rgb(var(--bad)); color: rgb(var(--bad-deep));
+  }
 
   /* The Machine Code check under that box on Create Employee, and the "is this
      person on the machine" box after it. Coloured by what the answer costs: a
@@ -1147,8 +1161,9 @@
   .fhcat .embtn.pri { @apply bg-brand-dark border-brand-dark text-brand-on; }
   .fhcat .find { @apply px-[.9rem] py-[.6rem] border-b border-line; }
   .fhcat .find input {
-    @apply text-read px-[.7rem] py-[.4rem] border border-line-ctl rounded bg-card;
-    min-height: 2.1rem;
+    @apply text-read px-[.875rem] py-[.4rem] border border-line-ctl bg-card;
+    min-height: 2.875rem;
+    border-radius: 12px;
     width: min(20rem, 100%);
   }
   .fhcat table { @apply min-w-[620px]; }
@@ -1505,9 +1520,10 @@
      end up a pixel apart. */
   .lettab .letfind, .onbtab .letfind {
     @apply inline-flex items-center gap-[.4rem] border border-line-ctl rounded
-           bg-card px-[.5rem] min-w-0;
+           bg-card px-[.875rem] min-w-0;
     flex: 0 1 15rem;
-    min-height: 2.1rem;
+    min-height: 2.875rem;
+    border-radius: 12px;
   }
   .lettab .letfind:focus-within, .onbtab .letfind:focus-within { @apply border-brand; box-shadow: 0 0 0 3px rgb(var(--brand-soft)); }
   .lettab .letfind svg, .onbtab .letfind svg { @apply w-[15px] h-[15px] shrink-0 stroke-ink-3 fill-none; stroke-width: 1.7; stroke-linecap: round; }
@@ -1582,8 +1598,9 @@
      score is a number with a short bar beside it: the bar is what a ranked
      list is scanned by, the number is what is compared. */
   .recruit .rnew input, .recruit .onbbar select {
-    @apply text-read px-[.6rem] py-[.35rem] border border-line-ctl rounded bg-card text-ink;
-    min-height: 2rem;
+    @apply text-read px-[.875rem] py-[.35rem] border border-line-ctl bg-card text-ink;
+    min-height: 2.875rem;
+    border-radius: 12px;
   }
   .recruit .onbbar select { max-width: min(26rem, 100%); }
   .rcrit { @apply px-[.9rem] py-[.7rem] border-b border-line; }
@@ -2446,9 +2463,8 @@
      promise, so the bar narrows before it wraps the blue button onto a line of
      its own. */
   .lettab .letfind {
-    @apply rounded-md px-[.6rem] gap-[.45rem];
+    @apply gap-[.45rem];
     flex: 0 1 16.7rem;
-    min-height: 2.15rem;
   }
   .lettab .letfind input { @apply py-0; }
 
@@ -3131,7 +3147,8 @@
   }
   .qbar input[type=search] { @apply min-w-[160px]; flex: 1 1 210px; }
   .qbar .icon {
-    @apply w-[2.1rem] h-[2.1rem] border border-line-ctl rounded bg-card text-ink-2 cursor-pointer text-norm leading-none;
+    @apply w-[2.875rem] h-[2.875rem] border border-line-ctl bg-card text-ink-2 cursor-pointer text-norm leading-none;
+    border-radius: 12px;
   }
   .qbar .icon:hover { @apply text-accent border-accent; }
   .qbar .picked { @apply font-mono text-mini text-ink-3 ml-auto; }
@@ -3263,7 +3280,9 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 1px 2px rgb(var(--brand-dark) / .3),
                 0 4px 12px -4px rgb(var(--brand-dark) / .45);
   }
-  .btn.imp { @apply bg-char; }
+  /* The same ink as `.tpl`: `char` is near-black in both modes, so on dark the
+     Download buttons were black on a black page. */
+  .btn.imp { @apply bg-brand-dark text-brand-on; }
   .btn.go:hover  { filter: brightness(1.12); }
   .btn.tpl:hover { filter: brightness(1.12); }
   .btn:hover:not([disabled]) { @apply shadow-lift; transform: translateY(-1px); }
@@ -3271,7 +3290,6 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 4px rgb(var(--brand-dark) / .3),
                 0 10px 22px -6px rgb(var(--brand-dark) / .55);
   }
-  .btn.imp:hover { @apply bg-nav-2; }
   /* The caret half of a split button: the same fill, half the padding. */
   .btn.split { @apply px-[.5rem]; }
   /* The one destructive button on this app. Red because it is the only control
@@ -3456,6 +3474,8 @@
   .mbbar { @apply flex flex-wrap gap-y-[.6rem] gap-x-[.9rem] items-end mb-[.8rem]; }
   .mbf   { @apply flex flex-col gap-[.2rem] min-w-0; }
   .mbf > span { @apply font-body text-tiny text-ink-3; }
+  .mbf > .ctl { @apply flex items-center gap-[.5rem]; }
+  .mbf > .ctl > input { @apply min-w-0; }
   .mbf select, .mbf input {
     @apply text-read px-[.6rem] py-[.4rem] border border-line-ctl rounded bg-card text-ink;
     min-height: 2.05rem;
@@ -3501,16 +3521,22 @@
      labels above boxed controls, a criteria tab strip beneath them, the primary
      action on the right. Their palette is blue and ours stays Manna orange: a
      screenshot comparison is about where a control is and what it does. */
-  .iotop { @apply flex flex-wrap gap-y-[.7rem] gap-x-[1rem] items-end px-[.9rem] py-[.8rem]; }
+  /* Columns that fill the card: as many as fit, and on a full-width page all
+     five on one line with Download at its end. Left to wrap at their own
+     widths, Format dropped to a second row by itself. */
+  .iotop { @apply grid gap-y-[.9rem] gap-x-[1rem] items-end px-[1.375rem] pt-[.5rem] pb-[1.25rem];
+           grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
   .iof   { @apply flex flex-col gap-[.3rem] min-w-0; }
   .iof > .lab { @apply font-body text-tiny text-ink-3; }
-  .iof > .ctl { @apply flex items-center gap-[.3rem]; }
+  .iof > .ctl { @apply flex items-center gap-[.5rem]; }
   .iof input, .iof select {
     @apply text-read px-[.6rem] py-[.4rem] border border-line-ctl rounded bg-card text-ink;
     min-height: 2.05rem;
   }
   .iof input:focus, .iof select:focus { @apply outline-none border-brand; box-shadow: 0 0 0 3px rgb(var(--brand-soft)); }
-  .iof .grow { @apply min-w-[206px]; }
+  .iof > .ctl > :is(select, input, .emppick) { flex: 1 1 0; min-width: 0; width: 100%; }
+  .iof > .ctl > .emppick input { width: 100%; }
+  .iof > .ctl > .embtn { flex: none; }
   .iotop .right { @apply ml-auto flex items-end gap-[.4rem]; }
   .iotabs { @apply flex gap-[1.3rem] px-[.9rem] border-b border-line; }
   .iotab {
@@ -3583,8 +3609,10 @@
   .lvf { @apply flex flex-col gap-[.3rem] min-w-0; }
   .lvf.wide { grid-column: 1 / -1; }
   .lvf > .lab { @apply font-body text-tiny text-ink-3; }
-  .lvf > .ctl { @apply flex items-center gap-[.4rem] min-w-0 relative; }
-  .lvf .find { @apply flex items-center gap-[.4rem] border border-line-ctl rounded px-[.5rem] py-[.1rem] bg-card min-w-0; flex: 1 1 auto; }
+  .lvf > .ctl { @apply flex items-center gap-[.5rem] min-w-0 relative; }
+  /* The box is the span and the input inside it has no edge, so the height every
+     field shares has to be given to the span. */
+  .lvf .find { @apply flex items-center gap-[.4rem] border border-line-ctl px-[.875rem] bg-card min-w-0; flex: 1 1 auto; min-height: 2.875rem; border-radius: 12px; }
   .lvf .find input { @apply border-0 px-[.1rem] py-[.3rem] min-w-0 bg-transparent; flex: 1 1 auto; }
   .lvf .regfind { @apply absolute left-0 right-0 z-20; top: calc(100% + .3rem); }
   .lvf input, .lvf select, .lvf textarea {
@@ -3653,12 +3681,17 @@
     border-top: 1px solid rgb(var(--line));
     border-left: 1px solid rgb(var(--line));
   }
-  .lvgrid .dow { @apply text-center font-semibold text-fine text-ink py-[.4rem] border-r border-b border-line; }
+  /* Over the numbers, which sit at the right of their cell. `block`, because the
+     weekday picker's `.dow` below is a flex row and turned these into one. */
+  .lvgrid .dow { @apply block text-right font-semibold text-fine text-ink px-[.4rem] py-[.4rem] border-r border-b border-line; }
   .lvgrid .cell {
     @apply relative border-r border-b border-line min-h-[3.6rem] px-[.4rem] pt-[.3rem] pb-[.5rem]
            text-right font-mono text-read text-ink tabular-nums;
   }
-  .lvgrid .cell.out { @apply text-line-2; }
+  .lvgrid .cell > i { @apply not-italic; }
+  /* Another month's days: quieter by their ground, never by a grey nobody can
+     read — the number was 1.25:1 on the card. */
+  .lvgrid .cell.out { @apply text-ink-3 bg-wash; }
   /* A day is a button once somebody is chosen. Reset to look like the cell it
      replaces, so the grid does not change shape between the two. */
   button.cell { @apply bg-transparent cursor-pointer w-full; font: inherit; color: inherit; }
@@ -3718,7 +3751,7 @@
   .lvmonth { @apply flex flex-wrap items-baseline gap-x-[1rem] gap-y-[.2rem] text-fine text-ink-2
                     bg-brand-soft rounded px-[.7rem] py-[.45rem]; }
   .lvmonth b { @apply text-ink tabular-nums; }
-  .lvmonth .muted { @apply text-ink-3; }
+  .lvmonth .muted { @apply text-ink-2; }
   .lvtally { @apply flex flex-wrap gap-x-[.9rem] gap-y-[.3rem] text-fine text-ink-2
                  border-t border-line pt-[.5rem]; }
   .lvtally span { @apply inline-flex items-center gap-[.3rem]; }
@@ -3852,12 +3885,12 @@
   .regbar   { @apply gap-y-[.4rem] gap-x-[.5rem]; }
   .regbar .cyc {
     @apply inline-flex items-center gap-[.4rem] text-read text-ink-2 border border-line-ctl
-           rounded px-[.6rem] py-[.3rem] bg-card;
-    min-height: 2.1rem;
+           px-[.875rem] bg-card;
+    min-height: 2.875rem;
+    border-radius: 12px;
   }
-  .regbar .cyc select { @apply border-0 px-[.2rem] py-[.1rem] text-fine; }
-  .regicons { @apply inline-flex gap-[.3rem] ml-auto; }
-  .regicons .ic { @apply px-[.4rem] py-[.3rem]; }
+  .regicons { @apply inline-flex gap-[.5rem] ml-auto; }
+  .regicons .ic { @apply p-0 justify-center; width: 2.875rem; }
 
   .regfind {
     @apply bg-card border border-line-2 rounded-md p-[.3rem] flex flex-col shadow-pop;
@@ -3951,8 +3984,33 @@
   .rtime { @apply font-mono text-fine bg-card border border-line rounded px-[.3rem] py-[.15rem] w-[6.2rem]; }
   .rtime:disabled { @apply border-transparent bg-transparent; }
   .rnote.bad { @apply text-bad; }
-  .regedit { @apply mb-[.6rem]; }
-  .regedit label { @apply text-fine text-ink-2; }
+
+  /* A picked person's shift (30 December 2026). It was one wrapping line of
+     words and boxes, with From on one row, To on the next and every dated
+     shift run together in a sentence under them. */
+  .shcard { @apply flex flex-col gap-[1rem] bg-card border border-line rounded-md px-[1.375rem] py-[1.25rem] mb-[1rem] shadow-raise min-w-0; }
+  .shcard > header { @apply flex flex-wrap items-center gap-x-[.75rem] gap-y-[.4rem]; }
+  .shcard h3 { @apply font-display text-ink font-bold; font-size: 1.125rem; letter-spacing: -.01em; }
+  .shcard > header .muted { @apply text-fine; }
+  .shnow { @apply ml-auto inline-flex flex-wrap items-baseline gap-x-[.5rem] px-[.8rem] py-[.35rem] rounded-md bg-wash text-fine font-semibold text-ink; }
+  .shnow small { @apply text-tiny font-normal text-ink-3; }
+  .shrow { @apply flex flex-wrap items-end gap-x-[1.25rem] gap-y-[1rem]; }
+  .shgrp { @apply flex flex-wrap items-end gap-[.75rem] min-w-0; }
+  .shgrp.grow { flex: 1 1 36rem; }
+  .shgrp > label { @apply flex flex-col gap-[.35rem] min-w-0; }
+  .shgrp > label.grow { flex: 1 1 18rem; }
+  .shgrp .lab { @apply text-fine font-semibold text-ink-2; }
+  .shgrp > :is(.btn, .embtn) { min-height: 2.875rem; }
+  .shor { @apply inline-flex items-center text-fine text-ink-3; min-height: 2.875rem; }
+  .shback { @apply inline-flex items-center gap-[.5rem] text-fine text-ink; }
+  .shlist { @apply border-t border-line pt-[1rem]; }
+  .shlist h4 { @apply text-fine font-semibold text-ink-2 mb-[.25rem]; }
+  .shlist ul { @apply list-none m-0 p-0; }
+  .shlist li { @apply flex flex-wrap items-center gap-x-[1rem] gap-y-[.2rem] py-[.5rem] border-b border-line; }
+  .shlist li:last-child { @apply border-b-0 pb-0; }
+  .shlist b { @apply text-fine font-semibold text-ink min-w-0; flex: 1 1 20rem; overflow-wrap: anywhere; }
+  .shlist .dates { @apply text-fine text-ink-2 tabular-nums whitespace-nowrap; }
+  .shlist .embtn { min-height: 2.25rem; }
   .rreason { @apply text-fine bg-card border border-line rounded px-[.4rem] py-[.2rem] w-[14rem]; }
   table.rgrid .rgedit { @apply w-full h-full bg-transparent border-0 cursor-pointer font-mono text-tiny; color: inherit; }
   table.rgrid .rgedit:hover { @apply underline; }
@@ -3979,7 +4037,7 @@
   .daypop .dpshow b { @apply text-read font-normal text-ink truncate; }
   .daypop .dpform select,
   .daypop .dpform input[type="text"],
-  .daypop .dpform input[type="date"] { @apply w-full text-read bg-card border border-line rounded px-[.5rem] py-[.35rem]; }
+  .daypop .dpform input[type="date"] { @apply w-full text-read bg-card border border-line-ctl rounded px-[.875rem] py-[.35rem]; }
   .daypop .dpform input[type="date"]:disabled { @apply bg-wash text-ink-2 cursor-not-allowed; }
   .daypop .dpnext { @apply not-italic normal-case tracking-normal text-accent font-semibold ml-[.35rem]; }
   /* A caution, not a refusal: Save stays on. */
@@ -4235,6 +4293,7 @@
   .wizgroup + .wizgroup { @apply pt-[1rem] border-t border-line; }
   .wizgroup > h4 {
     @apply font-body text-mini font-semibold text-ink-3 mb-[.1rem];
+    margin-bottom: .5rem;
   }
 
   /* -------- the field grid ------------------------------------------------
@@ -4254,7 +4313,7 @@
        checkbox row included, measures itself from this — so the touch-size
        bump at the bottom of this file changes one number instead of three
        rules that have to be remembered together. */
-    --wctl: 2.25rem;
+    --wctl: 2.875rem;
   }
   .wizform .wizf { grid-column: span var(--w, 8); }
 
@@ -4467,8 +4526,10 @@
   }
   .srpick > b { @apply text-norm; }
   .srpick .find {
-    @apply flex items-center gap-[.4rem] border border-line-ctl rounded px-[.5rem] py-[.1rem]
+    @apply flex items-center gap-[.4rem] border border-line-ctl px-[.875rem]
            bg-card w-[min(24rem,100%)];
+    min-height: 2.875rem;
+    border-radius: 12px;
   }
   .srpick .find input { @apply border-0 px-[.1rem] py-[.3rem] min-w-0 bg-transparent w-full; }
   .srpick .find input:focus { @apply outline-none; }
@@ -4700,8 +4761,8 @@
   .ddabar .lab, .ddafield .lab {
     @apply font-body text-tiny font-semibold text-ink-3;
   }
-  .ddabar .ctl { @apply flex gap-[.3rem] items-center min-w-0; }
-  .ddabar .ctl .find { @apply border border-line-ctl rounded px-[.5rem] py-[.1rem] bg-card; flex: 1 1 auto; }
+  .ddabar .ctl { @apply flex gap-[.5rem] items-center min-w-0; }
+  .ddabar .ctl .find { @apply border border-line-ctl px-[.875rem] bg-card; min-height: 2.875rem; border-radius: 12px; flex: 1 1 auto; }
   .ddabar .ctl .find input { @apply border-0 px-[.1rem] py-[.3rem] min-w-0; flex: 1 1 auto; }
   .ddabar select { @apply text-read px-[.6rem] py-[.4rem] border border-line-ctl rounded bg-card text-ink; min-height: 2.05rem; }
   .ddabar select.wide { @apply w-full; }
@@ -4792,6 +4853,8 @@
   .ddacount { @apply font-mono text-mini text-ink-3; }
   .ddasection { @apply flex flex-col gap-[.5rem]; }
   .ddasection h4 { @apply font-display text-read font-semibold text-ink-2 flex gap-[.6rem] items-baseline mt-[.3rem] mb-0; }
+  /* On the heading itself, between two tables on a report. */
+  h4.ddasection { @apply font-display text-norm font-semibold text-ink mt-[1.25rem] mb-[.6rem]; }
   .ddasection h4 span { @apply font-mono text-tiny text-ink-3; }
 
   /* ------------------------------------------- employee profile, §23 ---- */
@@ -4856,7 +4919,8 @@
     @apply grid gap-x-[1.2rem] gap-y-[.5rem] mt-[.2rem];
     grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   }
-  .prochoose { @apply text-fine text-ink-2; }
+  .prochoose { @apply inline-flex items-center gap-[.6rem] text-fine text-ink-2; }
+  .prochoose select { @apply border border-line-ctl; }
   .proline { @apply flex flex-wrap gap-[.3rem]; }
 
   .probody-grid { @apply grid gap-[1rem] items-start mt-[1rem]; grid-template-columns: 208px minmax(0, 1fr); }
@@ -4913,7 +4977,7 @@
   /* Empty and absent are drawn apart on purpose: one is a hole in the data and
      the other is a hole in the schema, and only the second one is work. */
   .profield .v.off  { @apply text-ink-3 italic; }
-  .profield .v.gone { @apply text-bad/70 italic; }
+  .profield .v.gone { @apply text-bad italic; }
 
   /* ---- All Fields, the pane generated from the document ------------------
      Ours rather than Factor HR's, so it is drawn as the rest of this page is
@@ -4922,7 +4986,9 @@
      is done on fieldnames, not on labels somebody wrote. */
   .proall { @apply flex flex-wrap items-center gap-[.7rem] mb-[1rem]; }
   .proall .find {
-    @apply flex items-center border border-line-ctl rounded bg-card px-[.5rem];
+    @apply flex items-center border border-line-ctl bg-card px-[.875rem];
+    min-height: 2.875rem;
+    border-radius: 12px;
     flex: 0 1 16rem;
   }
   .proall .find input { @apply w-full border-0 bg-transparent text-read text-ink py-[.35rem]; }
@@ -5168,9 +5234,17 @@
      select is a light-grey box on the dark palette. */
   .paypage select,
   .paypage input:not([type="checkbox"]):not([type="radio"]) {
-    @apply bg-card border border-line-2 rounded px-[.6rem] text-read text-ink min-w-0;
+    @apply bg-card border border-line-ctl rounded px-[.6rem] text-read text-ink min-w-0;
     min-height: 2.3rem;
     transition: border-color var(--ui-fast) var(--ui-ease), box-shadow var(--ui-fast) var(--ui-ease);
+  }
+  /* Standing on its own, a field is the height and shape every other page gives
+     one (`.content :where(…)` below); inside a table it stays a row's height. */
+  .paypage select:not(table *),
+  .paypage input:not([type="checkbox"]):not([type="radio"]):not(table *) {
+    @apply px-[.875rem];
+    min-height: 2.875rem;
+    border-radius: 12px;
   }
   .paypage input[type="number"] { @apply font-mono tabular-nums; }
   .paypage input[type="checkbox"] { @apply w-[1.05rem] h-[1.05rem] cursor-pointer align-middle; accent-color: rgb(var(--brand-dark)); }
@@ -5276,6 +5350,8 @@
   }
   .paypage .fld { @apply flex flex-col gap-[.3rem] min-w-0; }
   .paypage .fld.wide { grid-column: 1 / -1; }
+  /* Four boxes under the person: four columns, not five with one left empty. */
+  .paypage .flds.algive { grid-template-columns: repeat(auto-fit, minmax(min(15.5rem, 100%), 1fr)); }
   .paypage .fld > select, .paypage .fld > input { @apply w-full; }
   .paypage .fld > .lab, .paypage .flds .lab { @apply text-tiny font-semibold text-ink-3; }
   /* Wraps: on a phone a file box and a button side by side squeeze the
@@ -5749,22 +5825,22 @@ tbody tr:hover { background: rgb(var(--brand-soft) / .45); }
   .paypage .prform select:not(.who),
   .paypage .prform .amt,
   .paypage .praddr input.wide { flex: 1 1 100%; }
-  .paypage .prform select, .paypage .prform input, .paypage .embtn { min-height: 2.75rem; }
+  .paypage .prform select, .paypage .prform input, .paypage .embtn { min-height: 2.875rem; }
   .paypage .prrow > .embtn, .paypage .prform .embtn, .paypage .prcallout .embtn { flex: 1 1 100%; }
   .paypage .ctl .hint { flex-basis: 100%; }
 
   .prsteps::before { display: none; }
-  .prstep > .panel > header { padding: .65rem .8rem; }
+  .prstep > .panel > header, .prstep > .panel.shut > header { padding: .65rem .8rem; }
   .prstep .panel .body { padding: .9rem .8rem; }
   .prstep .ptag { margin-left: auto; }
 
   .paypage .prlinks .lab { flex-basis: 100%; }
   .paypage .prlinks .embtn { flex: 1 1 auto; }
 
-  .paypage .flds select, .paypage .flds input { min-height: 2.75rem; }
+  .paypage .flds select, .paypage .flds input { min-height: 2.875rem; }
   .paypage .paygo > .embtn { flex: 1 1 100%; }
   .paypage .payfind { flex-wrap: wrap; }
-  .paypage .payfind input[type="search"] { flex: 1 1 100%; max-width: none; min-height: 2.75rem; }
+  .paypage .payfind input[type="search"] { flex: 1 1 100%; max-width: none; min-height: 2.875rem; }
   .paypage .payfind .embtn { flex: 1 1 100%; }
   .paypage .embtn.sm { min-height: 2.3rem; }
 
@@ -6535,6 +6611,9 @@ kbd {
 }
 .panel:hover { border-color: transparent; box-shadow: var(--sh-raise); }
 .panel > header { padding: 1.375rem 1.375rem 0; border-bottom: 0; }
+/* Folded, the header is the whole card: without its own foot the title sat on
+   the card's bottom edge. */
+.panel.shut > header { padding-bottom: 1.375rem; }
 .panel > header h3 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.01em; }
 .panel .body { padding: 1.125rem 1.375rem 1.375rem; }
 .emhead { padding: 1.375rem; }
@@ -6555,9 +6634,10 @@ kbd {
 .tile .s { font-size: .875rem; color: rgb(var(--ink-2)); }
 
 /* ---- controls ----
-   44px buttons, 12px round, flat at rest. They press in and never lift. */
+   12px round, flat at rest. They press in and never lift. The fields' own
+   46px: at the reference's 44 no button was level with the box beside it. */
 .btn {
-  min-height: 2.75rem;
+  min-height: 2.875rem;
   padding: 0 1.125rem;
   gap: .5rem;
   border-radius: 12px;
@@ -6578,7 +6658,7 @@ kbd {
 
 /* The toolbars' buttons: the reference's outlined one, and its ink one. */
 .embtn {
-  min-height: 2.75rem;
+  min-height: 2.875rem;
   padding: 0 1.125rem;
   gap: .5rem;
   border-color: rgb(var(--line-2));
@@ -6659,10 +6739,16 @@ kbd {
   box-shadow: var(--sh-modal);
   animation: pop-in .3s var(--ease-out);
 }
-.modal header { padding: 1.625rem 1.625rem .5rem; border-bottom: 0; background: transparent; }
+/* One inset for a dialog's title, its body and its buttons. The body kept an
+   older, narrower one, so every form began ten pixels left of its own title. */
+.modal { --dlg: 1.625rem; }
+.modal .mbody { padding: 0 var(--dlg) 1rem; }
+.modal .mbody.first { padding-top: 1rem; }
+.modal .why { padding-left: var(--dlg); padding-right: var(--dlg); }
+.modal header { padding: 1.625rem var(--dlg) .5rem; border-bottom: 0; background: transparent; }
 .modal header h3 { font-size: 1.25rem; font-weight: 700; }
-.modal .acts { padding: 1rem 1.625rem 1.625rem; gap: .625rem; }
-.modal .foot { padding: 1rem 1.625rem 1.625rem; border-top: 0; gap: .625rem; }
+.modal .acts { padding: 1rem var(--dlg) 1.625rem; gap: .625rem; }
+.modal .foot { padding: 1rem var(--dlg) 1.625rem; border-top: 0; gap: .625rem; }
 
 /* ---- tables ----
    Inside the components layer, so a screen that sizes its own cells keeps
@@ -6736,12 +6822,15 @@ kbd {
   min-height: 2.875rem;
   padding-left: .875rem;
   padding-right: .875rem;
-  border-color: rgb(var(--line-ctl));
+  /* The width as well as the colour. The reset takes a field's edge off, and a
+     field no other rule knows — the Shift card's three were the ones reported —
+     was words on a card, with nothing to say it could be typed in. */
+  border: 1px solid rgb(var(--line-ctl));
   border-radius: 12px;
   background-color: rgb(var(--card));
 }
 .content select:not([multiple]):not([size]):not(table *) { padding-right: 2.25rem !important; }
-.content textarea:not(table *) { padding: .75rem .875rem; border-color: rgb(var(--line-ctl)); border-radius: 12px; }
+.content textarea:not(table *) { padding: .75rem .875rem; border: 1px solid rgb(var(--line-ctl)); border-radius: 12px; }
 
 /* Tabs that switch a view in place (`.tabs` / `.tab`): the reference's grey
    well with the chosen one white, rather than a row of outlined chips. */
@@ -6835,7 +6924,10 @@ kbd {
   text-align: left;
 }
 .proview > .prohead.prooff { background: rgb(var(--card)); }
-.procol { padding: 0 0 1.375rem; overflow: hidden; }
+/* `clip`, not `hidden`: `hidden` makes the card a scroll box of its own, and
+   the edit bar then stuck to the card instead of the page. It sat over the tabs
+   and scrolled away with the boxes it saves. */
+.procol { padding: 0 0 1.375rem; overflow: hidden; overflow: clip; }
 .procol > .probar { margin: 1rem 1.375rem 0; }
 .procol .probody-grid { grid-template-columns: minmax(0, 1fr); gap: 1.125rem; margin-top: 0; }
 .procol .protabs {
@@ -6907,7 +6999,11 @@ kbd {
    --------------------------------------------------------------------------- */
 
 @media (max-width: 1100px) {
-  .reqx { grid-template-columns: auto 1fr; }
+  /* The tick, then everything else down one column beside it. Left to flow, six
+     cells into two columns put the tick over the times and squeezed the date. */
+  .reqx { grid-template-columns: auto minmax(0, 1fr); }
+  .reqx > :not(:first-child) { grid-column: 2; }
+  .reqx > div.act { flex-direction: row; justify-content: flex-start; gap: .9rem; }
 
   /* Create Employee drops from three fields a row to two. The measured spans go
      with it — Factor HR's narrow Title only means anything next to the two wide
@@ -7054,14 +7150,23 @@ kbd {
      chosen to look right on a laptop and each one overflows a phone. */
   .repform .wide,
   .mbf .grow,
-  .iof .grow,
   .qbar input[type=search] { min-width: 0; width: 100%; }
   .repset { max-width: none; }
   .repacts { justify-content: flex-start; }
 
   /* Their report toolbars stack rather than sit in a row. */
-  .mbbar, .iotop, .ddabar { flex-direction: column; align-items: stretch; }
+  .mbbar, .ddabar { flex-direction: column; align-items: stretch; }
   .mbbar .right, .iotop .right, .ddabar .right { margin-left: 0; }
+
+  /* A toolbar's boxes as a column: each the width of the card, their words in
+     one column and their left edges in another. Each at its own width, From, To
+     and Company made a staircase. */
+  .embar label.inline:not(:has([type="checkbox"])) { display: flex; flex: 1 1 100%; }
+  .embar label.inline:not(:has([type="checkbox"])) > span:first-child { flex: 0 0 3.6rem; }
+  .embar label.inline > :is(select, input:not([type="checkbox"])) { flex: 1 1 0; min-width: 0; }
+  .embar > select, .embar > .emppick { flex: 1 1 100%; min-width: 0; }
+  .qbar select { flex: 1 1 0; min-width: 0; }
+  .qbar select ~ select { flex-basis: 100%; }
 
   .modal .box { width: min(100%, 32rem); }
   /* Three boxes across a 32rem dialog is three truncated values. Their form is
@@ -7093,18 +7198,13 @@ kbd {
    whatever width. `pointer: coarse` is the actual question — a touch laptop at
    1400px has the same thumb as a phone does, and a width query never asks. */
 @media (pointer: coarse) {
-  .embtn, .btn, .gbtn, .tab, .protab,
-  .qbar .icon, .dtbar .pager button,
-  .embar select, .embar input, .qbar select, .qbar input,
-  .repform input, .repform select, .mbf select, .mbf input,
-  .iof input, .iof select, .ddabar select, .gfil select,
-  .btf input, .btf select, .btfind input {
-    min-height: 2.6rem;
-  }
+  /* Not the boxes and buttons: they are 46px everywhere now, and a floor set
+     here took them down to 42 on exactly the screens it was for. */
+  .gbtn, .tab, .protab, .dtbar .pager button { min-height: 2.75rem; }
   /* One number, and every control on the wizard follows it — including the
      checkbox's row, which grows while the tick itself does not. A 42px
      checkbox is not a bigger target, it is a bigger checkbox. */
-  .wizform { --wctl: 2.6rem; }
+  .wizform { --wctl: 2.875rem; }
   /* The step circles are the one control on this page somebody presses with a
      thumb mid-form, so they grow to the floor too. Width follows height, which
      keeps them circles. */
@@ -7355,38 +7455,60 @@ kbd {
 .hcfcard > .hcslot > .hcid { width: 100%; flex: 1; min-height: 0; }
 /* Every card is one height so the lines meet them; the footer sits at the
    bottom of it, like a badge, rather than leaving a blank band under it. */
-.hcfcard .hcidfoot { margin-top: auto; }
+.hcfcard .hcidfoot { margin-top: auto; flex-shrink: 0; }
 .hcfcard .hcseatbtn { margin-top: auto; }
 .hcfcard .hcseatbtn + .hcidfoot { margin-top: .55rem; }
+/* The height is fixed (CARD_H, and saved charts are laid out by it), so what
+   stands on a card has to fit it. At a page button's full size two of them
+   squashed the picture out of the top. */
+.hcfcard .hcid > * { flex-shrink: 0; }
+.hcfcard .hcid .hcseatbtn { min-height: 1.625rem; padding: 0 .6rem; border-radius: .5rem; }
+.hcfcard .hcid:has(.hcseatbtn) .hcidava { width: 3.2rem; height: 3.2rem; margin-top: -1.6rem; }
+.hcfcard .hcid .hccrit { margin-top: .25rem; }
+.hcfcard .hcid .hccrit + .hcidfoot { margin-top: .25rem; }
+/* While the chart is being drawn a card is only moved: its buttons answer
+   nothing, so they go, and the band makes room for whom it reports to. */
+.hcedit .hcfcard :is(.hcseatbtn, .hccrit) { display: none; }
+.hcedit .hcfcard .hcid::before { height: 4.2rem; }
+.hcedit .hcfcard .hcid .hcidfoot { margin-top: auto; }
+.hcedit .hcfcard .hcid .hcidava { width: 4.2rem; height: 4.2rem; margin-top: -2.1rem; }
 .hcflabel { align-items: center; justify-content: center; }
 .hcedit .hcfcard { cursor: grab; touch-action: none; user-select: none; }
 .hcedit .hcfcard:active { cursor: grabbing; }
 .hcedit .hcfcard:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; border-radius: .8rem; }
 .hcedit .hcfcard > :not(.hcfctl) { pointer-events: none; }
 .hcfctl { position: absolute; top: .3rem; left: .3rem; right: .3rem; display: flex; gap: .25rem; align-items: center; z-index: 1; }
-.hcfctl select { flex: 1; min-width: 0; padding: .1rem .25rem; border: 1px solid rgb(var(--line-ctl)); border-radius: .35rem;
-  background: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.tiny); }
-.hcfx { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid rgb(var(--line-ctl)); background: rgb(var(--card));
+/* Named in full to stand over the shared field rule's 2.875rem, which covered
+   the person this box is drawn on. */
+.hcfree .hcfcard .hcfctl select { flex: 1; min-width: 0; height: 1.75rem; min-height: 0; padding: 0 1.4rem 0 .5rem; border: 1px solid rgb(var(--line-ctl)); border-radius: .5rem;
+  background-color: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.tiny); }
+.hcfx { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid rgb(var(--line-ctl)); background: rgb(var(--card));
   color: rgb(var(--ink-2)); line-height: 1; cursor: pointer; }
 .hcfx:hover { color: rgb(var(--bad)); border-color: rgb(var(--bad)); }
-.hcflabel .hcfctl { top: -1.6rem; left: auto; right: 0; }
+.hcflabel .hcfctl { top: .3rem; left: auto; right: -1.5rem; }
 
 /* ---- Assign shift to several people (features/attendance/AssignShift.jsx) -- */
 .bshift { display: flex; flex-direction: column; gap: .7rem; }
 .bshbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.bshbar input, .bshbar select { padding: .3rem .5rem; border: 1px solid rgb(var(--line-ctl)); border-radius: .4rem;
-  background: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.sm); }
+.bshbar .lbl { display: inline-flex; align-items: center; gap: .6rem; }
+.bshbar input, .bshbar select { padding: .3rem .875rem; border: 1px solid rgb(var(--line-ctl)); border-radius: 12px;
+  background: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.sm); min-height: 2.875rem; }
 .bshn { margin-left: auto; font-size: theme(fontSize.sm); font-weight: 600; color: rgb(var(--accent)); }
 .bshift .scroll { max-height: 18rem; overflow-y: auto; border: 1px solid rgb(var(--line)); border-radius: .5rem; }
 table.bshtable { min-width: 0; }
 .bshtable th { position: sticky; top: 0; background: rgb(var(--card)); z-index: 1; }
 .bshtable .bshtick { width: 2.2rem; text-align: center; }
 .bshtable tr.on td { background: rgb(var(--accent-wash)); }
+/* `ink-3` on that tint is 4.33:1 on dark. */
+.bshtable tr.on .muted { color: rgb(var(--ink-2)); }
 .bshform { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .7rem 1.4rem; }
 .bshform .fld { display: flex; flex-direction: column; gap: .3rem; min-width: 11rem; }
 .bshform .lab { font-size: theme(fontSize.fine); font-weight: 600; color: rgb(var(--ink-2)); }
-.bshform select, .bshform input[type="date"] { padding: .35rem .55rem; border: 1px solid rgb(var(--line-ctl)); border-radius: .4rem;
-  background: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.sm); min-height: 2.1rem; }
+.bshform select, .bshform input[type="date"] { padding: .35rem .875rem; border: 1px solid rgb(var(--line-ctl)); border-radius: 12px;
+  background: rgb(var(--card)); color: rgb(var(--ink)); font-size: theme(fontSize.sm); min-height: 2.875rem; }
+/* The tick beside "To": level with the date it belongs to, not with its label. */
+.bshform .fld.wide:not([role]) { align-self: flex-end; }
+.bshform .fld.wide:not([role]) > label { display: flex; align-items: center; gap: .5rem; min-height: 2.875rem; font-size: theme(fontSize.sm); color: rgb(var(--ink)); }
 .bshform [role="radiogroup"] label { display: flex; align-items: center; gap: .4rem; font-size: theme(fontSize.sm); color: rgb(var(--ink)); }
 .bsherr { color: rgb(var(--bad)); font-size: theme(fontSize.sm); }
 .bshhours { font-family: theme(fontFamily.mono); font-size: theme(fontSize.sm); font-weight: 600; color: rgb(var(--accent)); }
@@ -7435,4 +7557,101 @@ table.bshtable { min-width: 0; }
 
 /* Bulk Approve / Reject — Leave: the applications about to be decided. */
 .bulklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.bulklist li { padding: 4px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
+.bulklist li { padding: 4px 0; border-bottom: 1px solid rgb(var(--line)); }
+
+/* ---- Put right across the app, 30 December 2026 -----------------------------
+   Found by looking at every page at four sizes. The first few are over
+   `kit.css`, which is generated from the reference and loaded after this file:
+   they are written here, one class more specific, rather than in it. */
+
+/* A page's own title, on the three pages that drew it at a label's size. */
+.pgtitle { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+  font-family: theme(fontFamily.display); font-size: 1.5rem; font-weight: 700; letter-spacing: -.015em; color: rgb(var(--ink)); }
+@media (max-width: 640px) { .pgtitle { font-size: 1.3125rem; } }
+/* What stands beside a title keeps its own size. */
+.pgtitle > span { font-family: theme(fontFamily.body); font-size: theme(fontSize.read); font-weight: 400; letter-spacing: normal; }
+
+/* The kit pads a heading's inner span or button. One of our tables framed in
+   Settings has neither, and its headings were flush to the edge and cut. */
+.kit thead th:not(:has(> span, > button)) { padding: .75rem .875rem; }
+
+/* Tables that missed the card by a few pixels, so the last column — Status —
+   was the one cut. Not on a phone, where each row is a card. */
+@media (min-width: 641px) {
+  .kit .k-tbl-wrap td, .kit .k-tbl-wrap th > :is(span, button) { padding-left: 10px; padding-right: 10px; }
+  table.rgrid .rgname { min-width: 11.25rem; }
+}
+@media (max-width: 640px) { .kit .k-rt td:empty { display: none; } }
+
+/* Every page of a module, listed: it folds rather than running off the card. */
+.kit td.covpages { white-space: normal; min-width: 16rem; line-height: 1.6; }
+
+/* A status dot and its word. */
+td > .sdot { margin-right: .2rem; }
+
+/* A title that wraps on a phone starts beside its arrow, not in the middle. */
+.kit .k-back { text-align: left; }
+.kit .k-back svg { flex-shrink: 0; }
+
+/* The help page's banner is the dark chrome in both modes; on dark it was the
+   ink's pale side, one white slab on a black page. */
+.kit .k-help-hero { background: rgb(var(--nav)); color: #fff; }
+
+/* The front page's second layout, for the same reason. */
+.kit .k-v2-band { background: rgb(var(--nav)); color: #fff; }
+.kit .k-v2-types { margin-bottom: 24px; }
+
+/* The kit gives a dialog's heading its size and forgot the drawer's, and left
+   both their weight to whichever page opened them. */
+:is(.k-modal, .k-drawer) h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: rgb(var(--ink)); }
+.k-drawer .k-sub-t { margin: 0 0 20px; color: rgb(var(--ink-2)); }
+
+@media (min-width: 1360px) {
+  .iotop { grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(19rem, 1.7fr) minmax(14rem, 1fr); }
+}
+
+/* The kit's own buttons, level with the kit's own fields: in px like them, since
+   a phone's smaller root size moves a rem and leaves a px where it was. */
+.k-btn:not(.k-btn-sm, .k-btn-big) { height: 46px; }
+
+/* The month in its box: the box is the outer one, so the select in it has no
+   edge and no height of its own. With both it stood 58px beside 46px fields. */
+.content .regbar .cyc > select:not(table *) { min-height: 0; height: calc(2.875rem - 2px); padding-left: .2rem; border: 0; background-color: transparent; }
+
+/* A word and its box, side by side: these two bars had nothing between them. */
+:is(.hcftools, .rnew) > .lbl { display: inline-flex; align-items: center; gap: .6rem; font-size: theme(fontSize.fine); color: rgb(var(--ink-2)); }
+
+/* A report opened from Reports has its name at the top of the page already. */
+.repopen .legend > b:first-child, .repopen .fhcat > header h3 { display: none; }
+
+/* An ordinary working day goes without its label where the label does not fit:
+   "Full Working…" on thirty days said nothing. */
+@media (max-width: 900px) { .calgrid .ev.work { display: none; } }
+
+@media (max-width: 640px) {
+  /* Two dates share the row where they fit and take one each where they do
+     not; at their own width they pushed every field past the card's edge. */
+  .mbf > .ctl { flex-wrap: wrap; }
+  .mbf > .ctl > input { flex: 1 1 7.5rem; padding-left: .5rem; padding-right: .5rem; }
+  /* One seat on a level stands under its label, not in the left of two columns. */
+  .hcrowcards > :only-child { grid-column: 1 / -1; justify-self: center; width: 11rem; }
+  .hcrowcards > .hcslot:only-child > .hcid { width: 100%; }
+  .kit .k-sec-h { flex-wrap: wrap; }
+  .modal { --dlg: 1.125rem; }
+  /* The Shift card: a box to a row, the two dates sharing one. */
+  .shcard { padding: 1.1rem 1rem; }
+  .shnow { margin-left: 0; width: 100%; }
+  .shgrp, .shgrp.grow { flex: 1 1 100%; }
+  .shgrp > label { flex: 1 1 8rem; }
+  .shgrp > :is(.btn, .embtn), .shor { flex: 1 1 100%; }
+  .shor { min-height: 0; }
+  .shlist b { flex-basis: 100%; }
+  .shlist .dates { margin-right: auto; }
+  .kit .k-sec-h h3 { white-space: nowrap; }
+  /* The four figures are divided by straight lines. Each kept a card's round
+     corners here, and the lines curled away from each other. */
+  .kit .k-stat { border-radius: 0 !important; }
+  .calgrid .num .yr { display: none; }
+  .calgrid .cell { padding-left: .2rem; padding-right: .2rem; }
+  .paypage .prrow > .embtn { padding-top: .5rem; padding-bottom: .5rem; }
+}

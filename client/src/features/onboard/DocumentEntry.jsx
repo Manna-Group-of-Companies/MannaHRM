@@ -600,7 +600,7 @@ function DocView({ r, s }) {
 				    record; this one needs it for the same reason. */}
 				<Desk className="embtn" label="Open the employee on the site"
 					href={s.site && deskUrl(s.site, "Employee", r.name)}
-					title="Open this employee on the ERPNext site. Every box above is a field on that record, which is why editing the document is editing the person.">
+					title="Open this employee on the site. Every box above is a field on that record, which is why editing the document is editing the person.">
 					Open the employee
 				</Desk>
 			</div>

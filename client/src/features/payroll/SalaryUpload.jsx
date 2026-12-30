@@ -87,7 +87,7 @@ export default function SalaryUpload({ company, data, open, onToggle, onSaved })
 	return (
 		<Panel title="Upload salaries — salary, bank and cash, PF, ESI and health insurance" ico="⇪" shut={!open} onToggle={onToggle}>
 			{!company && <Note className="warn">Pick a company in the top bar first.</Note>}
-			{fixed === "mixed" && <Note className="warn">This company has salary structures under both EPF calculations. Settle that in Frappe before uploading more.</Note>}
+			{fixed === "mixed" && <Note className="warn">This company has salary structures under both EPF calculations. Settle that on the site before uploading more.</Note>}
 			<div className="flds">
 				<div className="fld">
 					<label className="lab" htmlFor="su-up-from">New salaries apply from</label>
@@ -126,7 +126,7 @@ export default function SalaryUpload({ company, data, open, onToggle, onSaved })
 						{plan.blank ? `, ${plan.blank} with no salary filled in` : ""}.
 						{newStructures.length > 0 && <> New salary structures: {newStructures.map((x) => `${x.name} (${x.people})`).join(", ")}.</>}
 						{toMake.length > 0 && <> The site has no {toMake.map((c) => c.name).join(" or ")} salary component, so {toMake.length === 1 ? "it" : "they"} will be made too.</>}
-						{notCut.length > 0 && <> {notCut.map((c) => c.name).join(" and ")} on the site {notCut.length === 1 ? "is" : "are"} not cut for days not worked — check {notCut.length === 1 ? "it" : "them"} in Frappe before the salary run.</>}
+						{notCut.length > 0 && <> {notCut.map((c) => c.name).join(" and ")} on the site {notCut.length === 1 ? "is" : "are"} not cut for days not worked — check {notCut.length === 1 ? "it" : "them"} on the site before the salary run.</>}
 						{!upload.bankFields && <> The site does not have the Bank share fields yet, so only all-bank and all-cash people can be recorded.</>}
 						{plan.problems.length > 0 && (
 							<ul className="sulist">

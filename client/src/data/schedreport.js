@@ -243,7 +243,7 @@ export const SREP_STEP1 = [
 			+ "draws it as text — the dialog belongs to the criteria form behind it." },
 
 	{ key: "disabled", label: "Is Disabled", kind: "check", where: "r", state: "live", field: "enabled",
-		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and ERPNext's asks "
+		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and the site's asks "
 			+ "whether it is on. The inversion happens on the way over rather than being left to whoever "
 			+ "reads the two forms side by side." },
 
@@ -258,7 +258,7 @@ export const SREP_STEP1 = [
 			+ "file that this site has not got." },
 
 	{ key: "subject", label: "Subject", kind: "text", where: "l", need: true, state: "build",
-		why: "Frappe writes the subject itself, from the report's name and the period, and there is no "
+		why: "The site writes the subject itself, from the report's name and the period, and there is no "
 			+ "field to override it. What is typed here goes into the description instead — visible on "
 			+ "the record, not on the mail." },
 
@@ -268,7 +268,7 @@ export const SREP_STEP1 = [
 			+ "SREP_AUDIENCE." },
 
 	{ key: "cc", label: "CC To", kind: "text", where: "l", state: "build",
-		why: "No CC on ERPNext's Auto Email Report — it has one address list and sends to it. Deliberately "
+		why: "No CC on the site's Auto Email Report — it has one address list and sends to it. Deliberately "
 			+ "not merged into Email To on the way over: a person copied in and a person sent to are "
 			+ "different things, and a form that quietly promoted one to the other would be lying about "
 			+ "who the report went to." },
@@ -278,7 +278,7 @@ export const SREP_STEP1 = [
 			+ "confidence broken rather than a field lost." },
 
 	{ key: "message", label: "Message", kind: "textarea", where: "wide", state: "live", field: "description",
-		why: "`Auto Email Report.description`, which Frappe puts in the body above the report. The one "
+		why: "`Auto Email Report.description`, which the site puts in the body above the report. The one "
 			+ "field on this step that goes where it looks like it goes." },
 ];
 
@@ -295,7 +295,7 @@ export const SREP_AUDIENCE = [
 	{ key: "emps", label: "Send To Active Employees",
 		pick: (rows) => rows.filter((e) => e.status === "Active"),
 		why: "Everybody Active in the company on the top bar, at the address the site holds for them. "
-			+ "Resolved now, into a list — ERPNext's Auto Email Report takes addresses, not a rule, so a "
+			+ "Resolved now, into a list — the site's Auto Email Report takes addresses, not a rule, so a "
 			+ "joiner next month is not on this schedule until somebody edits it." },
 
 	{ key: "mgrs", label: "Send To Manager Of Active Employees",
@@ -340,7 +340,7 @@ export const SREP_STEP2 = [
 			+ "the day it runs. The one control on either step that maps across without an argument." },
 
 	{ key: "offset", label: "From Add / Less", kind: "number", where: "l", state: "build",
-		why: "Shifts that window by whole periods — last month rather than this one. ERPNext has no "
+		why: "Shifts that window by whole periods — last month rather than this one. The site has no "
 			+ "offset: `dynamic_date_period` is always the period ending now. Carried into the description, "
 			+ "because a schedule that silently reported the wrong month is worse than one that says a "
 			+ "person has to check." },
@@ -348,15 +348,15 @@ export const SREP_STEP2 = [
 	{ key: "job", label: "Job Scheduler Type", kind: "select", where: "wide", state: "live",
 		field: "frequency",
 		why: "`Auto Email Report.frequency`. Their first option is a sentence describing three boxes and "
-			+ "ERPNext's answer is a word — see SCHED_JOBS in data/schedule.js, which is where that "
+			+ "The site's answer is a word — see SCHED_JOBS in data/schedule.js, which is where that "
 			+ "difference is written down." },
 
 	{ key: "day", label: "Day Number Of Month", kind: "number", where: "l", state: "build",
-		why: "ERPNext has `day_of_week` for a weekly schedule and nothing for a day of the month: a monthly "
+		why: "The site has `day_of_week` for a weekly schedule and nothing for a day of the month: a monthly "
 			+ "report goes out on a day its scheduler picks. Carried into the description." },
 
 	{ key: "hour", label: "Hour", kind: "number", where: "r", state: "build", suffix: "(in 24 hrs)",
-		why: "There is no hour on ERPNext's Auto Email Report. The bench's scheduler runs the queue and the "
+		why: "There is no hour on the site's Auto Email Report. The bench's scheduler runs the queue and the "
 			+ "report goes when it is reached — the whole of the difference between the two products is "
 			+ "this box." },
 
@@ -376,7 +376,7 @@ export const SREP_ACTS = {
 		+ "into the address box, so a schedule is never saved with nowhere to go.",
 	back: "Back to Report Detail. Nothing is lost either way — the wizard is one form drawn two steps at a "
 		+ "time, not two forms.",
-	create: "Opens ERPNext's Auto Email Report on the site with this wizard already filled in. The schedule "
+	create: "Opens the site's Auto Email Report on the site with this wizard already filled in. The schedule "
 		+ "is created there, by whoever is logged in there, under the site's own validation — nothing on "
 		+ "this dashboard schedules anything, because a schedule needs something running when nobody is "
 		+ "watching and this is a browser tab.",
@@ -477,7 +477,7 @@ export const SREP_LIST_COLS = [
 		why: "The same as CC. A blind copy is not a thing this doctype can hold." },
 
 	{ key: "off", label: "Is Disable", field: "enabled", state: "live",
-		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and ERPNext's asks "
+		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and the site's asks "
 			+ "whether it is on. Read the same way round it is written on the wizard." },
 
 	{ key: "act", label: "Action", state: "part",

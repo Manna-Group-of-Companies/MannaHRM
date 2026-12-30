@@ -213,7 +213,7 @@ export default function SalaryProcess() {
 		patch("sp", { busy: "start", msg: "", err: "", confirm: "" });
 		try {
 			const name = await startSalaryProcess(company, start, end, end);
-			patch("sp", { busy: "", msg: `${name} made, and hrms has picked who is on it. Check the list on the site if you want to, then Create Salary Slips.` });
+			patch("sp", { busy: "", msg: `${name} made, and the site has picked who is on it. Check the list on the site if you want to, then Create Salary Slips.` });
 		} catch (e) {
 			patch("sp", { busy: "", err: e.message || String(e) });
 		}
@@ -224,7 +224,7 @@ export default function SalaryProcess() {
 		patch("sp", { busy: "slips", msg: "", err: "" });
 		try {
 			await createSalarySlips(entry.name);
-			patch("sp", { busy: "", confirm: "", msg: `${entry.name} submitted — hrms is making the draft slips. Nothing is paid until Finalize.` });
+			patch("sp", { busy: "", confirm: "", msg: `${entry.name} submitted — the site is making the draft slips. Nothing is paid until Finalize.` });
 		} catch (e) {
 			patch("sp", { busy: "", confirm: "", err: e.message || String(e) });
 		}
@@ -366,7 +366,7 @@ export default function SalaryProcess() {
 							</>
 						) : (
 							<button type="button" className="embtn pri"
-								title="Submits the Payroll Entry, and hrms makes a draft salary slip for each person on it. Nothing is paid until Finalize."
+								title="Submits the Payroll Entry, and the site makes a draft salary slip for each person on it. Nothing is paid until Finalize."
 								onClick={() => patch("sp", { confirm: "slips", msg: "", err: "" })}>
 								Create Salary Slips
 							</button>
@@ -409,7 +409,7 @@ export default function SalaryProcess() {
 				) : null}
 				{state === "queued" ? (
 					<Gap>
-						<b>hrms is making the slips.</b> Past thirty people it does it in the background; press
+						<b>The site is making the slips.</b> Past thirty people it does it in the background; press
 						Refresh in a minute. If nothing appears, the entry on the site says why.
 					</Gap>
 				) : null}
@@ -417,7 +417,7 @@ export default function SalaryProcess() {
 					<Gap>
 						<b>{fmt(bare.length)} of {fmt(run.length)} people have no salary structure for {label}</b>
 						{" "}— {bare.slice(0, 8).map((e) => e.employee_name || e.name).join(", ")}
-						{bare.length > 8 ? ` and ${fmt(bare.length - 8)} more` : ""}. hrms leaves them off the run
+						{bare.length > 8 ? ` and ${fmt(bare.length - 8)} more` : ""}. The site leaves them off the run
 						without a word, so they are not paid. Each needs a Salary Structure Assignment on the site.
 					</Gap>
 				) : null}

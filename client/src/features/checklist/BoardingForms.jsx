@@ -90,7 +90,7 @@ function OffboardChecklist({ list, onChange }) {
 			<div style={{ display: "flex", gap: 8, marginTop: 10 }}>
 				<input className="k-inp" aria-label="Add a checklist item" placeholder="Add an item, e.g. Laptop received" value={extra}
 					onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
-				<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={add}><KitIcon name="plus" size={16} stroke={2} />Add</button>
+				<button type="button" className="k-btn k-btn-line" onClick={add}><KitIcon name="plus" size={16} stroke={2} />Add</button>
 			</div>
 		</div>
 	);

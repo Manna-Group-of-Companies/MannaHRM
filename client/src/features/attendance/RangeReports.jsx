@@ -22,7 +22,7 @@ import { dailyRows, hm } from "@/lib/dailydetail";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
 import { DAY, dmy, fmt, isoAgo, lastOfMonth, monthStart, tidyDept, todayIso, ymd } from "@/lib/format";
 import { download, toCsv } from "@/lib/csv";
-import { Empty, Note, Scroll } from "@/components/ui";
+import { Empty, NoteBelow, Scroll } from "@/components/ui";
 import ExportButtons from "@/components/ExportButtons";
 import Report from "@/features/reports/Report";
 
@@ -290,9 +290,9 @@ export function WeeklyReport() {
 					</table>
 				</Scroll>
 			)}
-			<Note>
+			<NoteBelow>
 				Sunday to Saturday. P Present · HD Half Day · A Absent · L On Leave · WO Weekly Off · H Holiday · OT Sunday worked · ½ one punch only.
-			</Note>
+			</NoteBelow>
 		</>
 	);
 }

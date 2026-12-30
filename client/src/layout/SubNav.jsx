@@ -1,11 +1,12 @@
 /** The strip of pages inside the current module. */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useApp } from "@/store";
 import { MODULES, fullPage, offMenu } from "@/routes/registry";
 import Link from "@/routes/Link";
 import { tabsFor } from "@/data/menus";
 import { isHidden } from "@/data/sections";
+import { useActiveInView } from "@/lib/activeinview";
 import { OWN_NAV, inRail } from "@/data/nav";
 
 export default function SubNav() {
@@ -22,20 +23,8 @@ export default function SubNav() {
 	/* On a phone this strip is one scrolling row rather than five wrapped ones,
 	   which means the selected tab can sit off the right-hand edge — landing on
 	   Manage Shift and seeing "Employee Attendance Regularization" highlighted nowhere is
-	   worse than the five rows were.
-
-	   `scrollLeft` rather than `scrollIntoView`, which also scrolls the page
-	   vertically and would jump the panel you just opened out of view. */
-	useEffect(() => {
-		const el = bar.current;
-		const active = el?.querySelector('[aria-current="page"]');
-		if (!el || !active || el.scrollWidth <= el.clientWidth) return;
-		const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		el.scrollTo({
-			left: Math.max(0, active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2),
-			behavior: smooth ? "smooth" : "auto",
-		});
-	}, [section, subtab]);
+	   worse than the five rows were. */
+	useActiveInView(bar, section + "/" + subtab);
 
 	/* One page is no strip: a single tab switches nothing, and the reference
 	   draws none over Documents or News (21 October 2026). */

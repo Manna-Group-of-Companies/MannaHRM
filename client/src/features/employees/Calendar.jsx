@@ -419,7 +419,7 @@ function CalGrid({ s }) {
 					   exactly, and the long date is the only place that screen names
 					   the month it is showing. */
 					const label = i === 0
-						? `${CAL_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}, ${d.getFullYear()}`
+						? <>{`${CAL_MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`}<span className="yr">, {d.getFullYear()}</span></>
 						: d.getDate() === 1
 							? `${CAL_MONTHS[d.getMonth()].slice(0, 3)} 1`
 							: String(d.getDate());
@@ -606,7 +606,7 @@ function CalNew({ s }) {
 						: !picked.length ? "Every day has been set back to a working day, so this would save an "
 							+ "empty calendar. Nothing is written."
 							: editing ? CAL_EDIT_SAVE_WHY.replace(/\*\*/g, "")
-								: "Write the " + picked.length + " day(s) picked as the file ERPNext's Data "
+								: "Write the " + picked.length + " day(s) picked as the file the site's Data "
 									+ "Import loads. Holiday List is not creatable through this API — it decides "
 									+ "who is expected at the gate — so the document is made over there, where "
 									+ "the file is previewed before anything is written."}
@@ -615,7 +615,7 @@ function CalNew({ s }) {
 							? "Saved as an update file for " + mk.src + " — " + saveNewList(s) + " day(s), with "
 								+ "the ID column so Update Existing Records finds this calendar. Check Data "
 								+ "Import's preview: child rows arrive as additions to the days already on the "
-								+ "list, because Frappe matches them by a row id this API does not read."
+								+ "list, because the site matches them by a row id this API does not read."
 							: "Saved as a Data Import file — " + saveNewList(s) + " day(s). Load it on the site "
 								+ "under Data Import, which shows the column mapping and every row before it "
 								+ "writes."),
@@ -632,7 +632,7 @@ function CalNew({ s }) {
 					    takes field defaults rather than rows. That is what Save is for. */}
 					{editing ? (
 						<Desk href={s.site && deskUrl(s.site, CAL_DT, mk.src)}
-							title="Opens this calendar on the ERPNext site, where its days can be changed one at a time by hand. Save's file is the way to carry a month of changes at once.">
+							title="Opens this calendar on the site, where its days can be changed one at a time by hand. Save's file is the way to carry a month of changes at once.">
 							↗ Open on the site
 						</Desk>
 					) : (
@@ -641,7 +641,7 @@ function CalNew({ s }) {
 							from_date: picked[0] || "",
 							to_date: picked[picked.length - 1] || "",
 						})}
-							title="Opens a new Holiday List on the ERPNext site with the name and the date range in it. The days themselves are a child table and cannot travel in a URL — Save's file carries those.">
+							title="Opens a new Holiday List on the site with the name and the date range in it. The days themselves are a child table and cannot travel in a URL — Save's file carries those.">
 							＋ New on the site
 						</Desk>
 					)}
@@ -726,7 +726,7 @@ function CalNew({ s }) {
 					const out = d.getMonth() !== m - 1;
 					const day = days[k];
 					const label = i === 0
-						? CAL_MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + ", " + d.getFullYear()
+						? <>{CAL_MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate()}<span className="yr">, {d.getFullYear()}</span></>
 						: d.getDate() === 1 ? CAL_MONTHS[d.getMonth()].slice(0, 3) + " 1" : String(d.getDate());
 
 					return (

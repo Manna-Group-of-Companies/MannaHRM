@@ -12,7 +12,7 @@
 
 import { shiftsOfCompany } from "@/lib/bulkshift";
 import { listedFor, pickerText } from "@/lib/companyshifts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
 import { apiCall, apiWrite, getDoc, listAll } from "@/api/client";
@@ -20,8 +20,8 @@ import { create } from "@/api/crud";
 import { employeesLocked } from "@/data/menus";
 import { WorkLocations } from "@/features/attendance/AttendanceSettings";
 import { pagesOf } from "@/data/nav";
-import { deskUrl } from "@/lib/desk";
 import { tidyDept } from "@/lib/format";
+import { useActiveInView } from "@/lib/activeinview";
 import KitIcon from "@/components/kit/KitIcon";
 import { EmptyState, PageHead, Pill } from "@/components/kit/ui";
 import { KitModal, ModalFoot, toast } from "@/components/kit/overlay";
@@ -36,11 +36,15 @@ const why = (e) => String(e?.message || e || "The site would not do that.").slic
 export function SettingsFrame({ children }) {
 	const s = useApp();
 	const list = pagesOf("settings", s.user, s.admin);
+	/* On a phone the list is one scrolling row, and most of its pages opened with
+	   theirs off the right-hand edge: nothing on the screen said which it was. */
+	const nav = useRef(null);
+	useActiveInView(nav, s.subtab);
 	return (
 		<div className="kit k-enter">
 			<PageHead title="Settings" sub="Manage your company and account" />
 			<div className="k-set-wrap">
-				<nav className="k-set-nav" aria-label="Settings sections">
+				<nav className="k-set-nav" aria-label="Settings sections" ref={nav}>
 					{list.map(([k, l]) => (
 						<button key={k} type="button" className={k === s.subtab ? "k-on" : undefined} aria-current={k === s.subtab ? "page" : undefined}
 							onClick={() => navigate("settings", k)}>
@@ -69,7 +73,6 @@ function Card({ title, act, children }) {
 	);
 }
 
-const deskLink = (s, dt, name) => (s.site ? deskUrl(s.site, dt, name) : "");
 
 /* --------------------------------------------------------------- company --- */
 
@@ -172,10 +175,9 @@ function CountList({ title, rows, field, label = (x) => x, dt, act, group }) {
 	};
 	const list = (group ? folded() : rows.map(one))
 		.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-	const href = deskLink(s, dt);
 	return (
 		<SettingsFrame>
-			<Card title={title} act={act !== undefined ? act : href ? <a className="k-btn k-btn-line k-btn-sm" href={href} target="_blank" rel="noreferrer"><KitIcon name="edit" size={14} stroke={2} />Manage on the site</a> : null}>
+			<Card title={title} act={act !== undefined ? act : null}>
 				{list.length ? (
 					<div className="k-tbl-wrap">
 						<table className="k-rt">
@@ -359,7 +361,7 @@ export function Permission() {
 				{users === null ? <div className="k-sk" style={{ height: 200 }} /> : users.length ? (
 					<div className="k-tbl-wrap">
 						<table className="k-rt">
-							<thead><tr>{["User", "Role profile", "Last sign-in", "", ""].map((c, i) => <th key={i}><span>{c}</span></th>)}</tr></thead>
+							<thead><tr>{["User", "Role profile", "Last sign-in", ""].map((c, i) => <th key={i}><span>{c}</span></th>)}</tr></thead>
 							<tbody>
 								{users.filter((u) => !["Administrator", "Guest"].includes(u.name)).sort((a, b) => String(a.full_name || a.name).localeCompare(String(b.full_name || b.name))).map((u) => (
 									<tr key={u.name}>
@@ -367,7 +369,6 @@ export function Permission() {
 										<td data-label="Role profile">{u.role_profile_name || "—"}</td>
 										<td data-label="Last sign-in">{u.last_login ? String(u.last_login).slice(0, 16) : "—"}</td>
 										<td data-label="">{Number(u.enabled) ? <Pill status="Active" /> : <Pill status="Inactive" />}</td>
-										<td data-label="">{s.site ? <a className="k-btn k-btn-ghost k-btn-sm" href={deskLink(s, "User", u.name)} target="_blank" rel="noreferrer">Roles</a> : null}</td>
 									</tr>
 								))}
 							</tbody>

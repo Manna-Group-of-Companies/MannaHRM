@@ -200,7 +200,7 @@ export function planIncrements(rows, cols, { employees, assignments, effective }
 			&& String(a.from_date).slice(0, 10) === from);
 		if (sameDay) {
 			if (Math.abs(Number(sameDay.base) - next) < 0.01) return say("done", `Already done (${sameDay.name}).`);
-			return say("problem", `Already has a salary from ${from} (${sameDay.name}, base ${sameDay.base}). Cancel it in Frappe to change it.`);
+			return say("problem", `Already has a salary from ${from} (${sameDay.name}, base ${sameDay.base}). Cancel it on the site to change it.`);
 		}
 		/* A pay cut is shown as one and applied only when HR ticks for it on
 		   the page (5 October 2026): a typo that lowers somebody's wage is the

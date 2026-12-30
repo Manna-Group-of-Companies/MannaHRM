@@ -65,81 +65,83 @@ export default function ActualSalary() {
 
 	return (
 		<>
-			<Panel title="Upload actual salaries" ico="⇪" shut={!open} onToggle={() => setOpen(!open)}>
-				{!company && <Note className="warn">Pick a company in the top bar first.</Note>}
-				<div className="flds">
-					<div className="fld">
-						<label className="lab" htmlFor="as-from">From Date for rows without one</label>
-						<input id="as-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-					</div>
-					<div className="fld wide">
-						<label className="lab" htmlFor="as-file">The sheet (Excel or CSV)</label>
-						<span className="fldrow">
-							<input id="as-file" type="file" accept=".xlsx,.csv" onChange={(e) => void onFile(e)} />
-							<button type="button" className="embtn" disabled={!company} onClick={() => void onDownload()}>Download the list to fill in</button>
-						</span>
-					</div>
-				</div>
-
-				{step && <p className="muted">Saving — {step}…</p>}
-				{result && <Note className={result.kind === "warn" ? "warn" : undefined}>{result.text}</Note>}
-				{upload && upload.busy && <p className="muted">Reading {upload.name}…</p>}
-				{plan && !plan.ok && <Note className="warn">{plan.error}</Note>}
-
-				{plan && plan.ok && (
-					<>
-						<Note className={plan.problems.length ? "warn" : undefined}>
-							<b>{upload.name}</b>: {saving.length} to save
-							{plan.lines.length - saving.length ? `, ${plan.lines.length - saving.length} with nothing to change` : ""}
-							{plan.problems.length ? `, ${plan.problems.length} left out` : ""}
-							{plan.blank ? `, ${plan.blank} with no salary filled in` : ""}.
-							{plan.problems.length > 0 && (
-								<ul className="sulist">
-									{plan.problems.slice(0, 12).map((x) => <li key={x.row + x.text}>{x.text}</li>)}
-									{plan.problems.length > 12 && <li>…and {plan.problems.length - 12} more.</li>}
-								</ul>
-							)}
-						</Note>
-
-						{plan.lines.length > 0 && (
-							<Scroll>
-								<table className="fptable stacktbl" aria-label="Actual salaries in the sheet">
-									<thead>
-										<tr><th>Person</th><th>From Date</th><th>Actual salary</th><th>On the site now</th><th>What happens</th></tr>
-									</thead>
-									<tbody>
-										{plan.lines.map((l) => (
-											<tr key={`${l.employee}|${l.from}`}>
-												<td className="stackhead" data-label="">{l.name}<small className="block muted">{l.code}</small></td>
-												<td data-label="From Date">{l.from}</td>
-												<td className="num" data-label="Actual salary">{rs(l.salary)}</td>
-												<td className="num" data-label="On the site now">{l.existing ? rs(l.existing.salary) : "—"}</td>
-												<td data-label="What happens">{SAID[l.action]}</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</Scroll>
-						)}
-
-						<div className="ctl prrow paygo">
-							{saving.length === 0 ? (
-								<button type="button" className="embtn" onClick={() => setUpload(null)}>Close</button>
-							) : confirm ? (
-								<>
-									<button type="button" className="embtn pri" disabled={Boolean(step)} onClick={() => void onSave()}>Yes, save {saving.length}</button>
-									<button type="button" className="embtn" onClick={() => setConfirm(false)}>Cancel</button>
-								</>
-							) : (
-								<>
-									<button type="button" className="embtn pri" onClick={() => setConfirm(true)}>Save {saving.length}</button>
-									<button type="button" className="embtn" onClick={() => setUpload(null)}>Cancel</button>
-								</>
-							)}
+			<div className="paypage">
+				<Panel title="Upload actual salaries" ico="⇪" shut={!open} onToggle={() => setOpen(!open)}>
+					{!company && <Note className="warn">Pick a company in the top bar first.</Note>}
+					<div className="flds">
+						<div className="fld">
+							<label className="lab" htmlFor="as-from">From Date for rows without one</label>
+							<input id="as-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
 						</div>
-					</>
-				)}
-			</Panel>
+						<div className="fld wide">
+							<label className="lab" htmlFor="as-file">The sheet (Excel or CSV)</label>
+							<span className="fldrow">
+								<input id="as-file" type="file" accept=".xlsx,.csv" onChange={(e) => void onFile(e)} />
+								<button type="button" className="embtn" disabled={!company} onClick={() => void onDownload()}>Download the list to fill in</button>
+							</span>
+						</div>
+					</div>
+
+					{step && <p className="muted">Saving — {step}…</p>}
+					{result && <Note className={result.kind === "warn" ? "warn" : undefined}>{result.text}</Note>}
+					{upload && upload.busy && <p className="muted">Reading {upload.name}…</p>}
+					{plan && !plan.ok && <Note className="warn">{plan.error}</Note>}
+
+					{plan && plan.ok && (
+						<>
+							<Note className={plan.problems.length ? "warn" : undefined}>
+								<b>{upload.name}</b>: {saving.length} to save
+								{plan.lines.length - saving.length ? `, ${plan.lines.length - saving.length} with nothing to change` : ""}
+								{plan.problems.length ? `, ${plan.problems.length} left out` : ""}
+								{plan.blank ? `, ${plan.blank} with no salary filled in` : ""}.
+								{plan.problems.length > 0 && (
+									<ul className="sulist">
+										{plan.problems.slice(0, 12).map((x) => <li key={x.row + x.text}>{x.text}</li>)}
+										{plan.problems.length > 12 && <li>…and {plan.problems.length - 12} more.</li>}
+									</ul>
+								)}
+							</Note>
+
+							{plan.lines.length > 0 && (
+								<Scroll>
+									<table className="fptable stacktbl" aria-label="Actual salaries in the sheet">
+										<thead>
+											<tr><th>Person</th><th>From Date</th><th>Actual salary</th><th>On the site now</th><th>What happens</th></tr>
+										</thead>
+										<tbody>
+											{plan.lines.map((l) => (
+												<tr key={`${l.employee}|${l.from}`}>
+													<td className="stackhead" data-label="">{l.name}<small className="block muted">{l.code}</small></td>
+													<td data-label="From Date">{l.from}</td>
+													<td className="num" data-label="Actual salary">{rs(l.salary)}</td>
+													<td className="num" data-label="On the site now">{l.existing ? rs(l.existing.salary) : "—"}</td>
+													<td data-label="What happens">{SAID[l.action]}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</Scroll>
+							)}
+
+							<div className="ctl prrow paygo">
+								{saving.length === 0 ? (
+									<button type="button" className="embtn" onClick={() => setUpload(null)}>Close</button>
+								) : confirm ? (
+									<>
+										<button type="button" className="embtn pri" disabled={Boolean(step)} onClick={() => void onSave()}>Yes, save {saving.length}</button>
+										<button type="button" className="embtn" onClick={() => setConfirm(false)}>Cancel</button>
+									</>
+								) : (
+									<>
+										<button type="button" className="embtn pri" onClick={() => setConfirm(true)}>Save {saving.length}</button>
+										<button type="button" className="embtn" onClick={() => setUpload(null)}>Cancel</button>
+									</>
+								)}
+							</div>
+						</>
+					)}
+				</Panel>
+			</div>
 			<RecordList key={listKey} doctype="Employee Actual Salary" title="Actual Salary" stack />
 		</>
 	);

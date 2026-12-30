@@ -98,7 +98,7 @@ export const PROFILE_HEAD = [
 	["Mobile Number", "cell_number"],
 	["Reporting Manager", "reports_to"],
 	["Approving Manager", "leave_approver",
-		"ERPNext's nearest field is leave_approver, which holds a User rather than an Employee — "
+		"The site's nearest field is leave_approver, which holds a User rather than an Employee — "
 		+ "close enough to mislead. Shown as the site holds it, which is why it may read as an email address."],
 ];
 
@@ -144,7 +144,7 @@ export const PROFILE_PANES = {
 				["Date Of Joining", "date_of_joining"],
 				["Group Joining Date", "custom_group_joining_date",
 					"Ours — Manna is a group, and Factor HR dates service to the group as well as to the "
-					+ "company that employs a person. ERPNext has one joining date, above."],
+					+ "company that employs a person. The site has one joining date, above."],
 				["Gratuity Start Date", null,
 					"hrms computes gratuity from date_of_joining when a Gratuity is raised; there is no "
 					+ "per-person start date on Employee. The two differ exactly when somebody has moved "
@@ -153,7 +153,7 @@ export const PROFILE_PANES = {
 					"Lives on the Employee Transfer document in hrms, not on Employee. The record exists; "
 					+ "this row on this screen does not."],
 				["Expected Confirmation Date", null,
-					"The date probation was due to end. ERPNext holds the confirmation itself but not the "
+					"The date probation was due to end. The site holds the confirmation itself but not the "
 					+ "date it was expected."],
 				["Probation Period In Days", "custom_probation_period_days"],
 				["Confirmation Date", ["custom_confirmation_date", "final_confirmation_date"]],
@@ -166,7 +166,7 @@ export const PROFILE_PANES = {
 					"Lives on the Salary Structure Assignment (from_date), one per revision. Payroll has "
 					+ "not been started here — see Salary Master."],
 				["Notice Period For Employer", null,
-					"ERPNext holds a single notice period, below, and does not say whose."],
+					"The site holds a single notice period, below, and does not say whose."],
 				["Notice Period For Employee", "notice_number_of_days"],
 			]],
 		],
@@ -195,7 +195,7 @@ export const PROFILE_PANES = {
 				["Work Location", "custom_work_location"],
 				["Employee Code", "employee_number"],
 				["Factor HR Id", "custom_factor_hr_id"],
-				["ERPNext Record", "name"],
+				["Record ID", "name"],
 				["Linked User", "user_id"],
 			]],
 		],
@@ -314,7 +314,7 @@ export const PROFILE_PANES = {
 				["Relation", "relation"],
 				["Emergency Phone", "emergency_phone_number"],
 				["Emergency Address", null,
-					"ERPNext holds a name, a relation and a phone number, and no address to go with them. "
+					"The site holds a name, a relation and a phone number, and no address to go with them. "
 					+ "Factor HR names this pane after the address, so theirs has one."],
 			]],
 		],
@@ -329,7 +329,7 @@ export const PROFILE_PANES = {
 
 	other: {
 		groups: [
-			["What ERPNext holds that no pane we have seen accounts for", [
+			["What the site holds that no pane we have seen accounts for", [
 				["Linked Job Applicant", "job_applicant"],
 				["Preferred Email", "prefered_email"],
 				["Unsubscribed", "unsubscribed"],
@@ -390,7 +390,7 @@ export const PROFILE_PANES = {
 				["CTC", "ctc"],
 				["Payroll Cost Center", "payroll_cost_center"],
 				["IFSC", "custom_ifsc",
-					"Ours — ERPNext's Employee has no IFSC, and a bank transfer file for an Indian payroll "
+					"Ours — the site's Employee has no IFSC, and a bank transfer file for an Indian payroll "
 					+ "cannot be written without it."],
 			]],
 		],

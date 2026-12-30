@@ -149,13 +149,13 @@ export const DOC_KINDS = [
 	{
 		key: "visa", label: "Visa", state: "build",
 		why: "A work visa, with an expiry that decides whether somebody may legally be at work. Nothing on "
-			+ "ERPNext's Employee holds one — not the number and not the date. This is the sharpest of the "
+			+ "The site's Employee holds one — not the number and not the date. This is the sharpest of the "
 			+ "six gaps: a passport that has expired is an inconvenience, and a visa that has is a person "
 			+ "who cannot be on site tomorrow. See OPEN_QUESTIONS.md §4.",
 	},
 	{
 		key: "contract", label: "Contract", state: "build",
-		why: "The employment contract. **Half of this one exists**: ERPNext's Employee carries "
+		why: "The employment contract. **Half of this one exists**: the site's Employee carries "
 			+ "<code>contract_end_date</code>, which is on the New Employee form here already — so the "
 			+ "renewal date has somewhere to live and the contract *number* does not. A register keyed on "
 			+ "a number cannot draw a row from a date alone, which is why this is dead rather than partial.",
@@ -175,7 +175,7 @@ export const DOC_KINDS = [
 	{
 		key: "insurance", label: "Insurance Card", state: "stock",
 		num: "custom_insurance_card_no", exp: "custom_insurance_expiry_date",
-		why: "The health insurance card number, added as a Custom Field on 19 September 2026 — ERPNext still "
+		why: "The health insurance card number, added as a Custom Field on 19 September 2026 — the site still "
 			+ "models insurance as a payroll component elsewhere, but this side no longer needs it to: the "
 			+ "card number and its renewal date are now fields of their own.",
 	},
@@ -187,7 +187,7 @@ export const DOC_KINDS = [
 		   Employee — number, valid upto, date of issue, place of issue — which is
 		   why this one type fills their form and PAN fills three boxes of eight. */
 		iss: "date_of_issue", place: "place_of_issue",
-		why: "ERPNext's own `passport_number` on Employee, with `valid_upto` beside it — the one document "
+		why: "The site's own `passport_number` on Employee, with `valid_upto` beside it — the one document "
 			+ "type this side can both number and expire. Their register does not carry a single one.",
 	},
 	{
@@ -224,7 +224,7 @@ export const DOC_REGISTERS = [
 		key: "dependant", label: "Dependant", state: "none",
 		cols: ["type", "no", "emp", "dep", "expiry", "remark"],
 		why: "A dependant's own paperwork — their passport, their id. Nothing on this site holds a "
-			+ "dependant at all: ERPNext keeps next-of-kin as free text on the Employee form and has no "
+			+ "dependant at all: the site keeps next-of-kin as free text on the Employee form and has no "
 			+ "dependant record for a document to hang off. Theirs is empty too, so nothing is being lost "
 			+ "today — but the record has to exist before the document can.",
 	},
@@ -232,7 +232,7 @@ export const DOC_REGISTERS = [
 		key: "company", label: "Company", state: "none",
 		cols: ["type", "no", "expiry", "remark"],
 		why: "The company's own certificates — registration, licences, the things with renewal dates that "
-			+ "somebody is meant to be watching. ERPNext's Company doctype has no document table and no "
+			+ "somebody is meant to be watching. The site's Company doctype has no document table and no "
 			+ "expiry anywhere on it. Theirs is empty as well, which means the renewal dates are being kept "
 			+ "wherever they were before either system.",
 	},
@@ -295,9 +295,9 @@ export const DOC_VIEW = [
 		why: "`valid_upto`, on a passport. Empty on their own capture too — the box is theirs and the "
 			+ "blank is everybody's." },
 	{ key: "place", label: "Issue Place", get: (r) => r.place,
-		why: "ERPNext's `place_of_issue`, which arrives with the passport block on Employee." },
+		why: "The site's `place_of_issue`, which arrives with the passport block on Employee." },
 	{ key: "issue", label: "Issue Date", kind: "date", get: (r) => r.issue,
-		why: "ERPNext's `date_of_issue`, from the same block." },
+		why: "The site's `date_of_issue`, from the same block." },
 	{ key: "remarks", label: "Remarks", wide: true, get: () => null,
 		why: "A note against this one document. Nothing on this side holds one: a document here is a "
 			+ "number on a person, and Employee has no field for a remark about a single number. It is "
@@ -338,38 +338,38 @@ export const DOC_VIEW = [
    it. */
 export const ASSET_FORM = [
 	{ key: "item_code", w: "md", label: "Code", state: "live", get: (a) => a.item_code,
-		why: "ERPNext's `item_code` — what kind of thing this is, not which one." },
+		why: "The site's `item_code` — what kind of thing this is, not which one." },
 	{ key: "asset_name", w: "lg", label: "Name", state: "live", get: (a) => a.asset_name,
 		why: "`asset_name`, the register's own first column." },
 	{ key: "asset_category", w: "lg", label: "Asset Type", state: "live", get: (a) => a.asset_category,
 		why: "`asset_category`. Theirs has an Add Asset Types link beside it, which is a master — so ours opens that master on the site." },
 	{ key: "custom_detail", w: "lg", label: "Detail", state: "live", area: true,
 		get: (a) => a.custom_detail,
-		why: "A free-text note about the asset. ERPNext's Asset has none under any name, which is why this was dead until `manna_hr` added `custom_detail` — see CUSTOM_FIELDS in manna_hr/install.py. Its own read tier, so a site without the app greys this box rather than five others." },
+		why: "A free-text note about the asset. The site's Asset has none under any name, which is why this was dead until `manna_hr` added `custom_detail` — see CUSTOM_FIELDS in manna_hr/install.py. Its own read tier, so a site without the app greys this box rather than five others." },
 	{ key: "asset_quantity", w: "sm", label: "Quantity", state: "stock", get: (a) => a.asset_quantity,
-		why: "ERPNext's `asset_quantity`. Stock on their doctype and now on ours; most assets are 1, a few were bought as a batch." },
+		why: "The site's `asset_quantity`. Stock on their doctype and now on ours; most assets are 1, a few were bought as a batch." },
 	{ key: "rate", w: "sm", label: "Rate", state: "stock",
 		get: (a) => (a.gross_purchase_amount && a.asset_quantity
 			? Math.round(a.gross_purchase_amount / a.asset_quantity)
 			: a.gross_purchase_amount),
 		why: "Not a stored field on either side — `gross_purchase_amount ÷ asset_quantity`. Computed rather than kept, so it cannot disagree with the value beside it." },
 	{ key: "qty_on_hand", w: "sm", label: "Qty On Hand", state: "build",
-		why: "A stock level, not an asset fact. In ERPNext this is Bin against an Item and moves with every receipt and issue; an Asset is one capitalised thing and has no on-hand quantity." },
+		why: "A stock level, not an asset fact. On the site this is Bin against an Item and moves with every receipt and issue; an Asset is one capitalised thing and has no on-hand quantity." },
 	{ key: "gross_purchase_amount", w: "sm", label: "Value", state: "live",
 		get: (a) => a.gross_purchase_amount,
 		why: "`gross_purchase_amount`, at purchase. Not depreciated — Asset Category carries the schedule and none is loaded." },
 	{ key: "warranty_expiry_date", w: "sm", label: "Warranty Date", state: "stock", kind: "date",
 		get: (a) => a.warranty_expiry_date,
-		why: "ERPNext's `warranty_expiry_date`. An expired one is the row somebody actually needs, the same way an expired passport is on Document Entry." },
+		why: "The site's `warranty_expiry_date`. An expired one is the row somebody actually needs, the same way an expired passport is on Document Entry." },
 	{ key: "purchase_date", w: "sm", label: "Purchase Date", state: "live", kind: "date",
 		get: (a) => a.purchase_date,
 		why: "`purchase_date`. It was in the register's field list already and never arrived — see AST_FULL in api/load.js." },
 	{ key: "serial_no", w: "sm", label: "Serial Number", state: "stock", get: (a) => a.serial_no,
-		why: "ERPNext's `serial_no` on Asset. Blank on about half of them, and that is a fact about the asset rather than a gap: a chair has no serial number." },
+		why: "The site's `serial_no` on Asset. Blank on about half of them, and that is a fact about the asset rather than a gap: a chair has no serial number." },
 	{ key: "supplier", w: "sm", label: "Vendor Name", state: "stock", get: (a) => a.supplier,
-		why: "ERPNext's `supplier`. A Link to the Supplier master there; plain text here, because no Supplier master is loaded and a Link with nothing behind it is worse than a name." },
+		why: "The site's `supplier`. A Link to the Supplier master there; plain text here, because no Supplier master is loaded and a Link with nothing behind it is worse than a name." },
 	{ key: "attachment", label: "Attachment", state: "build",
-		why: "Frappe keeps attachments in the File doctype against any document, so there is no field on Asset to read. Uploading is a write, and nothing on this dashboard writes." },
+		why: "The site keeps attachments in the File doctype against any document, so there is no field on Asset to read. Uploading is a write, and nothing on this dashboard writes." },
 ];
 
 /** Three of their thirteen have nothing behind them anywhere. Counted here so
@@ -460,10 +460,10 @@ export const ASSIGN_FORM = [
 		why: "`asset_name`. Their third dropdown narrows to the type above it, and so does this one; picking a row from the table fills it too." },
 	{ key: "serial_no", label: "Serial Number", state: "stock", w: "text",
 		get: (c) => c.asn?.serial_number || c.asset?.serial_no,
-		why: "ERPNext's `serial_no` on Asset. Blank on about half of them, and that is a fact about the asset rather than a gap — a chair has no serial number." },
+		why: "The site's `serial_no` on Asset. Blank on about half of them, and that is a fact about the asset rather than a gap — a chair has no serial number." },
 	{ key: "assign_units", label: "Assign Units", state: "live", w: "int",
 		get: (c) => c.asn?.assign_units ?? c.asset?.asset_quantity,
-		why: "Read off `asset_quantity`, and it is not quite the same question. That is how many were capitalised together; theirs is how many of them went out with this person. ERPNext moves a whole Asset, so issuing 3 of a batch of 12 has nowhere to be recorded." },
+		why: "Read off `asset_quantity`, and it is not quite the same question. That is how many were capitalised together; theirs is how many of them went out with this person. The site moves a whole Asset, so issuing 3 of a batch of 12 has nowhere to be recorded." },
 	{ key: "assign_date", label: "Assign Date", state: "live", kind: "date", w: "date",
 		get: (c) => c.asn?.assign_date || c.issue?.transaction_date,
 		why: "The `transaction_date` of the Asset Movement that issued it. Read live since 3 Sep 2026 — before that the movement list carried only a date and a purpose, which could not say whose." },
@@ -487,10 +487,10 @@ export const ASSIGN_FORM = [
 		why: "The figure agreed with the person. It is recorded here and taken nowhere: a deduction is a salary component on their next slip, which is a separate and deliberate act. The form refuses an amount with no loss behind it." },
 	{ key: "remarks", label: "Remarks", state: "live", area: true, w: "text",
 		get: (c) => c.asn?.remarks,
-		why: "Why this handover happened, or what was unusual about it. `Asset Movement` has no such field; Frappe hangs Comments off a document instead, which is a different thing — a comment is signed and dated and cannot be edited into agreement later." },
+		why: "Why this handover happened, or what was unusual about it. `Asset Movement` has no such field; the site hangs Comments off a document instead, which is a different thing — a comment is signed and dated and cannot be edited into agreement later." },
 	{ key: "assets_detail", label: "Assets Detail", state: "live", area: true, w: "text",
 		get: (c) => c.asn?.assets_detail,
-		why: "A note about the thing itself — the dent it already had. Greyed on Factor HR's own form; live here, because a handover note about a damaged laptop belongs with the handover and ERPNext's Asset has no field for it under any name." },
+		why: "A note about the thing itself — the dent it already had. Greyed on Factor HR's own form; live here, because a handover note about a damaged laptop belongs with the handover and the site's Asset has no field for it under any name." },
 	{ key: "assets_code", label: "Assets Code", state: "live", area: true,
 		get: (c) => c.asset?.item_code || c.asset?.name,
 		why: "`item_code`, falling back to the asset's own name. Greyed on their form because the picker fills it rather than a typist; read-only here rather than greyed, because it holds a real value somebody may want to copy and a disabled box cannot be selected." },

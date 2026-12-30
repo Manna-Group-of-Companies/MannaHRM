@@ -5,7 +5,6 @@ import { NEW_EMP_BLANK } from "@/lib/newemp";
 import { wizardFromCandidate } from "@/api/candidate";
 import { loadCandidates } from "@/api/load";
 import { go } from "@/routes/router";
-import { deskUrl } from "@/lib/desk";
 import { apiCall, apiWrite, getDoc } from "@/api/client";
 import { createCandidate } from "@/api/onboarding";
 import { EXTRA_FIELDS, dateOrder, mapRow, missingQuestions, planImport, readResponses } from "@/lib/onboardimport";
@@ -409,15 +408,7 @@ export default function Onboarding() {
 									return (
 										<div className="onbc" key={key}>
 											<span className="k">{label}</span>
-											<span className={"v" + (shown && doctype && s.site ? " link" : "")}>
-												{!shown ? <i className="dash">-</i>
-													: doctype && s.site ? (
-														<a href={deskUrl(s.site, doctype, v)} target="_blank"
-															rel="noopener noreferrer" title={`Open this ${doctype} on the ERPNext site.`}>
-															{shown}
-														</a>
-													) : shown}
-											</span>
+											<span className="v">{shown || <i className="dash">-</i>}</span>
 										</div>
 									);
 								})}

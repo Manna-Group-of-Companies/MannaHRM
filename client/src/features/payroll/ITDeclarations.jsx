@@ -289,7 +289,7 @@ export default function ITDeclarations() {
 
 				<div className="mt-[.7rem] flex flex-wrap gap-[.6rem] justify-end">
 					<Desk href={s.site && deskImport(s.site)} label="Data Import"
-						title="Load declarations from a spreadsheet. Opens ERPNext's Data Import on the site — nothing is written until the preview there is accepted. One document per person per financial year, with a child row per category.">
+						title="Load declarations from a spreadsheet. Opens the site's Data Import on the site — nothing is written until the preview there is accepted. One document per person per financial year, with a child row per category.">
 						Import declarations on the site
 					</Desk>
 					<Desk href={s.site && deskNew(s.site, "Employee Tax Exemption Sub Category")}

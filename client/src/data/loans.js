@@ -75,7 +75,7 @@ export const LP_FLAGS = [
   ["interest", "Include Interest", false,
    "<b>Unticked in their capture, and that is the finding.</b> An interest-free advance recovered "
    + "over N months needs a deduction component and a schedule. Interest needs accrual, a rest "
-   + "convention and ledger entries — which on Frappe v15 and later is the separate "
+   + "convention and ledger entries — which in version 15 and later is the separate "
    + "<code>lending</code> app, a third <code>bench get-app</code> on top of hrms. The box exists "
    + "over there, so somebody can charge it; nobody has said whether Manna does."],
 ];
@@ -239,7 +239,7 @@ export const LOAN_FIELDS = [
    "The one field on this form our site can fill today, which is why the search below is live and nothing "
    + "else on it is."],
   ["Loan Type", true, "<code>Loan Product</code>, in the <code>lending</code> app", "build",
-   "<b>The rate and the term are not on this form</b>, so they come off this master — which is how ERPNext "
+   "<b>The rate and the term are not on this form</b>, so they come off this master — which is how the site "
    + "models it too. A rare case where their shape and ours already agree. Salary Advance and Tour Advance "
    + "are the two seen in use, off the Projection capture."],
   ["Interest Type", false, "<code>Loan Product</code> — rate and repayment method", "build",

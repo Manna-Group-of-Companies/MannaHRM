@@ -181,7 +181,7 @@ export default function PayrollRun() {
 		setBusy("start"); setMsg(null);
 		try {
 			const name = await startSalaryProcess(company, start, end, end);
-			say("ok", `${name} made, and hrms has picked who is on it. Create the salary slips when you are ready.`, "run");
+			say("ok", `${name} made, and the site has picked who is on it. Create the salary slips when you are ready.`, "run");
 		} catch (e) {
 			say("warn", e.message || String(e), "run");
 		}
@@ -207,7 +207,7 @@ export default function PayrollRun() {
 		setBusy("slips"); setMsg(null);
 		try {
 			await createSalarySlips(entry.name);
-			say("ok", `${entry.name} submitted — hrms is making the draft salary slips. Nothing is paid until they are submitted.`, "run");
+			say("ok", `${entry.name} submitted — the site is making the draft salary slips. Nothing is paid until they are submitted.`, "run");
 		} catch (e) {
 			say("warn", e.message || String(e), "run");
 		}

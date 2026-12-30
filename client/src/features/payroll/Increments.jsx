@@ -55,7 +55,7 @@ function Change({ by, pct }) {
 /** What the site holds for an applied row, read back after Apply. */
 function OnSite({ v }) {
 	if (!v) return null;
-	if (v.way === "missing") return <small className="block warn">Not found on the site — refresh, or check in Frappe.</small>;
+	if (v.way === "missing") return <small className="block warn">Not found on the site — refresh and look again.</small>;
 	if (v.way === "differs") return <small className="block warn">The site holds {rs(v.base)} ({v.made}), not what the sheet said.</small>;
 	const word = v.way === "up" ? "Increased" : v.way === "down" ? "Decreased" : "Unchanged";
 	return <small className={"block way " + v.way}>✓ On the site: {word} to {rs(v.base)} ({v.made})</small>;
@@ -235,7 +235,7 @@ export default function Increments() {
 								Apply {todo || ""}
 							</button>
 						)}
-						<Desk href={site && deskUrl(site, "Salary Structure Assignment")} label="Salary Structure Assignments in Frappe">Open in Frappe</Desk>
+						<Desk href={site && deskUrl(site, "Salary Structure Assignment")} label="Salary Structure Assignments on the site">Open on the site</Desk>
 					</div>
 				</Panel>
 			)}

@@ -211,7 +211,7 @@ export default function CreateCategoryType({ onClose }) {
 								    `fieldnameFor` — so they are shown rather than applied
 								    behind somebody's back. */}
 								{r.key === "code" && fieldname ? (
-									<span className="hint mono" title="What Frappe will store it as.">
+									<span className="hint mono" title="What the site will store it as.">
 										{fieldname}
 									</span>
 								) : null}
@@ -301,7 +301,7 @@ export default function CreateCategoryType({ onClose }) {
 					    used by a System Manager who is not the person signed in here. */}
 					<Desk className="btn ghost" href={href}
 						dead={bad || undefined}
-						title="Opens Frappe's own Custom Field form on the site with these answers already in it — for the things this form does not ask, such as which field it sits after.">
+						title="Opens the site's own Custom Field form on the site with these answers already in it — for the things this form does not ask, such as which field it sits after.">
 						Open on the site
 					</Desk>
 				</>

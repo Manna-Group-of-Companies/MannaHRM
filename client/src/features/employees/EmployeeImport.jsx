@@ -29,7 +29,7 @@ const STATUS = {
 /** What the site holds for a saved row, read back after Apply. */
 function OnSite({ v }) {
 	if (!v) return null;
-	if (v.way === "missing") return <small className="block warn">Not found on the site by this Emp Code — check in Frappe.</small>;
+	if (v.way === "missing") return <small className="block warn">Not found on the site by this Emp Code.</small>;
 	if (v.way === "differs") {
 		return (
 			<small className="block warn">

@@ -111,7 +111,7 @@ export const THEIRS_EMPTY = [
 		+ "The third is the hard one, and it is not a schema problem."],
 	["Important Files", "📎",
 		"Shared documents pinned to the front page. <b>Empty in Factor HR.</b>",
-		"ERPNext already has <code>File</code> and attachments. What is missing is a decision about "
+		"The site already has <code>File</code> and attachments. What is missing is a decision about "
 		+ "who may put one on everybody's front page."],
 	["CEO Speak", "🗣",
 		"A message from the top, pinned where everyone lands. <b>Empty in Factor HR.</b>",
@@ -144,7 +144,7 @@ export const ESCALATION = ["Level 1", "Level 2", "Level 3", "Level 4"];
     report nobody has asked the question for yet. */
 export const NOT_BUILT = [
 	["Login Summary",
-		"Web logins a day, as a bar chart. Frappe keeps <code>Activity Log</code>, so it could be "
+		"Web logins a day, as a bar chart. The site keeps <code>Activity Log</code>, so it could be "
 		+ "built — but nobody has said who the question is for, and a chart of logins is one of the "
 		+ "easiest things to build and the easiest to misread."],
 	["Product Updates",

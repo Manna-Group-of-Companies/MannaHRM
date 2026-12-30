@@ -45,7 +45,7 @@ const SECTION_LABEL = {
 	dashboard: "Dashboard", onboard: "On Board", employees: "Employees", attendance: "Attendance",
 	leave: "Leave", payroll: "Payroll", loans: "Loans",
 };
-const ASKS = { day: "One day", month: "One month", window: "Date range", "": "Everyone, now" };
+const ASKS = { day: "One day", month: "One month", window: "Date range", status: "Status", "": "Everyone, now" };
 
 /** Factor HR's Reports menu, in their order: [section, kind, group, title, description, here]. */
 const THEIRS = FACTOHR_MENU.filter((r) => r[1] === "Reports");
@@ -165,7 +165,7 @@ export default function ReportsHub() {
 						{built.map((b) => (
 							<tr key={b.spec.section + "/" + b.spec.id}>
 								<td>
-									<Link section={b.spec.section} subtab={b.spec.id}>{b.spec.ico} {b.spec.title}</Link>
+									<Link section={b.spec.section} subtab={b.spec.id}>{b.spec.title}</Link>
 								</td>
 								<td className="muted">{SECTION_LABEL[b.spec.section] || b.spec.section}</td>
 								<td className="muted">

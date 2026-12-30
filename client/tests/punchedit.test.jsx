@@ -211,6 +211,24 @@ describe("select an employee and add a shift", () => {
 		expect(screen.getByText(/will also change/).textContent)
 			.toBe("Adding this shift will also change: Day (SA-1) now ends 27-Sep-2026 · Day resumes 04-Oct-2026 →.");
 	});
+
+	it("dated shifts are a row each, in the order they are worked, each with its own Remove", async () => {
+		set(loadedState());
+		const emp = getState().employees.find((e) => e.status === "Active") || getState().employees[0];
+		set({
+			reg: { ...getState().reg, emp: emp.name, cycle: "2026-09" }, shiftTypes: [{ name: "Night" }], section: "attendance", subtab: "overview",
+			regMonth: { key: `${emp.name}|2026-09`, state: "ok", err: "", leave: [], ar: [], punches: [],
+				assignments: [
+					{ name: "SA-2", shift_type: "Night", start_date: "2026-09-20", end_date: "" },
+					{ name: "SA-1", shift_type: "Day", start_date: "2026-09-01", end_date: "2026-09-06" },
+				] },
+		});
+		await act(async () => { render(<Provider store={store}><Regularization /></Provider>); });
+		const removes = screen.getAllByRole("button", { name: /^Remove (Day|Night) from/ });
+		expect(removes.map((b) => b.getAttribute("aria-label"))).toEqual(["Remove Day from 01-Sep-2026", "Remove Night from 20-Sep-2026"]);
+		expect(removes.map((b) => b.closest("li").querySelector(".dates").textContent))
+			.toEqual(["01-Sep-2026 – 06-Sep-2026", "20-Sep-2026 – ongoing"]);
+	});
 });
 
 describe("clicking a time opens the clock", () => {

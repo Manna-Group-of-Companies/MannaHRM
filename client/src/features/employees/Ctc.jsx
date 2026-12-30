@@ -231,7 +231,7 @@ export default function Ctc() {
 		if (k === "background") {
 			return set({
 				ctcMsg:
-					"There is no queue behind this page. In ERPNext a long report is enqueued and mailed when "
+					"There is no queue behind this page. On the site a long report is enqueued and mailed when "
 					+ "it finishes; here it is computed in the browser from records already loaded, so Generate "
 					+ "is instant and this button has nothing to hand off to.",
 			});

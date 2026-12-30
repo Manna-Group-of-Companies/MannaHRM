@@ -30,9 +30,9 @@ export const MANAGED = [
 	["onboard", "docs", "Employee Documents", "Employee Document",
 		"One filed document per row, with its issue and expiry dates. The scan itself is a private "
 		+ "File on the site — never public, because a document scan is somebody's passport and a "
-		+ "public file in Frappe is served to anyone who guesses the URL."],
+		+ "public file on the site is served to anyone who guesses the URL."],
 	["onboard", "assetassign", "Asset Assignment", "Asset Assignment",
-		"Who is holding which asset. Ours rather than stock, because ERPNext's Asset Movement has "
+		"Who is holding which asset. Ours rather than stock, because the site's Asset Movement has "
 		+ "nowhere to keep the condition and the acknowledgement Factor HR's form carries."],
 
 	/* ---- Attendance ---- */
@@ -144,10 +144,10 @@ export const OWN_PAGES = [
    the page back is its MANAGED row and nothing else. */
 export const NO_PAGE = [
 	["Machine Command", "Written by OnMachine.jsx and answered by the bridge; not edited by hand."],
-	["Attendance Device", "Hidden on request, 24 Sep 2026. Registered on the desk; a renamed device "
+	["Attendance Device", "Hidden on request, 24 Sep 2026. Registered on the site; a renamed device "
 		+ "id turns its punches into mobile ones (CLAUDE.md §5), so it is not a page to edit casually."],
 	["Attendance Device User", "Hidden on request, 24 Sep 2026. Written by the bridge from each "
-		+ "machine's own user list; read on the desk."],
+		+ "machine's own user list; read on the site."],
 	["Attendance Device Punch", "Written by ADMS (manna_hr/adms_site.py) as each machine pushes; "
 		+ "a waiting punch delivers by itself once its reason is fixed, so there is nothing to edit."],
 	["Employee Festival Bonus", "Its page was folded into Payroll → Increments on request, 29 Oct 2026: "

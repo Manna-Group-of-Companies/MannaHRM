@@ -38,13 +38,13 @@ export const DEFAULT = {
 	},
 	"payroll:Transaction": {
 		doctype: "Payroll Entry, Salary Slip",
-		need: "Frappe HR ships the payroll module and nothing on this site has used it. The Payroll "
+		need: "The site ships the payroll module and nothing on this site has used it. The Payroll "
 			+ "section of this app draws Factor HR's screens against it and is marked Deferred on the "
 			+ "rail for that reason — attendance first, because attendance is what payroll reads.",
 	},
 	"payroll:Setup": {
 		doctype: "Fiscal Year, Payroll Period",
-		need: "Stock ERPNext configuration, and cheap. It is deferred only because nothing downstream "
+		need: "Standard configuration, and cheap. It is deferred only because nothing downstream "
 			+ "of it exists yet.",
 	},
 	"attendance:Reports": {
@@ -56,7 +56,7 @@ export const DEFAULT = {
 	"attendance:Setup": {
 		doctype: "Shift Type, Attendance Policy (none)",
 		need: "This is the attendance policy engine — roughly the thirty per cent of Factor HR that is "
-			+ "not stock Frappe HR, and the part that decides what people are paid. It is a decision "
+			+ "not standard, and the part that decides what people are paid. It is a decision "
 			+ "before it is code.",
 	},
 	"leave:Reports": {
@@ -88,7 +88,7 @@ export const DEFAULT = {
 	},
 	"employees:Setup": {
 		doctype: "—",
-		need: "A master list. ERPNext has most of these as stock doctypes under different names.",
+		need: "A master list. The site has most of these as stock doctypes under different names.",
 	},
 	"onboard:Transaction": {
 		doctype: "Employee Onboarding",
@@ -156,7 +156,7 @@ export const NEEDS = {
 	"Employee Confirmation": {
 		doctype: "Employee",
 		need: "<code>final_confirmation_date</code> against <code>date_of_joining</code>. Stock "
-			+ "ERPNext, one column, same caveat as the identity report: ask the live doctype before "
+			+ "On the site, one column, same caveat as the identity report: ask the live doctype before "
 			+ "adding it to the read.",
 	},
 	"Rejected Offline Punches Report": {
@@ -244,7 +244,7 @@ export const NEEDS = {
 	"Assets Expiry Report": {
 		doctype: "Asset",
 		need: "Warranty and AMC dates off the Asset record, filtered to what expires next. The "
-			+ "doctype is stock ERPNext and Assets Details already reads it — this is a sort and a "
+			+ "doctype is standard and Assets Details already reads it — this is a sort and a "
 			+ "window, and it is the kind of report that pays for itself the first time a warranty is "
 			+ "noticed before it lapses rather than after.",
 	},
@@ -274,7 +274,7 @@ export const NEEDS = {
 	},
 	"Send Email Notification": {
 		doctype: "Email Queue, Notification",
-		need: "Frappe has the queue and the templates. <b>What is missing is a decision about who may "
+		need: "The site has the queue and the templates. <b>What is missing is a decision about who may "
 			+ "send to everybody</b>, which is a permission question rather than a screen.",
 	},
 	"PAN Aadhaar Verification & Linkage": {
@@ -298,7 +298,7 @@ export const NEEDS = {
 	},
 	"Bank Master": {
 		doctype: "Bank, Bank Account",
-		need: "Both are stock ERPNext and both are already on the site. Factor HR keeps banks and "
+		need: "Both are standard and both are already on the site. Factor HR keeps banks and "
 			+ "branches as a master of its own; here they are ordinary records, so what is missing is a "
 			+ "screen rather than a schema — and the only thing downstream of it is Bank Transfer, "
 			+ "which is deferred with payroll.",
@@ -310,7 +310,7 @@ export const NEEDS = {
 	},
 	"Financial Year": {
 		doctype: "Fiscal Year",
-		need: "Stock ERPNext, and the site already has one — it is what every other dated record is "
+		need: "Standard, and the site already has one — it is what every other dated record is "
 			+ "filed against. Factor HR gives it a screen because their payroll year is configurable; "
 			+ "here it is set once at install and rarely touched again.",
 	},
@@ -322,7 +322,7 @@ export const NEEDS = {
 	},
 	"List of Reason": {
 		doctype: "— none",
-		need: "Reasons for leaving, as a master. ERPNext has no such list; it would be a small custom "
+		need: "Reasons for leaving, as a master. The site has no such list; it would be a small custom "
 			+ "doctype or a Select field on Employee.",
 	},
 	"Loan Type": {

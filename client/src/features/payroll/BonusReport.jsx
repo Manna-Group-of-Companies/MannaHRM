@@ -335,7 +335,7 @@ function BonForm({ s }) {
 		if (k === "close") return go({ bonRun: false, bonMsg: "", bonDoc: "", subtab: "overview" });
 		if (k === "schedule") {
 			return set({
-				bonMsg: "<b>Scheduling exists on the site already</b> — Frappe's <em>Auto Email Report</em> sends "
+				bonMsg: "<b>Scheduling exists on the site already</b> — the site's <em>Auto Email Report</em> sends "
 					+ "a saved report on a cron to a list of people, which is this button. It needs an outgoing "
 					+ "mail account, and setting one up is not a thing to do from a dashboard. Worth "
 					+ "knowing all the same: a bonus working is wanted once a year, in the same week, by the "

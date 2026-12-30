@@ -226,7 +226,7 @@ export async function decideCorrection(r, action, note, { reload = true } = {}) 
 		return fail(back.ok
 			? `${r.name} is back to Pending Approval: ${why}`
 			: `${r.name} is marked Approved but its punches are not all written, and putting it back to `
-				+ `Pending failed too (${back.error}). ${why} HR has to finish this one on the desk.`,
+				+ `Pending failed too (${back.error}). ${why} HR has to finish this one on the site.`,
 		back.ok ? false : true);
 	};
 
@@ -433,9 +433,9 @@ export function correctionSummary(w, day) {
 		+ leaveSummary(w.leave)
 		+ (w.kept.length ? `Already on the site: ${w.kept.map(said).join(", ")}. ` : "")
 		+ (w.setAside.length ? `Set aside, kept on record: ${w.setAside.map(said).join(", ")}. ` : "")
-		+ (w.stuck.length ? `Could not set aside ${w.stuck.join("; ")} — mark it Skip Auto Attendance on the desk. ` : "")
+		+ (w.stuck.length ? `Could not set aside ${w.stuck.join("; ")} — mark it Skip Auto Attendance on the site. ` : "")
 		+ (w.marked.length
 			? `${w.marked[0].name} already marks the day ${w.marked[0].status || "decided"}, and the shift job `
-				+ "will not rebuild it until that row is cancelled on the desk."
+				+ "will not rebuild it until that row is cancelled on the site."
 			: "Attendance for the day is built from these when the shift job next runs.");
 }

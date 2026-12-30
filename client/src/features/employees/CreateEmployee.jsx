@@ -492,7 +492,7 @@ export default function CreateEmployee() {
 							</button>
 						) : null}
 						<Desk className="btn ghost" href={s.site && id && deskUrl(s.site, "Employee", id)}
-							title="Open the record that was just created, on the ERPNext site."
+							title="Open the record that was just created, on the site."
 							dead={id ? undefined : "The site answered without a record id."}>
 							Open on the site
 						</Desk>
@@ -682,7 +682,7 @@ export default function CreateEmployee() {
 							    entering a record that needs one of them should not have to
 							    finish this wizard to get there. */}
 							<Desk className="btn ghost" href={s.site && deskUrl(s.site, "Employee", "new")}
-								title="Open a blank Employee on the ERPNext site instead — every field it has, none of them filled in from here.">
+								title="Open a blank Employee on the site instead — every field it has, none of them filled in from here.">
 								Use the site&rsquo;s form
 							</Desk>
 							<button className="btn tpl"
@@ -691,7 +691,7 @@ export default function CreateEmployee() {
 									? `Still needed: ${gaps.join(", ")}`
 									: bad.length
 										? "Fix what is listed above first."
-										: "Create this Employee on the site, as you and under your own ERPNext roles."}
+										: "Create this Employee on the site, as you and under your own roles."}
 								onClick={() => void create()}>
 								{busy === "giving leave" ? "Giving leave…" : busy === "making the app login" ? "Making the app login…" : busy ? "Creating…" : "Create Employee"}
 							</button>

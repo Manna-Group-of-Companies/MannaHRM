@@ -120,7 +120,7 @@ export async function addShiftForDates(emp, { shift, from, to, back }, ym) {
 		const r = await apiWrite("Shift Assignment", name, patch);
 		if (!r.ok) {
 			const stuck = await undo(done);
-			return { ok: false, msg: `The site refused to change ${name}: ${r.error}` + (stuck.length ? ` — and ${stuck.join(", ")} could not be put back; check them on the desk.` : " Nothing was changed.") };
+			return { ok: false, msg: `The site refused to change ${name}: ${r.error}` + (stuck.length ? ` — and ${stuck.join(", ")} could not be put back; check them on the site.` : " Nothing was changed.") };
 		}
 		done.push([name, back]);
 	}
@@ -134,7 +134,7 @@ export async function addShiftForDates(emp, { shift, from, to, back }, ym) {
 		});
 	} catch (e) {
 		const stuck = await undo(done);
-		return { ok: false, msg: `The site refused the shift: ${e.message}` + (stuck.length ? ` — and ${stuck.join(", ")} could not be put back; check them on the desk.` : done.length ? " The shifts it overlapped were put back as they were." : "") };
+		return { ok: false, msg: `The site refused the shift: ${e.message}` + (stuck.length ? ` — and ${stuck.join(", ")} could not be put back; check them on the site.` : done.length ? " The shifts it overlapped were put back as they were." : "") };
 	}
 
 	forgetGrid();

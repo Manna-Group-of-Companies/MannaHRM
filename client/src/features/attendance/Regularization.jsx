@@ -886,6 +886,8 @@ function ShiftPanel({ s, emp, cyc }) {
 	const [msg, setMsg] = useState({ text: "", bad: false });
 	useEffect(() => { setF({ shift: emp.default_shift || "", from: todayIso(), to: "", back: false }); setMsg({ text: "", bad: false }); }, [emp.name]);
 	const mine = s.regMonth.key === `${emp.name}|${cyc}` ? s.regMonth.assignments || [] : [];
+	/* Listed in the order they are worked, whatever order the site gave them in. */
+	const dated = [...mine].sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
 	/* What the new shift will do to the ones already there — said before the
 	   button rather than discovered after it. The site's own list is read again
 	   when it is pressed; this is the month on screen. */
@@ -902,49 +904,70 @@ function ShiftPanel({ s, emp, cyc }) {
 	};
 
 	return (
-		<div className="regwho regedit" role="group" aria-label={`Shift for ${emp.employee_name}`}>
-			<b>Shift</b>
-			<span className="muted">{isSupervisor(emp) ? "Supervisor — Day, Night or General" : "Day or Night"} · now: {shiftLabel(emp.default_shift, s.shiftWindows) || "none"}</span>
-			<label>Shift{" "}
-				<select value={f.shift} disabled={busy} aria-label="Shift" onChange={(e) => setF({ ...f, shift: e.target.value })}>
-					<option value="">— choose —</option>
-					{others.length && suggested.length ? (
-						<>
-							<optgroup label={emp.company || "This person"}>{suggested.map(opt)}</optgroup>
-							<optgroup label="All other shifts">{others.map(opt)}</optgroup>
-						</>
-					) : suggested.concat(others).map(opt)}
-				</select>
-			</label>
-			<button type="button" className="embtn" disabled={busy || f.shift === (emp.default_shift || "")}
-				title="Every day from now on, unless a shift for dates says otherwise"
-				onClick={() => run(() => setWorkingTime(emp, f.shift, cyc))}>Set as working time</button>
-			<span className="muted">or for dates</span>
-			<label>From <input type="date" value={f.from} disabled={busy} aria-label="Shift from" onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-			<label>To <input type="date" value={f.to} disabled={busy} aria-label="Shift to" onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+		<section className="shcard" aria-label={`Shift for ${emp.employee_name}`}>
+			<header>
+				<h3>Shift</h3>
+				<span className="muted">{isSupervisor(emp) ? "Supervisor — Day, Night or General" : "Day or Night"}</span>
+				<span className="shnow"><small>Working time</small>{shiftLabel(emp.default_shift, s.shiftWindows) || "None"}</span>
+			</header>
+
+			{/* Two ways to give one shift, a row each where they do not fit on one:
+			    the working time takes no dates, so its button stands by the shift and
+			    not after them. */}
+			<div className="shrow">
+				<div className="shgrp grow">
+					<label className="grow"><span className="lab">Shift</span>
+						<select value={f.shift} disabled={busy} aria-label="Shift" onChange={(e) => setF({ ...f, shift: e.target.value })}>
+							<option value="">— choose —</option>
+							{others.length && suggested.length ? (
+								<>
+									<optgroup label={emp.company || "This person"}>{suggested.map(opt)}</optgroup>
+									<optgroup label="All other shifts">{others.map(opt)}</optgroup>
+								</>
+							) : suggested.concat(others).map(opt)}
+						</select>
+					</label>
+					<button type="button" className="embtn" disabled={busy || f.shift === (emp.default_shift || "")}
+						title="Every day from now on, unless a shift for dates says otherwise"
+						onClick={() => run(() => setWorkingTime(emp, f.shift, cyc))}>Set as working time</button>
+				</div>
+				<div className="shgrp">
+					<span className="shor">or for dates</span>
+					<label><span className="lab">From</span>
+						<input type="date" value={f.from} disabled={busy} aria-label="Shift from" onChange={(e) => setF({ ...f, from: e.target.value })} />
+					</label>
+					<label><span className="lab">To</span>
+						<input type="date" value={f.to} disabled={busy} aria-label="Shift to" onChange={(e) => setF({ ...f, to: e.target.value })} />
+					</label>
+					<button type="button" className="btn tpl" disabled={busy || !f.shift || !f.from}
+						title="A Shift Assignment between these dates; leave To empty for open-ended"
+						onClick={() => run(() => addShiftForDates(emp, f, cyc))}>{busy ? "Saving…" : "Add shift"}</button>
+				</div>
+			</div>
 			{canGoBack ? (
-				<label><input type="checkbox" checked={f.back} disabled={busy}
+				<label className="shback"><input type="checkbox" checked={f.back} disabled={busy}
 					onChange={(e) => setF({ ...f, back: e.target.checked })} /> Back to the earlier ongoing shift after this</label>
 			) : null}
-			<button type="button" className="btn tpl" disabled={busy || !f.shift || !f.from}
-				title="A Shift Assignment between these dates; leave To empty for open-ended"
-				onClick={() => run(() => addShiftForDates(emp, f, cyc))}>{busy ? "Saving…" : "Add shift"}</button>
-			{mine.length ? (
-				<span className="rnote">
-					Dated shifts:{" "}
-					{mine.map((a, i) => (
-						<span key={a.name}>
-							{i ? " · " : ""}{a.shift_type} {dmy(a.start_date)}{a.end_date ? `–${dmy(a.end_date)}` : " →"}{" "}
-							<button type="button" className="lnk" disabled={busy}
-								aria-label={`Remove ${a.shift_type} from ${dmy(a.start_date)}`}
-								onClick={() => run(() => removeShiftForDates(emp, a, cyc))}>Remove</button>
-						</span>
-					))}
-				</span>
+			{ahead ? <Note className="warn">Adding this shift will also change: {ahead}.</Note> : null}
+			{msg.text ? <div className={"note" + (msg.bad ? " bad" : "")} role="status">{msg.text}</div> : null}
+
+			{dated.length ? (
+				<div className="shlist">
+					<h4>Dated shifts</h4>
+					<ul>
+						{dated.map((a) => (
+							<li key={a.name}>
+								<b>{shiftLabel(a.shift_type, s.shiftWindows)}</b>
+								<span className="dates">{dmy(a.start_date)} – {a.end_date ? dmy(a.end_date) : "ongoing"}</span>
+								<button type="button" className="embtn bad" disabled={busy}
+									aria-label={`Remove ${a.shift_type} from ${dmy(a.start_date)}`}
+									onClick={() => run(() => removeShiftForDates(emp, a, cyc))}>Remove</button>
+							</li>
+						))}
+					</ul>
+				</div>
 			) : null}
-			{ahead ? <span className="rnote">Adding this shift will also change: {ahead}.</span> : null}
-			{msg.text ? <span className={"rnote" + (msg.bad ? " bad" : "")} role="status">{msg.text}</span> : null}
-		</div>
+		</section>
 	);
 }
 
@@ -1096,7 +1119,7 @@ export default function Regularization() {
 	return (
 		<>
 			<div className="fhscreen">
-				<div className="fhtitle" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+				<div className="pgtitle">
 					Attendance Regularization
 					{/* The eleven reports, as files (21 October 2026) — here as well as on
 					    Team Attendance, because this is the one Attendance page every

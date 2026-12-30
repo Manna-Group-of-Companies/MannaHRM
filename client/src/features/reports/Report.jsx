@@ -70,7 +70,7 @@ export default function Report({ section, id }) {
 	return (
 		<>
 			<div className="legend">
-				<b className="font-display">{spec.ico} {spec.title}</b>
+				<b className="font-display">{spec.title}</b>
 				<span>{rows.length} {rows.length === 1 ? "row" : "rows"}</span>
 			</div>
 

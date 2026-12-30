@@ -56,7 +56,7 @@ const SLIP_WORDS = {
 
 function deductionWords(g) {
 	if (!g.existing) return "Not added yet";
-	return g.existing.docstatus === 1 ? "Submitted" : "Added as a draft — submit it in Frappe";
+	return g.existing.docstatus === 1 ? "Submitted" : "Added as a draft — submit it on the site";
 }
 
 export default function SalarySheet() {
@@ -118,7 +118,7 @@ export default function SalarySheet() {
 		const bits = [];
 		if (r.made.length) {
 			bits.push(`${r.made.length} loan deduction${r.made.length === 1 ? "" : "s"} added as drafts. A draft takes nothing `
-				+ "from anybody's pay yet — open them in Frappe, select them all and choose Actions → Submit, then run Salary Process.");
+				+ "from anybody's pay yet — open them on the site, select them all and choose Actions → Submit, then run Salary Process.");
 		}
 		if (r.existed.length) bits.push(`${r.existed.length} already had one and were left alone.`);
 		if (r.failed.length) {
@@ -202,7 +202,7 @@ export default function SalarySheet() {
 					</li>
 					<li>
 						<b>Submit them, then run the salary.</b>{" "}
-						<Desk className="embtn" href={site && deskUrl(site, "Additional Salary")} label="Open Additional Salary in Frappe">
+						<Desk className="embtn" href={site && deskUrl(site, "Additional Salary")} label="Open Additional Salary on the site">
 							Open Additional Salary
 						</Desk>{" "}
 						<Link section="payroll" subtab="process">Salary Process</Link>
@@ -214,7 +214,7 @@ export default function SalarySheet() {
 					<Note className="warn">
 						{missing.map((g) => g.employee_name).join(", ")} {missing.length === 1 ? "has a slip" : "have slips"} made before the
 						loan deduction was submitted, so {missing.length === 1 ? "it does" : "they do"} not carry it. Cancel
-						{missing.length === 1 ? " that slip" : " those slips"} on the desk and make {missing.length === 1 ? "it" : "them"} again.
+						{missing.length === 1 ? " that slip" : " those slips"} on the site and make {missing.length === 1 ? "it" : "them"} again.
 					</Note>
 				)}
 			</Panel>

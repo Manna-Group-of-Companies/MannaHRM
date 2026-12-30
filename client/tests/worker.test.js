@@ -47,16 +47,16 @@ describe("which requests go to the site", () => {
 	});
 });
 
-describe("the desk is opened at the site's own address, not this one (30 November 2026)", () => {
+describe("nobody is ever sent to the desk from this address (30 December 2026)", () => {
 	const env = () => ({ ERP_URL: SITE, ASSETS: { fetch: vi.fn() } });
 	const visit = (path, headers) => new Request(HERE + path, { headers });
 
-	test("opening_app_or_desk_in_the_address_bar_goes_to_the_site_itself", async () => {
+	test("opening_app_or_desk_in_the_address_bar_comes_back_to_the_dashboard", async () => {
 		const f = answer();
 		for (const path of ["/app", "/app/employee/HR-EMP-1?x=1", "/desk", "/desk/user"]) {
 			const res = await worker.fetch(visit(path, { "sec-fetch-mode": "navigate", accept: "text/html" }), env());
 			expect(res.status, path).toBe(302);
-			expect(res.headers.get("location"), path).toBe(SITE + path);
+			expect(res.headers.get("location"), path).toBe(HERE + "/");
 		}
 		expect(f).not.toHaveBeenCalled();
 	});

@@ -58,7 +58,7 @@ export const APPROVALS = [
    tpl:["employee","leave_type","from_date","to_date","half_day","half_day_date",
         "description","leave_approver","status"],
    empty:"No leave applications are open. Factor HR is holding 3.",
-   maps:"Stock Frappe HR, and it covers the model in FACTOHR_DATA §7 — half days are first-class and the balance is carried on the row. <b>Approve and Reject submit the application on the site, as you</b> (25 Sep 2026): hrms checks the balance, overlapping leave and your roles, and an approval books the leave and marks the days On Leave.",
+   maps:"Standard, and it covers the model in FACTOHR_DATA §7 — half days are first-class and the balance is carried on the row. <b>Approve and Reject submit the application on the site, as you</b> (25 Sep 2026): hrms checks the balance, overlapping leave and your roles, and an approval books the leave and marks the days On Leave.",
    fields:[
      ["Employee","Link → Employee","live",""],
      ["Name and code","fetched from Employee","live",""],
@@ -125,7 +125,7 @@ export const APPROVALS = [
   {k:"profile", l:"Employee Profile", cov:"none", ico:"👤", kind:"Profile Change",
    src:"nothing yet",
    empty:"Nothing here, and nothing in Factor HR either — its tab reads 0. The fields below are what one of these would carry.",
-   maps:"Frappe HR has <b>no request-and-approve step for a profile edit</b>: somebody with write access changes the record and the change lands in the version log. Matching Factor HR means either a Workflow on <code>Employee</code> — configured, not coded — or a small custom doctype holding the before and the after.",
+   maps:"The site has <b>no request-and-approve step for a profile edit</b>: somebody with write access changes the record and the change lands in the version log. Matching Factor HR means either a Workflow on <code>Employee</code> — configured, not coded — or a small custom doctype holding the before and the after.",
    fields:[
      ["Employee","Link → Employee","build",""],
      ["Field changed","Select over the editable Employee fields","build","Address, mobile, bank account and nominee are the ones people actually change"],
@@ -140,7 +140,7 @@ export const APPROVALS = [
 
   {k:"onboarding", l:"Onboarding", cov:"none", ico:"🚪", kind:"Onboarding",
    src:"Employee Onboarding + Employee Boarding Activity",
-   empty:"Nothing here, and Factor HR's tab reads 0 too. The fields below are stock Frappe HR, waiting on a template rather than on code.",
+   empty:"Nothing here, and Factor HR's tab reads 0 too. The fields below are standard, waiting on a template rather than on code.",
    maps:"<b>Entirely stock.</b> Employee Onboarding drives a checklist of Boarding Activities and creates the Employee at the end. Nothing to build — it needs one template per joiner type and the responsible users named.",
    fields:[
      ["Job applicant / candidate","Link → Job Applicant","stock",""],
@@ -157,8 +157,8 @@ export const APPROVALS = [
 
   {k:"transfer", l:"Transfer & Promotion", cov:"none", ico:"↗", kind:"Transfer / Promotion",
    src:"Employee Transfer + Employee Promotion",
-   empty:"Nothing here, and Factor HR's tab reads 0. Both doctypes exist in Frappe HR already; what is missing is the sign-off in front of them.",
-   maps:"Both are stock and both are <b>submittable</b>, which means Frappe's own approval is one person pressing Submit. Factor HR's multi-level sign-off is a <b>Frappe Workflow</b> — configured, not coded.",
+   empty:"Nothing here, and Factor HR's tab reads 0. Both doctypes exist on the site already; what is missing is the sign-off in front of them.",
+   maps:"Both are stock and both are <b>submittable</b>, which means the site's own approval is one person pressing Submit. Factor HR's multi-level sign-off is a <b>Workflow</b> — configured, not coded.",
    fields:[
      ["Employee","Link → Employee","stock",""],
      ["Effective date","Transfer date / promotion date","stock","Dated forward — the change applies on the day, not when it is approved"],
@@ -168,7 +168,7 @@ export const APPROVALS = [
      ["Create new employee id","Check","stock","Transfer only. Leave it off — a new id orphans the punch history"],
      ["Reallocate leave balances","Check","stock",""],
      ["Reason","Small Text","build","On neither doctype; Factor HR's queue shows it to the approver"],
-     ["Approval chain and status","Frappe Workflow","build","Draft → recommended → approved → submitted"],
+     ["Approval chain and status","Workflow","build","Draft → recommended → approved → submitted"],
    ]},
 
   {k:"letter", l:"Letter Assignment", cov:"part", ico:"✉", kind:"Letter Assignment",
@@ -203,9 +203,9 @@ export const APPROVALS = [
      ["Activity type","Select","build","<em>Nominee</em> is the one value seen. This is the field that decides what else belongs in this queue"],
    ],
    tools:[
-     ["Save Approval Changes","Grid toolbar","live","Writes every staged decision at once, one document at a time. A row with a doctype behind it goes to the site — which fires the server rule, so approving a correction writes its punches; a row without one is applied to this screen and reported as exactly that. <b>Every write goes in as you, so what may be decided is what your ERPNext roles allow</b>"],
+     ["Save Approval Changes","Grid toolbar","live","Writes every staged decision at once, one document at a time. A row with a doctype behind it goes to the site — which fires the server rule, so approving a correction writes its punches; a row without one is applied to this screen and reported as exactly that. <b>Every write goes in as you, so what may be decided is what your the site roles allow</b>"],
      ["Refresh Approval Activities","Grid toolbar","live","Reloads from the site, which is also what proves whether a save landed"],
-     ["Approval Activities Log","Grid toolbar","live","Every decision made from this page, newest first, marked <em>Site</em> or <em>Screen</em>, exportable. Session-scoped — Frappe's version log is the durable record, per document"],
+     ["Approval Activities Log","Grid toolbar","live","Every decision made from this page, newest first, marked <em>Site</em> or <em>Screen</em>, exportable. Session-scoped — the site's version log is the durable record, per document"],
      ["Bulk Approval","Grid toolbar","live","Marks the selection Approve or Reject, or clears it. Marking is not deciding: Save is"],
      ["Export","Grid toolbar","live","The rows shown, as CSV"],
      ["Filter Activity Type","Above the grid","part","<em>Nominee</em>, plus All. The rest of the list has never been screenshotted"],
@@ -216,12 +216,12 @@ export const APPROVALS = [
      note:"<b>This list is a question, not a design.</b> These are the requests Manna is known to run outside Factor HR today. Anything on it that is wanted needs saying — and <em>Nominee</em>, which Factor HR does hold here, is not on it because nobody has said whether nominee declarations matter.",
      rows:[
      ["Nominee declaration","employee, nominee, relationship, share","build","The one activity type Factor HR's own grid names. PF and gratuity nominations, which is why it has an approval step at all"],
-     ["Planned overtime","employee, date, hours, approved by","build","Identified 23 Aug. Frappe HR measures overtime backwards from punches and records no intention beforehand — plant managers pick tomorrow's overtime today"],
+     ["Planned overtime","employee, date, hours, approved by","build","Identified 23 Aug. The site measures overtime backwards from punches and records no intention beforehand — plant managers pick tomorrow's overtime today"],
      ["Shift change request","employee, date, from shift, to shift","build","Shift Assignment exists; the request in front of it does not"],
-     ["Resignation / separation","Employee Separation","stock","Stock Frappe HR, the mirror image of Onboarding"],
-     ["Asset issue and return","Asset + Employee","stock","ERPNext Asset, if the queue is wanted at all"],
+     ["Resignation / separation","Employee Separation","stock","Standard, the mirror image of Onboarding"],
+     ["Asset issue and return","Asset + Employee","stock","Asset, if the queue is wanted at all"],
      ["Loan and advance","Employee Advance / Loan","stock","Recovery only means something once payroll moves — deferred"],
-     ["Attendance submission (monthly freeze)","period, company, locked by","build","Factor HR makes HR freeze the month before payroll runs. Frappe HR has no such gate — a control the team has today and would otherwise lose"],
+     ["Attendance submission (monthly freeze)","period, company, locked by","build","Factor HR makes HR freeze the month before payroll runs. The site has no such gate — a control the team has today and would otherwise lose"],
    ]}},
 ];
 

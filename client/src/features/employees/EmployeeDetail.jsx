@@ -246,7 +246,7 @@ export default function EmployeeDetail() {
 					</Row>
 
 					<Dead label="Active Date From" hint="no such field here"
-						why="ERPNext has no Active Date on Employee. What Factor HR dates here — reinstatement, confirmation, something else — is unknown." />
+						why="The site has no Active Date on Employee. What Factor HR dates here — reinstatement, confirmation, something else — is unknown." />
 
 					<Row label="Separated Date From" htmlFor="edSepA">
 						{span(s.edSepA, (v) => set({ edSepA: v }), s.edSepB, (v) => set({ edSepB: v }), "edSepA")}
@@ -272,7 +272,7 @@ export default function EmployeeDetail() {
 					</Row>
 
 					<Dead label="Approving Manager" hint="leave_approver holds a User" pair
-						why="The nearest ERPNext field is leave_approver, which holds a User rather than an Employee — close enough to mislead, so it is not wired up." />
+						why="The nearest field is leave_approver, which holds a User rather than an Employee — close enough to mislead, so it is not wired up." />
 					<Dead label="Employee Data Option" hint="never seen open" pair
 						why="Never screenshotted open, and it appears to govern the As On Date beside it." />
 					{/* Drawn because it is on their form. Dead for the same reason as the
@@ -289,7 +289,7 @@ export default function EmployeeDetail() {
 					<Desk
 						className="btn ghost"
 						href={s.site && deskImport(s.site)}
-						title="Opens ERPNext's Data Import on the site, with Employee as the doctype to load into."
+						title="Opens the site's Data Import on the site, with Employee as the doctype to load into."
 					>
 						⇧ Import Employees from Excel
 					</Desk>
@@ -387,7 +387,7 @@ export default function EmployeeDetail() {
 					    filled in, and the seven answers the site has nowhere to put are
 					    named rather than lost on the way. */}
 					<button className="btn ghost"
-						title="Their Auto Report Scheduler. The schedule is created on the ERPNext site — nothing here runs when nobody is watching — but the form is theirs and it opens the site's own already filled in."
+						title="Their Auto Report Scheduler. The schedule is created on the site — nothing here runs when nobody is watching — but the form is theirs and it opens the site's own already filled in."
 						onClick={() => openScheduler("ed")}>
 						⏰ Schedule Report
 					</button>

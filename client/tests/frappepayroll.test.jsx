@@ -116,14 +116,13 @@ describe("the page", () => {
 		return view;
 	};
 
-	it("draws a card per doctype that opens its list in Frappe, with the site's count", async () => {
+	it("draws a card per kind of record with the site's count, and no way out of the dashboard", async () => {
 		set({ site: "https://erp.example.invalid" });
 		const { container } = await draw();
-		const cards = [...container.querySelectorAll("a.fpcard")];
+		const cards = [...container.querySelectorAll(".fpcard")];
 		expect(cards).toHaveLength(FRAPPE_PAYROLL_DOCTYPES.length);
 		const slip = cards.find((a) => a.textContent.includes("Salary Slip"));
-		expect(slip.getAttribute("href")).toBe("https://erp.example.invalid/app/salary-slip");
-		expect(slip.getAttribute("target")).toBe("_blank");
+		expect(container.querySelector('a[target="_blank"], a[href*="/app/"]')).toBeNull();
 		expect(slip.querySelector(".fpn").textContent).toBe("12");
 	});
 

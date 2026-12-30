@@ -277,7 +277,7 @@ export default function AttendancePolicy() {
 			) : null}
 						{missing ? (
 				<EmptyState icon="clock" title="Not on the site yet"
-					sub="The site has not got the attendance policy yet: its copy of manna_hr is older than this page. Deploy the latest main on Frappe Cloud and run Migrate, then reload." />
+					sub="The site has not got the attendance policy yet. Ask IT to update it, then reload." />
 			) : null}
 			{err ? <p className="k-err" role="alert">{err}</p> : null}
 			{missing ? null : rows === null ? <div className="k-sk" style={{ height: 120 }} /> : rows.length ? (

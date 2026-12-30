@@ -60,7 +60,7 @@ export function numberProblem(number, { site, machines }) {
 	if (taken) {
 		return {
 			kind: "site",
-			text: `${n} already belongs to ${taken.name} (${taken.employee_name || "no name"}, ${taken.status || "?"}) in ERPNext.`,
+			text: `${n} already belongs to ${taken.name} (${taken.employee_name || "no name"}, ${taken.status || "?"}) on the site.`,
 		};
 	}
 	const onMachine = machines?.get(n);
@@ -74,7 +74,7 @@ export function numberProblem(number, { site, machines }) {
 	if (!machines) {
 		return {
 			kind: "unchecked",
-			text: `${n} is free in ERPNext, but the machines' user lists are not on this site yet, so nothing here can say whether the gate has already given ${n} to somebody.`
+			text: `${n} is free on the site, but the machines' user lists are not on this site yet, so nothing here can say whether the gate has already given ${n} to somebody.`
 				+ " Take the number from eSSL or from the machine itself.",
 		};
 	}

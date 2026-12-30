@@ -505,7 +505,7 @@ export default function LoanApplication() {
 		}
 		patch("la", {
 			msg: "<b>Data Import needs a doctype to load into, and there is none.</b> When the "
-				+ "<code>lending</code> app is installed that is <code>Loan</code>, and ERPNext's own import "
+				+ "<code>lending</code> app is installed that is <code>Loan</code>, and the site's own import "
 				+ "previews the file before it writes. Until then a loan import has nowhere to land — which is "
 				+ "the same blocker as the missing loan register export in §26, arriving from the other end.",
 		});

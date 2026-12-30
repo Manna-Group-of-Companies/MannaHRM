@@ -142,17 +142,17 @@ export default function PayrollHome() {
 									))}
 									{st.id === "setup" && st.state !== "done" && (
 										<>
-											<Desk className="embtn" href={site && deskUrl(site, "Salary Component")} label="Open Salary Component in Frappe">
+											<Desk className="embtn" href={site && deskUrl(site, "Salary Component")} label="Open Salary Component on the site">
 												Open Salary Component
 											</Desk>{" "}
-											<Desk className="embtn" href={site && deskUrl(site, "Salary Structure Assignment")} label="Open Salary Structure Assignment in Frappe">
+											<Desk className="embtn" href={site && deskUrl(site, "Salary Structure Assignment")} label="Open Salary Structure Assignment on the site">
 												Open Salary Structure Assignment
 											</Desk>
 										</>
 									)}
 									{st.id === "extras" && st.drafts > 0 && (
-										<Desk className="embtn" href={site && deskUrl(site, "Additional Salary")} label="Open Additional Salary in Frappe">
-											Submit them in Frappe
+										<Desk className="embtn" href={site && deskUrl(site, "Additional Salary")} label="Open Additional Salary on the site">
+											Submit them on the site
 										</Desk>
 									)}
 								</div>

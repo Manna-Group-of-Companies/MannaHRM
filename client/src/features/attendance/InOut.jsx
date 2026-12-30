@@ -318,7 +318,7 @@ function ioPaper(s, rows) {
 			<thead><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>
 			<tbody>${body}</tbody>
 			<tfoot><tr><td colspan="${cols.length}">Generated ${esc(nowStamp())} from Employee Checkin${
-				f.selfie && f.view !== "day" ? ", whose selfie column is empty because nothing in Frappe HR captures a photo on punch" : ""
+				f.selfie && f.view !== "day" ? ", whose selfie column is empty because nothing on the site captures a photo on punch" : ""
 			}. Attendance is generated from these punches by the shift job; this is the punch record, not the day.</td></tr></tfoot>
 		</table>`);
 }

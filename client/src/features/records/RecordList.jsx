@@ -6,6 +6,7 @@ import { read, remove } from "@/api/crud";
 import { download, toCsv } from "@/lib/csv";
 import { todayIso } from "@/lib/format";
 import { Empty, Gap, Modal, Scroll } from "@/components/ui";
+import KitIcon from "@/components/kit/KitIcon";
 import { canCreate, canDelete } from "@/lib/write";
 import { SCHEMA, listFields } from "@/data/schema";
 import RecordForm from "@/features/records/RecordForm";
@@ -139,7 +140,7 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 
 			<div className="embar">
 				<label className="find">
-					<span aria-hidden="true">🔎</span>
+					<KitIcon name="search" size={18} />
 					<input type="search" value={find} placeholder={`Search ${title || doctype}…`}
 						aria-label={`Search ${title || doctype}`}
 						onChange={(e) => setFind(e.target.value)} />

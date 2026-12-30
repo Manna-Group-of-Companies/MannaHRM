@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { listAll } from "@/api/client";
 import { Empty, Gap, Scroll } from "@/components/ui";
+import KitIcon from "@/components/kit/KitIcon";
 import { RELATED } from "@/data/manage";
 import { listFields } from "@/data/schema";
 import { cell } from "@/features/records/cell";
@@ -63,7 +64,7 @@ export default function Related({ doctype, doc }) {
 			{rows && rows.length ? (
 				<div className="embar">
 					<label className="find">
-						<span aria-hidden="true">🔎</span>
+						<KitIcon name="search" size={18} />
 						<input type="search" value={find} placeholder="Search by number or name…"
 							aria-label={`Search ${rel.title}`}
 							onChange={(e) => setFind(e.target.value)} />

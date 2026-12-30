@@ -76,10 +76,10 @@ export const SCHED_FOR = ["ed", "stat"];
     because it is their default and a copy that quietly dropped it would hide
     the finding — picking it says so on the form. */
 export const SCHED_FORMATS = [
-	["PDF", "Not a format ERPNext's Auto Email Report offers. Its `format` is HTML, XLSX or CSV; a PDF "
+	["PDF", "Not a format the site's Auto Email Report offers. Its `format` is HTML, XLSX or CSV; a PDF "
 		+ "would have to be rendered by something else. Left on the list because it is Factor HR's own "
 		+ "default and dropping it would hide the difference."],
-	["HTML", "ERPNext's default — the report as a table in the body of the mail."],
+	["HTML", "The site's default — the report as a table in the body of the mail."],
 	["XLSX", "A spreadsheet attachment. The usual choice for a report somebody is going to sort."],
 	["CSV", "A plain attachment. What this dashboard's own exports write."],
 ];
@@ -103,12 +103,12 @@ export const SCHED_PERIODS = ["Daily", "Weekly", "Monthly", "Quarterly", "Half Y
 export const SCHED_JOBS = [
 	["Monthly On Day And Hour And Minute", "Monthly",
 		"Factor HR's own, and the shape of the difference: it schedules a day, an hour and a minute. "
-		+ "ERPNext's Auto Email Report schedules Monthly and the site's own scheduler decides when in "
+		+ "The site's Auto Email Report schedules Monthly and the site's own scheduler decides when in "
 		+ "the day it runs. The day, hour and minute below are carried into Remarks rather than into "
 		+ "fields, because there are none."],
 	["Daily", "Daily", "Every day, at whatever hour the site's scheduler reaches it."],
-	["Weekdays", "Weekdays", "Monday to Friday. ERPNext's own option, with no equivalent on their list."],
-	["Weekly", "Weekly", "Once a week. ERPNext takes the day of the week; it does not take the hour."],
+	["Weekdays", "Weekdays", "Monday to Friday. The site's own option, with no equivalent on their list."],
+	["Weekly", "Weekly", "Once a week. The site takes the day of the week; it does not take the hour."],
 	["Monthly", "Monthly", "Once a month, on a day the site's scheduler decides."],
 ];
 
@@ -142,7 +142,7 @@ export const SCHED_FORM = [
 			+ "Which report it is comes from the screen that opened the dialog; see SCHED_FOR." },
 
 	{ key: "name", label: "Name", kind: "text", where: "left", state: "build",
-		why: "Their schedules carry a name of their own. ERPNext's Auto Email Report has no such box: "
+		why: "Their schedules carry a name of their own. The site's Auto Email Report has no such box: "
 			+ "the record is named by the site after the report it sends, so a site holds one schedule "
 			+ "per report rather than several under different names. Carried into Remarks so the name "
 			+ "somebody chose is at least readable on the record." },
@@ -153,7 +153,7 @@ export const SCHED_FORM = [
 			+ "for the fourth." },
 
 	{ key: "dispatch", label: "Dispatch Type", kind: "select", where: "left", state: "live",
-		why: "ERPNext's scheduler mails and does nothing else, so this has one option. It is not a stub — "
+		why: "The site's scheduler mails and does nothing else, so this has one option. It is not a stub — "
 			+ "anything else would need somewhere to put the file that this site has not got." },
 
 	{ key: "period", label: "Date Range Type", kind: "select", where: "right", state: "live",
@@ -163,13 +163,13 @@ export const SCHED_FORM = [
 
 	{ key: "offset", label: "From Add / Less", kind: "number", where: "right", state: "build",
 		why: "Shifts the window backwards or forwards by that many periods — last month rather than this "
-			+ "one. ERPNext has no offset: `dynamic_date_period` is always the period ending now. Carried "
+			+ "one. The site has no offset: `dynamic_date_period` is always the period ending now. Carried "
 			+ "into Remarks, because a schedule that silently reported the wrong month would be worse "
 			+ "than one that says a person has to check." },
 
 	{ key: "disabled", label: "Disable Schedule", kind: "check", where: "right", state: "live",
 		field: "enabled",
-		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and ERPNext's asks "
+		why: "`Auto Email Report.enabled`, inverted — theirs asks whether it is off and the site's asks "
 			+ "whether it is on. The inversion is done on the way over rather than left to whoever reads "
 			+ "the two forms side by side." },
 
@@ -177,7 +177,7 @@ export const SCHED_FORM = [
 		why: "`Auto Email Report.email_to`. Several addresses, comma separated." },
 
 	{ key: "cc", label: "CC To", kind: "text", where: "wide", state: "build",
-		why: "No CC on ERPNext's Auto Email Report — it has one address list and sends to it. Not merged "
+		why: "No CC on the site's Auto Email Report — it has one address list and sends to it. Not merged "
 			+ "into Email To on the way over: a person copied in and a person sent to are different "
 			+ "things, and a form that quietly promoted one to the other would be lying about who the "
 			+ "report went to." },
@@ -187,33 +187,33 @@ export const SCHED_FORM = [
 			+ "confidence broken rather than a field lost." },
 
 	{ key: "subject", label: "Subject", kind: "text", where: "wide", state: "build",
-		why: "Frappe writes the subject itself, from the report's name and the period. There is no field "
+		why: "The site writes the subject itself, from the report's name and the period. There is no field "
 			+ "to override it, so what is typed here is carried into Remarks rather than into the mail." },
 
 	{ key: "message", label: "Message", kind: "textarea", where: "wide", state: "live",
 		field: "description",
-		why: "`Auto Email Report.description`, which Frappe puts in the body above the report. The one "
+		why: "`Auto Email Report.description`, which the site puts in the body above the report. The one "
 			+ "field on this half of the form that goes where it looks like it goes." },
 
 	{ key: "job", label: "Job Scheduler Type", kind: "select", where: "wide", state: "live",
 		field: "frequency",
-		why: "`Auto Email Report.frequency`. Their first option describes three boxes and ERPNext's "
+		why: "`Auto Email Report.frequency`. Their first option describes three boxes and the site's "
 			+ "answer is a word — see SCHED_JOBS, which is where that difference is written down." },
 
 	{ key: "day", label: "Day Number Of Month", kind: "number", where: "wide", state: "build",
-		why: "ERPNext has `day_of_week` for a weekly schedule and nothing for a day of the month: a "
+		why: "The site has `day_of_week` for a weekly schedule and nothing for a day of the month: a "
 			+ "Monthly report goes out on a day its scheduler picks. Carried into Remarks." },
 
 	{ key: "hour", label: "Hour", kind: "number", where: "wide", state: "build", suffix: "(in 24 hrs)",
-		why: "There is no hour on ERPNext's Auto Email Report. The bench's scheduler runs the queue and "
+		why: "There is no hour on the site's Auto Email Report. The bench's scheduler runs the queue and "
 			+ "the report goes when it is reached, which is the whole of the difference between the two "
-			+ "products here: theirs schedules a minute, ERPNext's schedules a day." },
+			+ "products here: theirs schedules a minute, the site's schedules a day." },
 
 	{ key: "minute", label: "Minute", kind: "number", where: "wide", state: "build",
 		why: "The same as Hour. Drawn because theirs is, and answered rather than left blank." },
 
 	{ key: "remarks", label: "Remarks", kind: "text", where: "wide", state: "build",
-		why: "No remarks field on ERPNext's Auto Email Report either — but `description` is free text and "
+		why: "No remarks field on the site's Auto Email Report either — but `description` is free text and "
 			+ "is where everything on this form with nowhere else to go ends up, this included. What goes "
 			+ "there is shown before anything is opened." },
 ];
@@ -228,7 +228,7 @@ export const SCHED_ACTS = {
 		+ "them — the subject, the message and the filter summary the schedule would carry. Their button "
 		+ "refreshes a schedule's data; this is the same act against the only source of criteria there is "
 		+ "here, which is the form this dialog was opened from.",
-	create: "Opens ERPNext's Auto Email Report on the site with this form already filled in. The schedule "
+	create: "Opens the site's Auto Email Report on the site with this form already filled in. The schedule "
 		+ "is created there, by whoever is logged in there, under the site's own validation — nothing on "
 		+ "this dashboard schedules anything, because a schedule needs something running when nobody is "
 		+ "watching and this is a browser tab.",

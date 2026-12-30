@@ -360,7 +360,7 @@ describe("step 4 — the sheet", () => {
 		const bindu = rows.find((r) => r.code === "MR002");
 		expect(bindu.days[1]).toBe(1);
 		expect(bindu.days.filter((d) => d === 1).length).toBe(1);
-		expect(v.container.textContent).toContain("1 day had no Attendance in Frappe and was taken from the punches.");
+		expect(v.container.textContent).toContain("1 day had no Attendance on the site and was taken from the punches.");
 		expect(calls).toEqual([]);
 	});
 

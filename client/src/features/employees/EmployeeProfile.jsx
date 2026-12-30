@@ -9,7 +9,7 @@ import { apiCall, apiDeleteFile, apiUpload } from "@/api/client";
 import { forgetEmployeeDoc, useEmployeeDoc } from "@/features/employees/useEmployeeDoc";
 import { needsDetails, scoped } from "@/lib/scope";
 import { clock, dmy, filled, fmt, tidyDept, todayIso } from "@/lib/format";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Desk, Empty, Scroll } from "@/components/ui";
 import { saveEmployee, saveEmployeePhoto } from "@/api/employee";
@@ -19,6 +19,7 @@ import {
 	CHOICES, LINK_LISTS, approverOptions, boxValue, changedCount, controlFor, patchFrom, reportsToOptions, whyNotEditable, withEdit,
 } from "@/lib/profedit";
 import { deskUrl } from "@/lib/desk";
+import { useActiveInView } from "@/lib/activeinview";
 import People from "@/components/People";
 import KitIcon from "@/components/kit/KitIcon";
 import { PageHead } from "@/components/kit/ui";
@@ -117,7 +118,7 @@ function Field({ doc, row, nulls, edit }) {
 	} else {
 		cls = "v gone";
 		text = field ? "no such field here" : "not on this site";
-		hint = why || "ERPNext's Employee has no field by this name.";
+		hint = why || "The site's Employee has no field by this name.";
 	}
 
 	/* Why there is no box here, for somebody looking for one.
@@ -275,7 +276,7 @@ function Card({ title, children, onRefresh, editing, onEdit, deskHref }) {
 						<KitIcon name="refresh" size={16} stroke={2} />
 					</button>
 					<Desk className="" href={deskHref} label="Open on the site"
-						title="Open this record on the ERPNext site — the whole form, including what this page does not draw.">
+						title="Open this record on the site — the whole form, including what this page does not draw.">
 						<KitIcon name="link" size={16} stroke={2} />
 					</Desk>
 				</span>
@@ -1101,7 +1102,7 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 						{/* Who changed what lives on the Version doctype, which nothing
 						    here reads — but it is also the timeline at the foot of the
 						    record on the site, which is where this goes. */}
-						<Desk className="k-btn k-btn-line k-btn-sm" href={deskHref} title="Who changed what, on the ERPNext site — the timeline at the foot of the record, which nothing here reads.">
+						<Desk className="k-btn k-btn-line k-btn-sm" href={deskHref} title="Who changed what, on the site — the timeline at the foot of the record, which nothing here reads.">
 							<KitIcon name="clock" size={14} stroke={2} />History
 						</Desk>
 					</span>
@@ -1203,7 +1204,7 @@ function NotActive({ doc, deskHref, deact }) {
 								{deact.busy ? "Activating…" : "Activate"}
 							</button>
 						)}
-						<Desk href={deskHref} title="The record on the ERPNext site.">Open on the site</Desk>
+						<Desk href={deskHref} title="The record on the site.">Open on the site</Desk>
 					</span>
 				</div>
 				<div className="prochips">
@@ -1285,6 +1286,8 @@ export default function EmployeeProfile() {
 		.sort((a, b) => (a.employee_name || "").localeCompare(b.employee_name || ""));
 	const picked = s.empSel && people.some((p) => p.name === s.empSel) ? s.empSel : "";
 	const tab = PROFILE_PANES[s.proftab] ? s.proftab : "about";
+	const tabstrip = useRef(null);
+	useActiveInView(tabstrip, tab);
 
 	useEmployeeDoc(picked);
 	const doc = picked ? s.empDoc[picked] : null;
@@ -1555,7 +1558,7 @@ export default function EmployeeProfile() {
 			{statusMsg}
 
 			<div className="probody-grid">
-				<nav className="protabs" aria-label="Profile sections">
+				<nav className="protabs" aria-label="Profile sections" ref={tabstrip}>
 					{PROFILE_TABS.filter((t) => t[0] !== "access" || s.accessAdmin === true).map((t) => {
 						const kids = t[3];
 						if (!kids) return <Tab t={t} tab={tab} assets={assetsMine} key={t[0]} />;

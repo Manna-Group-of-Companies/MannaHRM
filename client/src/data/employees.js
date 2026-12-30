@@ -100,7 +100,7 @@ export const ED_CHILD = {
 
 export const ED_WHY = {
 	child: "Lives in a child table on the record, so it cannot come from a list call — one document read per person, 161 requests for one report. It worked while this page drew the whole record underneath the form; that view was removed on 31 August 2026 to leave the criteria screen alone, so there is nowhere for these rows to land until Generate Report can carry them.",
-	nochild: "Factor HR carries this section; ERPNext's Employee has no child table for it at all, so no number of reads would find it. A gap in the model rather than in the request — it has to be built before it can be reported.",
+	nochild: "Factor HR carries this section; the site's Employee has no child table for it at all, so no number of reads would find it. A gap in the model rather than in the request — it has to be built before it can be reported.",
 	modifier: "A modifier on Category Detail rather than a section of its own, and it only means anything once categories are dated.",
 };
 // Always in the export, ticked or not: a row nobody can identify is not a row.
@@ -194,8 +194,10 @@ export const NEW_EMP_STEPS = [
 		   punch needs an email to sign in with. Company moved here from Job
 		   Organization rather than being asked twice. */
 		["Company and punching", [
-			["company",             "Company",      "select", 1, "company", 12],
-			["custom_punch_method", "Punch Method", "select", 1, "punch",   12],
+			/* Every step keeps to the same three columns, so a wide box is two of
+			   them (16) and not half the page, whose edge met nothing under it. */
+			["company",             "Company",      "select", 1, "company", 16],
+			["custom_punch_method", "Punch Method", "select", 1, "punch",   8],
 		]],
 		["", [
 			["employee_number",      "Emp Code",       "text",   1, "",           8],
@@ -260,8 +262,8 @@ export const NEW_EMP_STEPS = [
 	   attendance for, and that is not visible until payroll. */
 	["org", "Job Organization", [
 		["Where in the group", [
-			["branch",     "Branch",     "select", 0, "branch",     12],
-			["department", "Department", "select", 0, "department", 12],
+			["branch",     "Branch",     "select", 0, "branch",     8],
+			["department", "Department", "select", 0, "department", 16],
 		]],
 		["Role and reporting", [
 			["designation",    "Designation",       "select", 0, "designation", 8],
@@ -271,17 +273,14 @@ export const NEW_EMP_STEPS = [
 			   are created, and Reporting Manager above offers only the tagged
 			   managers of the company being typed in, and nobody else (managerChoices in
 			   lib/newemp.js). */
-			["custom_is_manager", "Manager", "check", 0, "", 12],
+			["custom_is_manager", "Manager", "check", 0, "", 8],
 			/* HR, 22 December 2026: everybody tagged is an office employee. */
-			["custom_is_office", "Office", "check", 0, "", 12],
+			["custom_is_office", "Office", "check", 0, "", 8],
 		]],
-		/* Two to a row rather than three. There is no third field to put beside
-		   them — Machine Code is on step 1, where their screenshot puts it — and a
-		   two-thirds row with a hole in it reads worse than two wide boxes. */
 		["How their attendance is judged", [
-			["default_shift", "Default Shift", "select", 0, "shift",   12],
-			["holiday_list",  "Holiday List",  "select", 0, "holiday", 12],
-			["custom_work_location", "Work Location", "select", 0, "worklocation", 12],
+			["default_shift", "Default Shift", "select", 0, "shift",   8],
+			["holiday_list",  "Holiday List",  "select", 0, "holiday", 8],
+			["custom_work_location", "Work Location", "select", 0, "worklocation", 8],
 		]],
 		["Punching from a phone", [
 			["custom_allow_remote_punch", "Punch From Anywhere", "check", 0, "", 24],
@@ -322,12 +321,12 @@ export const NEW_EMP_STEPS = [
 			["custom_spouse_name", "Spouse's Name", "text", 0, "", 8],
 		]],
 		["Nationality and religion", [
-			["custom_nationality", "Nationality", "text", 0, "", 12],
-			["custom_religion",    "Religion",    "text", 0, "", 12],
+			["custom_nationality", "Nationality", "text", 0, "", 8],
+			["custom_religion",    "Religion",    "text", 0, "", 8],
 		]],
 		["Address", [
-			["current_address",   "Current Address",   "text", 0, "", 12],
-			["permanent_address", "Permanent Address", "text", 0, "", 12],
+			["current_address",   "Current Address",   "text", 0, "", 24],
+			["permanent_address", "Permanent Address", "text", 0, "", 24],
 		]],
 	]],
 ];
@@ -352,7 +351,7 @@ export const NEW_EMP_ELSEWHERE = {
    typed into a box whose contents go nowhere. Keyed by label, because the
    fieldname is exactly what these do not have. */
 export const NEW_EMP_NOFIELD = {
-	"Short Name": "No field on ERPNext's Employee, standard or backfilled. `employee_name` is derived "
+	"Short Name": "No field on the site's Employee, standard or backfilled. `employee_name` is derived "
 		+ "from the three name fields and is not a short name. Nothing here would store it, so nothing "
 		+ "here collects it.",
 };
@@ -391,11 +390,11 @@ export const NEW_EMP_HINT = {
 		+ "halves are allowed, and 0 gives none. Credited from the month they join, or this month if "
 		+ "that is earlier.",
 	"Status": "Active is what a new hire is. Anything else here is a record being back-filled.",
-	"Confirmation Date": "ERPNext's own field, which this writes. The 25 August backfill put Factor "
+	"Confirmation Date": "The site's own field, which this writes. The 25 August backfill put Factor "
 		+ "HR's value in a second one, custom_confirmation_date, and that column is history — this "
 		+ "form leaves it alone.",
 	"Reporting Manager": "Approvals route on this. Left empty, this person's requests reach nobody.",
-	"Approving Manager": "The managers of this company who have a login. ERPNext holds this as a "
+	"Approving Manager": "The managers of this company who have a login. The site holds this as a "
 		+ "User rather than an Employee, so a manager with no login cannot be chosen here.",
 	"Default Shift": "What decides whether a punch is late, and which day a night shift belongs to. "
 		+ "Left empty, nothing generates attendance for this person.",
@@ -441,12 +440,6 @@ export const EMP_IMPORTS = [
 	["File Import", "up", "page:upload",
 		"New people, and corrections to people on file, from an Excel sheet with the same columns as "
 		+ "Create Employee. Matched on Emp Code; nothing is written until you press Apply."],
-	/* Their week-off is a column on a person. Here it is not — a week-off comes
-	   off the Holiday List somebody is pointed at, so what there is to import is
-	   lists, and the per-person half is one column on the File Import above. */
-	["Week-Off Import", "up", "holiday",
-		"A week-off is a Holiday List on this site rather than a column on a person, so this opens the "
-		+ "lists. To set which list somebody follows, use File Import with a holiday_list column."],
 	/* No bulk path, and no honest way to fake one. */
 	["Picture Import", "pic", "",
 		"No bulk path on this site. Employee.image is one attachment per record, so a control here "
@@ -479,9 +472,6 @@ export const EMP_MORE = [
 		"Everybody hired and not yet on the payroll, as Factor HR lists them — with the employee code, "
 		+ "the joining date and the contact details each candidate arrived with, and Pull Candidate on "
 		+ "every row.", "import"],
-	["Import From Recruitment", "user", "Job Applicant",
-		"Recruitment's own record on this site. An applicant becomes an Employee through the offer "
-		+ "on it, which is where this opens."],
 	["Export Employees Data", "down", "",
 		"The people this page is showing — every filter and the search included — as a CSV."],
 ];
@@ -534,7 +524,7 @@ export const EXPORT_COLS = [
 
 /** The two controls on their dialog this site cannot answer, and why. */
 export const EXPORT_DEAD = {
-	active: "ERPNext's Employee has no Active Date. Factor HR's own Employee Detail carries these two "
+	active: "The site's Employee has no Active Date. Factor HR's own Employee Detail carries these two "
 		+ "boxes as well and this dashboard draws them dead there too — what they date (reinstatement, "
 		+ "confirmation, something else) has never been established, and a date filter guessing at it "
 		+ "would quietly leave people out of the file.",
@@ -597,7 +587,7 @@ export const EXP_BLANK = () => ({
 export const DL_KINDS = [
 	{
 		key: "image", label: "Employee Profile Picture", fields: ["image"],
-		why: "ERPNext's `image` on Employee — an Attach Image, so the picture is a File and the field "
+		why: "The site's `image` on Employee — an Attach Image, so the picture is a File and the field "
 			+ "holds its URL. This is the one option here that is a picture rather than paperwork.",
 	},
 	{
@@ -609,7 +599,7 @@ export const DL_KINDS = [
 	},
 	{
 		key: "family", label: "Employee Family Member Documents",
-		why: "Nothing to attach to. ERPNext keeps next of kin as three free-text fields on the Employee "
+		why: "Nothing to attach to. The site keeps next of kin as three free-text fields on the Employee "
 			+ "— name, relation, phone — rather than as a record, and a File is filed against a document. "
 			+ "A family member has to exist as one before their paperwork can hang off it.",
 	},
@@ -628,7 +618,7 @@ export const DL_KINDS = [
 		key: "bank", label: "Employee Bank",
 		why: "Bank name, account and IBAN are fields on the Employee and this dashboard already reports "
 			+ "them. What their option downloads is presumably the cancelled cheque or passbook page "
-			+ "behind them, and ERPNext's Employee has no attachment field for either.",
+			+ "behind them, and the site's Employee has no attachment field for either.",
 	},
 ];
 
