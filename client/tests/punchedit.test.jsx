@@ -212,7 +212,7 @@ describe("select an employee and add a shift", () => {
 			.toBe("Adding this shift will also change: Day (SA-1) now ends 27-Sep-2026 · Day resumes 04-Oct-2026 →.");
 	});
 
-	it("dated shifts are a row each, in the order they are worked, each with its own Remove", async () => {
+	it("only the last shift given is shown, never the weeks before it", async () => {
 		set(loadedState());
 		const emp = getState().employees.find((e) => e.status === "Active") || getState().employees[0];
 		set({
@@ -225,9 +225,8 @@ describe("select an employee and add a shift", () => {
 		});
 		await act(async () => { render(<Provider store={store}><Regularization /></Provider>); });
 		const removes = screen.getAllByRole("button", { name: /^Remove (Day|Night) from/ });
-		expect(removes.map((b) => b.getAttribute("aria-label"))).toEqual(["Remove Day from 01-Sep-2026", "Remove Night from 20-Sep-2026"]);
-		expect(removes.map((b) => b.closest("li").querySelector(".dates").textContent))
-			.toEqual(["01-Sep-2026 – 06-Sep-2026", "20-Sep-2026 – ongoing"]);
+		expect(removes.map((b) => b.getAttribute("aria-label"))).toEqual(["Remove Night from 20-Sep-2026"]);
+		expect(removes[0].closest(".shgiven").querySelector(".dates").textContent).toBe("20-Sep-2026 – ongoing");
 	});
 });
 

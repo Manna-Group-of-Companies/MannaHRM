@@ -886,8 +886,11 @@ function ShiftPanel({ s, emp, cyc }) {
 	const [msg, setMsg] = useState({ text: "", bad: false });
 	useEffect(() => { setF({ shift: emp.default_shift || "", from: todayIso(), to: "", back: false }); setMsg({ text: "", bad: false }); }, [emp.name]);
 	const mine = s.regMonth.key === `${emp.name}|${cyc}` ? s.regMonth.assignments || [] : [];
-	/* Listed in the order they are worked, whatever order the site gave them in. */
-	const dated = [...mine].sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
+	/* One shift, the last one given, however many weeks came before it (HR, 30
+	   December 2026): a shift changes every week, and a row for each read as
+	   somebody on three shifts. The earlier ones stay on the site, because the
+	   days already worked are paid on them, and each day below names its own. */
+	const given = mine.reduce((last, a) => (!last || String(a.start_date) > String(last.start_date) ? a : last), null);
 	/* What the new shift will do to the ones already there — said before the
 	   button rather than discovered after it. The site's own list is read again
 	   when it is pressed; this is the month on screen. */
@@ -951,20 +954,17 @@ function ShiftPanel({ s, emp, cyc }) {
 			{ahead ? <Note className="warn">Adding this shift will also change: {ahead}.</Note> : null}
 			{msg.text ? <div className={"note" + (msg.bad ? " bad" : "")} role="status">{msg.text}</div> : null}
 
-			{dated.length ? (
-				<div className="shlist">
-					<h4>Dated shifts</h4>
-					<ul>
-						{dated.map((a) => (
-							<li key={a.name}>
-								<b>{shiftLabel(a.shift_type, s.shiftWindows)}</b>
-								<span className="dates">{dmy(a.start_date)} – {a.end_date ? dmy(a.end_date) : "ongoing"}</span>
-								<button type="button" className="embtn bad" disabled={busy}
-									aria-label={`Remove ${a.shift_type} from ${dmy(a.start_date)}`}
-									onClick={() => run(() => removeShiftForDates(emp, a, cyc))}>Remove</button>
-							</li>
-						))}
-					</ul>
+			{given ? (
+				<div className="shgiven">
+					<small>Shift given</small>
+					<b>{shiftLabel(given.shift_type, s.shiftWindows)}</b>
+					<span className="dates">
+						{dmy(given.start_date)} – {given.end_date ? dmy(given.end_date) : "ongoing"}
+						{given.end_date && given.end_date < todayIso() ? " · ended" : ""}
+					</span>
+					<button type="button" className="embtn bad" disabled={busy}
+						aria-label={`Remove ${given.shift_type} from ${dmy(given.start_date)}`}
+						onClick={() => run(() => removeShiftForDates(emp, given, cyc))}>Remove</button>
 				</div>
 			) : null}
 		</section>

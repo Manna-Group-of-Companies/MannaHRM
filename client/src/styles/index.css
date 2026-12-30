@@ -3986,8 +3986,8 @@
   .rnote.bad { @apply text-bad; }
 
   /* A picked person's shift (30 December 2026). It was one wrapping line of
-     words and boxes, with From on one row, To on the next and every dated
-     shift run together in a sentence under them. */
+     words and boxes, with From on one row, To on the next and every shift
+     ever given run together in a sentence under them. */
   .shcard { @apply flex flex-col gap-[1rem] bg-card border border-line rounded-md px-[1.375rem] py-[1.25rem] mb-[1rem] shadow-raise min-w-0; }
   .shcard > header { @apply flex flex-wrap items-center gap-x-[.75rem] gap-y-[.4rem]; }
   .shcard h3 { @apply font-display text-ink font-bold; font-size: 1.125rem; letter-spacing: -.01em; }
@@ -4003,14 +4003,10 @@
   .shgrp > :is(.btn, .embtn) { min-height: 2.875rem; }
   .shor { @apply inline-flex items-center text-fine text-ink-3; min-height: 2.875rem; }
   .shback { @apply inline-flex items-center gap-[.5rem] text-fine text-ink; }
-  .shlist { @apply border-t border-line pt-[1rem]; }
-  .shlist h4 { @apply text-fine font-semibold text-ink-2 mb-[.25rem]; }
-  .shlist ul { @apply list-none m-0 p-0; }
-  .shlist li { @apply flex flex-wrap items-center gap-x-[1rem] gap-y-[.2rem] py-[.5rem] border-b border-line; }
-  .shlist li:last-child { @apply border-b-0 pb-0; }
-  .shlist b { @apply text-fine font-semibold text-ink min-w-0; flex: 1 1 20rem; overflow-wrap: anywhere; }
-  .shlist .dates { @apply text-fine text-ink-2 tabular-nums whitespace-nowrap; }
-  .shlist .embtn { min-height: 2.25rem; }
+  .shgiven { @apply flex flex-wrap items-center gap-x-[1rem] gap-y-[.2rem] border-t border-line pt-[1rem]; }
+  .shgiven small { @apply text-fine font-semibold text-ink-2; }
+  .shgiven b { @apply text-fine font-semibold text-ink min-w-0; flex: 1 1 20rem; overflow-wrap: anywhere; }
+  .shgiven .dates { @apply text-fine text-ink-2 tabular-nums whitespace-nowrap; }
   .rreason { @apply text-fine bg-card border border-line rounded px-[.4rem] py-[.2rem] w-[14rem]; }
   table.rgrid .rgedit { @apply w-full h-full bg-transparent border-0 cursor-pointer font-mono text-tiny; color: inherit; }
   table.rgrid .rgedit:hover { @apply underline; }
@@ -7647,8 +7643,8 @@ td > .sdot { margin-right: .2rem; }
   .shgrp > label { flex: 1 1 8rem; }
   .shgrp > :is(.btn, .embtn), .shor { flex: 1 1 100%; }
   .shor { min-height: 0; }
-  .shlist b { flex-basis: 100%; }
-  .shlist .dates { margin-right: auto; }
+  .shgiven b { flex-basis: 100%; }
+  .shgiven .dates { margin-right: auto; }
   .kit .k-sec-h h3 { white-space: nowrap; }
   /* The four figures are divided by straight lines. Each kept a card's round
      corners here, and the lines curled away from each other. */
