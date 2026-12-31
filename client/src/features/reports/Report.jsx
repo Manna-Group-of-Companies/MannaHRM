@@ -5,7 +5,9 @@ import { download, toCsv } from "@/lib/csv";
 import { dmy, isoAgo, todayIso } from "@/lib/format";
 import { Empty, Scroll } from "@/components/ui";
 import { LocCell } from "@/components/PunchMap";
+import { Pill } from "@/components/kit/ui";
 import { useDayInput } from "@/features/attendance/dayinput";
+import { useLeaveList } from "@/features/reports/leaveinput";
 import ExportButtons from "@/components/ExportButtons";
 import { LEAVE_STATUS_PICK, askText, daysBetween, reportFor, reportInput, specSheet } from "@/data/reports";
 
@@ -52,10 +54,12 @@ export default function Report({ section, id }) {
 
 	const punched = Boolean(spec?.punches);
 	const day = useDayInput(punched ? ask.day : "");
+	const leave = useLeaveList(section === "leave");
 
 	if (!spec) return <Empty title="No such report">Nothing is registered at this address.</Empty>;
 
-	const waiting = punched && (!day.ready || Boolean(day.err));
+	const err = day.err || leave.err;
+	const waiting = (punched && !day.ready) || !leave.ready || Boolean(err);
 	const rows = waiting ? [] : spec.build(punched ? day.input : reportInput(s, section), ask);
 
 	const csv = () => download(
@@ -71,7 +75,7 @@ export default function Report({ section, id }) {
 		<>
 			<div className="legend">
 				<b className="font-display">{spec.title}</b>
-				<span>{rows.length} {rows.length === 1 ? "row" : "rows"}</span>
+				<span>{waiting ? "…" : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`}</span>
 			</div>
 
 			<div className="embar">
@@ -85,7 +89,8 @@ export default function Report({ section, id }) {
 			</div>
 
 			{waiting ? (
-				day.err ? <div className="deerr" role="alert"><b>{day.err}</b></div>
+				err ? <div className="deerr" role="alert"><b>{err}</b></div>
+					: !punched ? <div className="regload">Reading the leave applications…</div>
 					: ask.day ? <div className="regload">Reading {dmy(ask.day)}…</div> : <Empty title="Pick a date" />
 			) : rows.length === 0 ? (
 				/* The title says what an empty result *means* here, because it is never
@@ -111,6 +116,7 @@ export default function Report({ section, id }) {
 											return (
 												<td key={key} className={cls || undefined}>
 													{punch ? <LocCell r={punch(r)} e={r} />
+														: key === "status" && v ? <Pill status={v}>{v}</Pill>
 														: v === "" || v == null ? <span className="text-ink-3">—</span> : v}
 												</td>
 											);

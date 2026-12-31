@@ -123,7 +123,7 @@ const initial = {
 	homeAtt: null,
 	/** Employee Attendance: whose days it shows. Team Attendance sets it. */
 	attEmp: "",
-	/** Team Time Off: every leave application from the start of last year (api/leavelist.js). */
+	/** Every leave application this login may read, any status (api/leavelist.js). */
 	lvAll: { state: "", rows: [] },
 	/** Recruitment: every opening and applicant (api/jobs.js), and the job and applicant open. */
 	rec: { state: "", jobs: [], apps: [], criteria: false, detail: false, err: "" },

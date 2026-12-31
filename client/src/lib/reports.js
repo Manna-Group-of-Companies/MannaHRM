@@ -305,17 +305,18 @@ export function leaveHistory(leaveRows) {
 
 /** An application's status as the history reads it: **Pending** for one
     nobody has decided — the site's `Open`, or no status at all, for the reason
-    `pendingLeave` gives — and the site's own word for everything else. */
-export const leaveStatus = (r) => (!r.status || r.status === "Open" ? "Pending" : r.status);
+    `pendingLeave` gives — and the site's own word for everything else. A
+    cancelled document is Cancelled whatever its status says: read as Approved
+    it would be a day of leave nobody has. */
+export const leaveStatus = (r) => (Number(r.docstatus) === 2 ? "Cancelled"
+	: !r.status || r.status === "Open" ? "Pending" : r.status);
 
-/** Leave Application History narrowed to one status — "pending", "approved" —
-    or every application for anything else. Pending Leave Applications and
+/** Leave Application History narrowed to one status — "pending", "approved",
+    "rejected", "cancelled" — or every application when none is picked. Pending Leave Applications and
     Leave Availed Detail were this with the choice made for you; both pages
     were hidden on 26 Sep 2026 and the choice moved here. */
 export function leaveByStatus(leaveRows, status) {
-	if (status === "pending") return pendingLeave(leaveRows);
-	if (status === "approved") return availedLeave(leaveRows);
-	return leaveHistory(leaveRows);
+	return leaveHistory(leaveRows).filter((r) => !status || leaveStatus(r).toLowerCase() === status);
 }
 
 /** Pending Leave Application Report — the ones still waiting on somebody.
@@ -324,11 +325,11 @@ export function leaveByStatus(leaveRows, status) {
     decided is exactly what this report is for, and treating a blank as decided
     would hide the worst case. */
 export function pendingLeave(leaveRows) {
-	return leaveHistory(leaveRows).filter((r) => !r.status || r.status === "Open");
+	return leaveByStatus(leaveRows, "pending");
 }
 
 /** Leave Availed Detail Report — approved leave only, which is what has
     actually been taken. */
 export function availedLeave(leaveRows) {
-	return leaveHistory(leaveRows).filter((r) => r.status === "Approved");
+	return leaveByStatus(leaveRows, "approved");
 }

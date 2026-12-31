@@ -242,6 +242,8 @@ describe("leave, as their reports count it", () => {
 		expect(rows.map(leaveStatus)).toEqual(["Approved", "Pending", "Pending", "Approved"]);
 		expect(leaveStatus({ status: "Rejected" })).toBe("Rejected");
 		expect(leaveStatus({ status: "Cancelled" })).toBe("Cancelled");
+		/* A cancelled document is never leave somebody has. */
+		expect(leaveStatus({ status: "Approved", docstatus: 2 })).toBe("Cancelled");
 	});
 
 	it("the history narrows to pending or to approved, and holds every application otherwise", () => {

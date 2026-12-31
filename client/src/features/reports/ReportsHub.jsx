@@ -7,6 +7,7 @@ import { Scroll } from "@/components/ui";
 import ExportButtons from "@/components/ExportButtons";
 import Link from "@/routes/Link";
 import { useDayInput } from "@/features/attendance/dayinput";
+import { useLeaveList } from "@/features/reports/leaveinput";
 import { REPORTS, askText, reportInput, specSheet } from "@/data/reports";
 import { FACTOHR_MENU } from "@/data/factohr";
 
@@ -115,8 +116,10 @@ export default function ReportsHub() {
 	const specs = REPORTS.filter((r) => !isHidden(r.section, r.id) && !REPLACED.has(r.section + "/" + r.id));
 	const { elsewhere } = reportTables(specs);
 	const day = useDayInput(specs.some((r) => r.punches) ? ask.day : "");
+	const leave = useLeaveList(specs.some((r) => r.section === "leave"));
 	const built = specs.map((spec) => {
-		const waiting = Boolean(spec.punches) && (!day.ready || Boolean(day.err));
+		const read = spec.punches ? day : spec.section === "leave" ? leave : null;
+		const waiting = Boolean(read) && (!read.ready || Boolean(read.err));
 		return { spec, waiting, rows: waiting ? [] : spec.build(spec.punches ? day.input : reportInput(s, spec.section), ask) };
 	});
 	const sheet = (b) => specSheet(b.spec, b.rows, askText(b.spec, ask, s.company));
@@ -148,7 +151,7 @@ export default function ReportsHub() {
 					sheets={() => built.map(sheet)} />
 			</div>
 
-			{day.err ? <div className="deerr" role="alert"><b>{day.err}</b></div> : null}
+			{[day.err, leave.err].filter(Boolean).map((e) => <div className="deerr" role="alert" key={e}><b>{e}</b></div>)}
 
 			<Scroll>
 				<table>

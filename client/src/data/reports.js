@@ -2,7 +2,6 @@ import { clock, dmy, tidyDept } from "../lib/format.js";
 import { coordText, placeText } from "../lib/punchplace.js";
 import { active, scoped } from "../lib/scope.js";
 import { plain } from "../lib/export.js";
-import { openLeave } from "../lib/correctionscope.js";
 import {
 	absent, availedLeave, directory, headCount, inOutCount, leaveByStatus, leaveStatus,
 	missedPunches, newJoiners, orgChart, pendingLeave, present, shiftReport, weekoffs,
@@ -216,7 +215,7 @@ export const REPORTS = [
 		id: "history", section: "leave", title: "Leave Application History", ico: "📜", ask: "status",
 		build: (s, a) => leaveByStatus(s.leave, a && a.status),
 		cols: [
-			["Emp code", "emp_code", "mono", (r) => r.employee || ""],
+			["Emp code", "emp_code", "mono", (r) => r.emp_code || r.employee || ""],
 			["Name", "name", "", (r) => r.employee_name || r.employee || ""],
 			["Type", "type", "", (r) => r.leave_type || "—"],
 			["From", "from", "mono", (r) => dmy(r.from_date)],
@@ -225,8 +224,8 @@ export const REPORTS = [
 			["Applied", "applied", "mono", (r) => dmy(r.posting_date || r.creation)],
 			["Status", "status", "", leaveStatus],
 		],
-		empty: "No leave applications with that status have been read.",
-		note: "Every application this dashboard holds, or only the Pending or the Approved ones. "
+		empty: "No leave applications found.",
+		note: "Every employee's applications, or only those with the status picked. "
 			+ "<b>Pending is one nobody has decided</b> — the site's <code>Open</code>, and an "
 			+ "application with no status at all, because reading a blank as decided would hide the "
 			+ "worst case. <b>Days count both ends</b> — a Monday-to-Monday application is eight days, "
@@ -237,7 +236,7 @@ export const REPORTS = [
 		id: "pending", section: "leave", title: "Pending Leave Applications", ico: "⏳", ask: "",
 		build: (s) => pendingLeave(s.leave),
 		cols: [
-			["Emp code", "emp_code", "mono", (r) => r.employee || ""],
+			["Emp code", "emp_code", "mono", (r) => r.emp_code || r.employee || ""],
 			["Name", "name", "", (r) => r.employee_name || r.employee || ""],
 			["Type", "type", "", (r) => r.leave_type || "—"],
 			["From", "from", "mono", (r) => dmy(r.from_date)],
@@ -254,7 +253,7 @@ export const REPORTS = [
 		id: "availed", section: "leave", title: "Leave Availed Detail", ico: "🌴", ask: "",
 		build: (s) => availedLeave(s.leave),
 		cols: [
-			["Emp code", "emp_code", "mono", (r) => r.employee || ""],
+			["Emp code", "emp_code", "mono", (r) => r.emp_code || r.employee || ""],
 			["Name", "name", "", (r) => r.employee_name || r.employee || ""],
 			["Type", "type", "", (r) => r.leave_type || "—"],
 			["From", "from", "mono", (r) => dmy(r.from_date)],
@@ -298,11 +297,21 @@ export const reportFor = (section, id) =>
     that can never be anything but empty. */
 const ROWS_FOR = { employees: scoped, attendance: active, leave: active };
 
+/** Every leave application read, for the company picked: the person's own
+    company, and the application's where they are on no record. Not the approval
+    queue, which is open applications only. */
+function leaveOf(store) {
+	const byName = store.byName || {};
+	return (store.lvAll?.rows || [])
+		.map((r) => ({ ...r, emp_code: byName[r.employee] ? code(byName[r.employee]) : r.employee }))
+		.filter((r) => !store.company || (byName[r.employee]?.company || r.company) === store.company);
+}
+
 /** The store, as the `s` every spec's `build` reads. One function, so the
     report's own page and the Reports page cannot build the same report off two
     different lists of people. */
 export const reportInput = (store, section) => ({
-	rows: (ROWS_FOR[section] || scoped)(store), checkins: store.checkins, leave: openLeave(store.approvals),
+	rows: (ROWS_FOR[section] || scoped)(store), checkins: store.checkins, leave: leaveOf(store),
 	holidays: store.holidays, places: store.workLocs,
 });
 
@@ -310,7 +319,8 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 	"September", "October", "November", "December"];
 
 /** The Status choice on Leave Application History: `[value, label]`. */
-export const LEAVE_STATUS_PICK = [["", "All"], ["pending", "Pending"], ["approved", "Approved"]];
+export const LEAVE_STATUS_PICK = [["", "All"], ["pending", "Pending"], ["approved", "Approved"],
+	["rejected", "Rejected"], ["cancelled", "Cancelled"]];
 
 /** What the reader chose, in words — the line under a report's title in a file,
     which is read long after anybody remembers what was typed into the page. */
