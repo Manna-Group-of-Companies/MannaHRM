@@ -47,14 +47,14 @@ describe("Reports", () => {
 
 	it("offers a company login only the attendance reports its menu had", () => {
 		expect(attTilesFor("mannarubber@gmail.com", true).map((t) => t[0]))
-			.toEqual(["inout", "daily", "monthly", "absent", "leave", "ot", "weekly", "shiftcheck"]);
+			.toEqual(["inout", "daily", "monthly", "absent", "late", "leave", "ot", "weekly", "shiftcheck"]);
 		expect(attTilesFor(HR, true)).toHaveLength(14);
 	});
 
 	it("opens Leave Report from Attendance for a company login, whose menu does not name it", async () => {
 		await act(async () => set({ ...loadedState(), user: "mannarubber@gmail.com", admin: true, section: "reports", subtab: "overview" }));
 		const { container } = draw(<Reports />);
-		const box = [...container.querySelectorAll(".k-grid2")][0].querySelectorAll(".k-tile")[4];
+		const box = [...container.querySelectorAll(".k-grid2")][0].querySelectorAll(".k-tile")[5];
 		expect(box.querySelector("h3").textContent).toBe("Leave Report");
 		await act(async () => { box.click(); });
 		expect(getState().subtab).toBe("leave");

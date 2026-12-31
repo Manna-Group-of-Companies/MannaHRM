@@ -16,11 +16,11 @@ const MRP = "mannarubber@gmail.com";
 describe("the Manna Rubber Products login's Attendance menu", () => {
 	beforeEach(() => resetStore());
 
-	it("is exactly the register, In Out, Monthly, OT, Daily, Absent, Weekly, Manage Shift and Shift Check, in that order", () => {
+	it("is exactly the register, In Out, Monthly, OT, Daily, Absent, Late and Early, Weekly, Manage Shift and Shift Check, in that order", () => {
 		const tabs = tabsFor("attendance", MODULES.attendance.tabs, MRP);
 		expect(tabs.map((t) => t[1])).toEqual([
 			"Employee Attendance Regularization", "In Out Activities Report", "Monthly Basic Attendance", "OT Report",
-			"Daily Detail Attendance Report", "Absent Report", "Weekly Report", "Manage Shift", "Shift Check",
+			"Daily Detail Attendance Report", "Absent Report", "Late Coming and Early Going Report", "Weekly Report", "Manage Shift", "Shift Check",
 		]);
 	});
 
@@ -48,14 +48,14 @@ describe("the Manna Rubber Products login's Attendance menu", () => {
 	   this login keeps it, the site calling it an admin; Monthly Basic is a box
 	   on Reports. So the register is its one Attendance page, and one page
 	   draws no strip. */
-	it("is the register alone, Monthly Basic on Reports and Manage Shift in Settings, and the dialog offers its five reports", async () => {
+	it("is the register alone, Monthly Basic on Reports and Manage Shift in Settings, and the dialog offers its six reports", async () => {
 		set({ ...loadedState(), user: MRP, section: "attendance", subtab: "overview" });
 		await act(async () => { render(<Provider store={store}><SubNav /></Provider>); });
 		expect(screen.queryAllByRole("link")).toHaveLength(0);
 		expect(allowedFor("attendance", MRP, true)).toContain("monthly");
 		expect(sectionFor("settings", true, MRP)).toBe(true);
 		expect(tabsFor("settings", MODULES.settings.tabs, MRP, true).map((t) => t[0])).toContain("shifts");
-		expect(reportsFor(MRP, true).map((r) => r[0]).sort()).toEqual(["absent", "daily", "inout", "ot", "weekly"]);
+		expect(reportsFor(MRP, true).map((r) => r[0]).sort()).toEqual(["absent", "daily", "inout", "late", "ot", "weekly"]);
 	});
 
 	it("finds Manage Shift under Settings and not under Attendance, for HR as well", () => {

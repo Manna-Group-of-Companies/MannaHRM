@@ -71,7 +71,7 @@ describe("the eleven reports", () => {
 		expect(reportsFor("hr@mannarubber.com", true)).toHaveLength(12);
 		expect(reportsFor("hitechrubber@gmail.com", true)).toHaveLength(12);
 		expect(reportsFor("mannarubber@gmail.com", true).map((r) => r[0]).sort())
-			.toEqual(["absent", "daily", "inout", "ot", "weekly"]);
+			.toEqual(["absent", "daily", "inout", "late", "ot", "weekly"]);
 		expect(reportsFor("someone@mannarubber.com", false)).toEqual([]);
 	});
 
