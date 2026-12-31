@@ -25,10 +25,10 @@ describe("Reports", () => {
 		await act(async () => set({ ...loadedState(), user: HR, admin: true, section: "reports", subtab: "overview" }));
 		const { container } = draw(<Reports />);
 		const boxes = [...container.querySelectorAll(".k-tile h3")].map((h) => h.textContent);
-		expect(boxes.slice(0, 13)).toEqual([
+		expect(boxes.slice(0, 14)).toEqual([
 			"In / Out Activity Report", "Daily Detail Attendance Report", "Monthly Basic Attendance Report",
 			"Monthly Summary Attendance Report", "Present Report", "Absent Report",
-			"Late Coming and Early Going Report", "MSP Report", "In / Out Count Report",
+			"Late Coming and Early Going Report", "Leave Report", "MSP Report", "In / Out Count Report",
 			"Employee Shift Report", "OT Report", "Weekly Report", "Shift Check",
 		]);
 		expect(boxes).toHaveLength(ATT_TILES.length + REPORT_TILES.length + 1);
@@ -47,8 +47,18 @@ describe("Reports", () => {
 
 	it("offers a company login only the attendance reports its menu had", () => {
 		expect(attTilesFor("mannarubber@gmail.com", true).map((t) => t[0]))
-			.toEqual(["inout", "daily", "monthly", "absent", "ot", "weekly", "shiftcheck"]);
-		expect(attTilesFor(HR, true)).toHaveLength(13);
+			.toEqual(["inout", "daily", "monthly", "absent", "leave", "ot", "weekly", "shiftcheck"]);
+		expect(attTilesFor(HR, true)).toHaveLength(14);
+	});
+
+	it("opens Leave Report from Attendance for a company login, whose menu does not name it", async () => {
+		await act(async () => set({ ...loadedState(), user: "mannarubber@gmail.com", admin: true, section: "reports", subtab: "overview" }));
+		const { container } = draw(<Reports />);
+		const box = [...container.querySelectorAll(".k-grid2")][0].querySelectorAll(".k-tile")[4];
+		expect(box.querySelector("h3").textContent).toBe("Leave Report");
+		await act(async () => { box.click(); });
+		expect(getState().subtab).toBe("leave");
+		expect(container.querySelector(".k-back").textContent).toBe("Leave Report");
 	});
 
 	it("counts the headcount at a month's end: joined by then and not yet relieved", () => {

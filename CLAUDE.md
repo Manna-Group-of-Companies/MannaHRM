@@ -580,10 +580,10 @@ existing `Attendance Log` history should be migrated is still open.
   December 2026, or any From and To (`DaysByPerson` in `RangeReports.jsx`):
   each person's present and half days, or absent days, counted by Monthly
   Summary's own rows; the one day is under Day wise.
-- **Leave Report** (asked for by HR, 30 December 2026): Reports → Leave Report,
-  one row a person for a month — Emp Code, Name, Available Leave, Leave Taken —
-  of Casual Leave, or another type picked, or all. **Available is what they had
-  for the month, before what they took** (HR, the same day: two had and two
+- **Leave Report** (asked for by HR, 30 December 2026): Reports → Attendance →
+  Leave Report (there for every login since 31 December), one row a person for a
+  month — Emp Code, Name, Available Leave, Leave Taken — of Casual Leave, or
+  another type picked, or all. **Available is what they had for the month, before what they took** (HR, the same day: two had and two
   taken read 0), which is Leave Monthly Availed's Brought Fwd + Earned
   (`monthByPerson` in `client/src/lib/leavebalance.js`); that page has what is
   left.

@@ -8,7 +8,6 @@ export const REPORT_TILES = [
 	["headcount", "Headcount (Point-in-time)", "Breakdown of all current employees.", "users"],
 	["onboarding", "Onboarding", "New employees by month of their join date.", "user"],
 	["offboarding", "Offboarding", "Leavers by month of their last working day.", "door"],
-	["leave", "Leave Report", "Each person's available leave and leave taken in a month.", "cal"],
 	["balance", "Time Off Balance", "An overview of employees’ time off balances.", "clock"],
 	["pipeline", "Recruitment Pipeline", "How far applicants have got, by job and by source.", "brief"],
 	["data", "Employee Data Reports", "Age, gender and birthdays.", "trend"],
@@ -29,6 +28,9 @@ export const ATT_TILES = [
 	["absent", "Absent Report", "Each person's absent days, by month or by date.", "x"],
 	/* 30 December 2026, asked for by HR. */
 	["late", "Late Coming and Early Going Report", "Who came late or left early, by month or day by day.", "clock"],
+	/* Moved up from People and hiring on 31 December 2026, asked for: HR looks
+	   for leave beside attendance. Every login has it — see `attTilesFor`. */
+	["leave", "Leave Report", "Each person's available leave and leave taken in a month.", "cal"],
 	["msp", "MSP Report", "The single punches somebody has to fix.", "info"],
 	["iocount", "In / Out Count Report", "How many ins and outs each person made on a day.", "list"],
 	["shiftrep", "Employee Shift Report", "Each person's shift.", "clock"],

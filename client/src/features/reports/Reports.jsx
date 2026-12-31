@@ -419,17 +419,18 @@ function Turnover() {
 
 const ATT_PAGE = {
 	inout: InOut, daily: DailyDetail, monthly: MonthlyBasic, summary: MonthlySummary,
-	present: PresentReport, absent: AbsentReport, late: LateEarlyReport, msp: MspReport,
+	present: PresentReport, absent: AbsentReport, late: LateEarlyReport, leave: LeaveReport, msp: MspReport,
 	iocount: report("attendance", "iocount"), shiftrep: report("attendance", "shiftrep"),
 	ot: OtReport, weekly: WeeklyReport, shiftcheck: ShiftCheck,
 };
 
 
 /** The attendance boxes this login may open: those its attendance menu names,
-    or all of them where its menu is the whole module. */
+    or all of them where its menu is the whole module. Leave Report is on
+    nobody's attendance menu and every login had its box, so it always stays. */
 export function attTilesFor(user, admin) {
 	const only = allowedFor("attendance", user, admin);
-	return ATT_TILES.filter((t) => !only || only.includes(t[0]));
+	return ATT_TILES.filter((t) => !only || t[0] === "leave" || only.includes(t[0]));
 }
 
 function Box({ t, d, i, n, onClick }) {
@@ -487,7 +488,6 @@ export default function Reports() {
 		if (!attTilesFor(s.user, s.admin).some((t) => t[0] === k)) return <Tiles />;
 		return <Opened title={att[1]}><Page /></Opened>;
 	}
-	if (k === "leave") return <Opened title="Leave Report"><LeaveReport /></Opened>;
 	if (k === "all") return <Opened title="All reports"><ReportsHub /></Opened>;
 	if (k === "onboarding") return <div className="repopen"><div className="kit k-enter"><Boarding on /></div><NewJoining /></div>;
 	const body = k === "headcount" ? <Headcount /> : k === "offboarding" ? <Boarding on={false} />
