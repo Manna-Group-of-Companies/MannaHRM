@@ -36,8 +36,9 @@ import { LEAVE_STATUS_PICK, askText, daysBetween, reportFor, reportInput, specSh
      that has already quoted the number.
    --------------------------------------------------------------------------- */
 
-/** How many rows a paged report draws at once. */
-const PER = [25, 50, 100];
+/** How many rows a paged report draws at once: ten, asked for by HR, unless
+    more are picked. */
+const PER = [10, 25, 50, 100];
 
 export default function Report({ section, id }) {
 	const s = useApp();

@@ -103,8 +103,8 @@ describe("Leave Application History", () => {
 		site = () => many;
 		const out = await draw();
 		expect(out.container.textContent).toContain("1203 rows");
-		expect(out.container.textContent).toContain("Showing 1 to 25 of 1203 entries");
-		await press(out, "49");
+		expect(out.container.textContent).toContain("Showing 1 to 10 of 1203 entries");
+		await press(out, "121");
 		expect(col(out, "Name")).toHaveLength(3);
 		expect(out.container.textContent).toContain("Showing 1201 to 1203 of 1203 entries");
 	});
@@ -112,11 +112,11 @@ describe("Leave Application History", () => {
 	/* Sixty approved, newest first, and the two that are not. */
 	const sixty = () => [...Array.from({ length: 60 }, (_, i) => lap("M" + i, "A", "Approved", `2026-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, "0")}`)), LEAVE[1], LEAVE[2]];
 
-	it("puts every application on exactly one page", async () => {
+	it("shows ten to a page, and every application on exactly one page", async () => {
 		site = sixty;
 		const out = await draw();
 		const seen = [];
-		for (const n of [25, 25, 12]) {
+		for (const n of [10, 10, 10, 10, 10, 10, 2]) {
 			const here = col(out, "From");
 			expect(here).toHaveLength(n);
 			seen.push(...here);
@@ -129,9 +129,9 @@ describe("Leave Application History", () => {
 	it("goes back to the first page when the status or the page size changes", async () => {
 		site = sixty;
 		const out = await draw();
-		await press(out, "3");
+		await press(out, "7");
 		await pick(out, "approved");
-		expect(out.container.textContent).toContain("Showing 1 to 25 of 60 entries");
+		expect(out.container.textContent).toContain("Showing 1 to 10 of 60 entries");
 		await press(out, "2");
 		await act(async () => { fireEvent.change(out.getByLabelText("Rows per page"), { target: { value: "50" } }); });
 		expect(out.container.textContent).toContain("Showing 1 to 50 of 60 entries");
