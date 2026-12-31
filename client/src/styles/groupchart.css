@@ -1,0 +1,43 @@
+/* Employees → Org Chart: the group's positions (HierarchyChart.jsx). Boxes are
+   placed by lib/groupchart.js at fixed sizes, so nothing here may change a
+   box's width or height: the lines are drawn to where they already are. */
+.gcpage { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
+.gccos { display: flex; flex-wrap: wrap; gap: .5rem; }
+.gccos .gcn { margin-left: .5rem; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums; }
+.gcbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.gcbar h2 { margin: 0; font-size: theme(fontSize.read); font-weight: 700; color: rgb(var(--ink)); }
+.gcsub { color: rgb(var(--ink-2)); font-size: theme(fontSize.sm); }
+.gczoom { display: flex; gap: .3rem; margin-left: auto; }
+
+.gcwrap { overflow: auto; max-height: calc(100vh - 12rem); min-height: 20rem; cursor: grab;
+  border: 1px solid rgb(var(--line)); border-radius: .8rem; background: rgb(var(--card)); }
+.gcwrap.gcpanning, .gcwrap.gcpanning * { cursor: grabbing; user-select: none; }
+.gcwrap:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+.gccanvas { display: flex; }
+.gcchart { position: relative; flex: none; }
+
+/* The grades stay at the left edge while the chart moves under them. */
+.gcgrades { position: sticky; left: 0; z-index: 2; flex: none; width: 88px;
+  background: rgb(var(--card)); border-right: 1px solid rgb(var(--line)); }
+.gcgrade { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px; color: rgb(var(--ink-2)); font-size: 13px; }
+.gcgrade b { color: rgb(var(--ink)); font-weight: 700; }
+.gcgrade span { font-variant-numeric: tabular-nums; }
+
+.gcband { position: absolute; border-radius: 12px; background: rgb(var(--wash)); }
+.gclines { position: absolute; inset: 0; pointer-events: none; }
+.gclines path { fill: none; stroke: rgb(var(--ink-3)); stroke-width: 1.5; }
+.gclines path.dash { stroke: rgb(var(--accent)); stroke-dasharray: 5 4; }
+
+.gcunit { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 6px;
+  border-radius: 8px; background: rgb(var(--brand-dark)); color: rgb(var(--on-brand));
+  font-size: 13px; line-height: 1.15; font-weight: 700; text-align: center; }
+.gcbox { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 4px 6px; border: 1px solid rgb(var(--line-2)); border-radius: 8px; background: rgb(var(--card));
+  color: rgb(var(--ink)); text-align: center; overflow: hidden; }
+.gcbox b { font-size: 12px; line-height: 1.2; font-weight: 600; }
+.gcbox small { font-size: 10px; line-height: 1.15; color: rgb(var(--ink-2)); }
+.gcpax { font-size: 13px; line-height: 1.1; font-weight: 700; color: rgb(var(--accent)); font-variant-numeric: tabular-nums; }
+.gcbox.gctop { border-color: rgb(var(--accent)); }
+.gcbox.gctop b { font-size: 13px; font-weight: 700; }
+@media (max-width: 640px) { .gczoom { margin-left: 0; } }

@@ -636,6 +636,16 @@ existing `Attendance Log` history should be migrated is still open.
   on the Job Opening, headed "Resume scoring criteria", the latest one read
   back (`readCriteriaNote`), so scoring works without them — only the
   breakdown is not stored, and is shown for the visit after Rescore.
+- **Org Chart is HR's own sheet** (31 December 2026, "ORG CHART.R1.xlsx"):
+  Employees → Org Chart draws the group's positions — grade, how many each
+  holds, who it reports to — from `client/src/data/groupchart.js`, laid out by
+  `client/src/lib/groupchart.js`. **Positions, not people**: it reads no
+  Employee record, and a new revision is an edit to that file, held to the
+  sheet's Head count table by `tests/groupchart.test.jsx`. Solid lines are the
+  units' own; dashed are the Accounts and Technical Heads' into the plants. The
+  gaps are the sheet's: C3 is counted (1) with no box, and six boxes have no
+  line. The strip of companies over it opens each company's chart of people,
+  which is unchanged.
 - **HR draws the company chart** (14 October 2026): Employees → Hierarchy
   Chart → a company → **Edit chart** starts from the chart as drawn and lets
   HR drag cards anywhere (snapped to an 8 px grid, arrow keys too), add an
