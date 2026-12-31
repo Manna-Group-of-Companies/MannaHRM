@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
 import { listAll } from "@/api/client";
@@ -97,8 +98,9 @@ function Mini({ items }) {
 	);
 }
 
-/** The heading every report has: back to Reports, the crumbs, and Export. */
-function Head({ title, onExport }) {
+/** The heading every report has: back to Reports, the crumbs, the Department
+    box where the report is about people, and Export. */
+function Head({ title, onExport, dept = null }) {
 	const back = () => navigate("reports", "overview");
 	return (
 		<div className="k-ph">
@@ -107,16 +109,17 @@ function Head({ title, onExport }) {
 				<div className="k-crumbs"><button type="button" onClick={back}>Report</button><KitIcon name="right" size={14} stroke={2} /><b>{title}</b></div>
 			</div>
 			<div className="k-ph-act">
+				{dept ? <DeptPick {...dept.box} className="k-sel k-dept" /> : null}
 				{onExport ? <button type="button" className="k-btn k-btn-line" onClick={onExport}><KitIcon name="upload" size={18} stroke={2} />Export</button> : null}
 			</div>
 		</div>
 	);
 }
 
-const exportSheet = async (title, head, rows) => {
+const exportSheet = async (title, head, rows, dept = null) => {
 	if (!rows.length) { toast("Nothing to export"); return; }
 	const name = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayIso()}.xlsx`;
-	await sheetsXlsx([{ title, sub: todayIso(), head, rows }], name);
+	await sheetsXlsx([{ title, sub: dept ? dept.said(todayIso()) : todayIso(), head, rows }], name);
 	toast(`Downloaded ${name}`);
 };
 
@@ -131,7 +134,8 @@ function useSeps() {
 function Headcount() {
 	const s = useApp();
 	const relieved = useSeps();
-	const people = scoped(s);
+	const dept = useDept(scoped(s));
+	const people = scoped(s).filter(dept.has);
 	const active = people.filter((e) => e.status === "Active");
 	const M = last12();
 	const by = (f) => {
@@ -141,8 +145,8 @@ function Headcount() {
 	};
 	return (
 		<>
-			<Head title="Headcount" onExport={() => void exportSheet("Headcount", ["Name", "Code", "Company", "Department", "Designation", "Type", "Status", "Joined"],
-				people.map((e) => [e.employee_name, e.employee_number || e.name, e.company, tidyDept(e.department), e.designation || "", e.employment_type || "", e.status, day10(e.date_of_joining)]))} />
+			<Head title="Headcount" dept={dept} onExport={() => void exportSheet("Headcount", ["Name", "Code", "Company", "Department", "Designation", "Type", "Status", "Joined"],
+				people.map((e) => [e.employee_name, e.employee_number || e.name, e.company, tidyDept(e.department), e.designation || "", e.employment_type || "", e.status, day10(e.date_of_joining)]), dept)} />
 			<Mini items={[["Total headcount", people.length], ["Active", active.length], ["Inactive", people.filter((e) => e.status === "Inactive").length], ["Left", people.filter((e) => e.status === "Left").length]]} />
 			<div className="k-card" style={{ marginBottom: 24 }}>
 				<div className="k-card-h"><h3>Headcount over time</h3><span className="k-muted">Last 12 months</span></div>
@@ -169,7 +173,8 @@ const NewJoining = report("employees", "joining");
 function Boarding({ on }) {
 	const s = useApp();
 	const relieved = useSeps();
-	const people = scoped(s);
+	const dept = useDept(scoped(s));
+	const people = scoped(s).filter(dept.has);
 	const M = last12();
 	const first = M[0] + "-01";
 	const list = on
@@ -179,8 +184,9 @@ function Boarding({ on }) {
 	const title = on ? "Onboarding" : "Offboarding";
 	return (
 		<>
-			<Head title={title} onExport={() => void exportSheet(title, ["Name", "Department", "Designation", on ? "Joined" : "Last day"],
-				list.map((e) => [e.employee_name, tidyDept(e.department), e.designation || "", when(e)]))} />
+			{/* Onboarding's Department box is on the list under the chart. */}
+			<Head title={title} dept={on ? null : dept} onExport={() => void exportSheet(title, ["Name", "Department", "Designation", on ? "Joined" : "Last day"],
+				list.map((e) => [e.employee_name, tidyDept(e.department), e.designation || "", when(e)]), dept)} />
 			<div className="k-card" style={{ marginBottom: 24 }}>
 				<div className="k-card-h"><h3>{on ? "Joiners" : "Leavers"} by month</h3><span className="k-muted">Last 12 months</span></div>
 				<Bars labels={M.map(mLabel)} values={M.map((m) => list.filter((e) => (when(e) || "").slice(0, 7) === m).length)}
@@ -214,14 +220,17 @@ function Boarding({ on }) {
 function Pipeline() {
 	const s = useApp();
 	useEffect(() => { void loadRecruitment(); }, []);
-	const apps = s.rec.apps || [];
+	const dept = useDept(s.rec.jobs);
+	const jobs = (s.rec.jobs || []).filter(dept.has);
+	/* An applicant is in the department of the job applied for. */
+	const apps = (s.rec.apps || []).filter((a) => !dept.dept || jobs.some((j) => j.name === a.job_title));
 	const live = apps.filter((a) => a.status !== REJECTED);
 	const reach = STAGES.map((st, i) => live.filter((a) => STAGES.indexOf(a.status) >= i).length);
 	const sources = [...new Set(apps.map((a) => a.source || "No source"))].sort();
 	return (
 		<>
-			<Head title="Recruitment Pipeline" onExport={() => void exportSheet("Recruitment Pipeline", ["Candidate", "Job", "Stage", "Source", "Applied"],
-				apps.map((a) => [a.applicant_name, (s.rec.jobs || []).find((j) => j.name === a.job_title)?.job_title || a.job_title, STAGE_LABEL[a.status] || a.status, a.source || "", day10(a.creation)]))} />
+			<Head title="Recruitment Pipeline" dept={dept} onExport={() => void exportSheet("Recruitment Pipeline", ["Candidate", "Job", "Stage", "Source", "Applied"],
+				apps.map((a) => [a.applicant_name, (s.rec.jobs || []).find((j) => j.name === a.job_title)?.job_title || a.job_title, STAGE_LABEL[a.status] || a.status, a.source || "", day10(a.creation)]), dept)} />
 			<Mini items={[["Applicants", apps.length], ["In progress", live.filter((a) => a.status !== "Accepted").length], ["Hired", apps.filter((a) => a.status === "Accepted").length], ["Rejected", apps.filter((a) => a.status === REJECTED).length]]} />
 			<div className="k-grid2">
 				<div className="k-card">
@@ -238,7 +247,7 @@ function Pipeline() {
 					<table className="k-rt">
 						<thead><tr>{["Job", "Status", "Applicants", ...STAGES.slice(1).map((st) => STAGE_LABEL[st])].map((c) => <th key={c}><span>{c}</span></th>)}</tr></thead>
 						<tbody>
-							{(s.rec.jobs || []).map((j) => {
+							{jobs.map((j) => {
 								const c = apps.filter((a) => a.job_title === j.name);
 								return (
 									<tr key={j.name} className="k-click" tabIndex={0} onClick={() => { set({ recJob: j.name }); navigate("recruitment", "job"); }}>
@@ -265,7 +274,9 @@ function DataReport() {
 		listAll("Employee", ["name", "employee_name", "gender", "date_of_birth", "department", "company", "status"], [["status", "=", "Active"]], 500)
 			.then(setRows).catch(() => setRows([]));
 	}, []);
-	const people = (rows || []).filter((e) => !s.company || e.company === s.company);
+	const inCo = (rows || []).filter((e) => !s.company || e.company === s.company);
+	const dept = useDept(inCo);
+	const people = inCo.filter(dept.has);
 	const today = new Date();
 	const ageOf = (dob) => { const b = new Date(day10(dob) + "T00:00:00"); let a = today.getFullYear() - b.getFullYear(); if (today < new Date(today.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
 	/* The bridge gives a record it made from a punch 2000-01-01 as a placeholder
@@ -283,8 +294,8 @@ function DataReport() {
 	}).sort((a, b) => a.n - b.n);
 	return (
 		<>
-			<Head title="Employee Data" onExport={() => void exportSheet("Employee Data", ["Name", "Gender", "Date of birth", "Age", "Department"],
-				people.map((e) => [e.employee_name, e.gender || "", day10(e.date_of_birth), e.date_of_birth ? ageOf(e.date_of_birth) : "", tidyDept(e.department)]))} />
+			<Head title="Employee Data" dept={dept} onExport={() => void exportSheet("Employee Data", ["Name", "Gender", "Date of birth", "Age", "Department"],
+				people.map((e) => [e.employee_name, e.gender || "", day10(e.date_of_birth), e.date_of_birth ? ageOf(e.date_of_birth) : "", tidyDept(e.department)]), dept)} />
 			<div className="k-card">
 				<SegTabs label="Report" value={tab} onChange={setTab} tabs={[["age", "Age"], ["gender", "Gender"], ["birthday", "Birthday"]]} />
 				{rows === null ? <div className="k-sk" style={{ height: 240, marginTop: 20 }} /> : tab === "age" ? (
@@ -344,14 +355,15 @@ function Schedule() {
 	const days = 30;
 	const from = todayIso();
 	const to = ymd(new Date(Date.now() + (days - 1) * 864e5));
-	const L = (s.lvAll.rows || []).filter((l) => (l.status === "Approved" || l.status === "Open") && day10(l.to_date) >= from && day10(l.from_date) <= to
+	const dept = useDept(scoped(s));
+	const L = (s.lvAll.rows || []).filter((l) => dept.has(s.byName[l.employee]) && (l.status === "Approved" || l.status === "Open") && day10(l.to_date) >= from && day10(l.from_date) <= to
 		&& (!s.company || l.company === s.company)).sort((a, b) => day10(a.from_date).localeCompare(day10(b.from_date)));
 	const pos = (iso) => Math.max(0, Math.min(days, (new Date(iso + "T00:00:00") - new Date(from + "T00:00:00")) / 864e5));
 	const types = [...new Set(L.map((l) => l.leave_type))];
 	return (
 		<>
-			<Head title="Time Off Schedule" onExport={() => void exportSheet("Time Off Schedule", ["Employee", "Type", "From", "To", "Status"],
-				L.map((l) => [l.employee_name, l.leave_type, day10(l.from_date), day10(l.to_date), l.status === "Open" ? "Pending" : l.status]))} />
+			<Head title="Time Off Schedule" dept={dept} onExport={() => void exportSheet("Time Off Schedule", ["Employee", "Type", "From", "To", "Status"],
+				L.map((l) => [l.employee_name, l.leave_type, day10(l.from_date), day10(l.to_date), l.status === "Open" ? "Pending" : l.status]), dept)} />
 			<div className="k-card">
 				<div className="k-card-h"><h3>Next 30 days</h3>
 					<div className="k-legend">{types.map((t) => <span key={t}><i style={{ background: `rgb(var(--av${typeTone(t)}-ink))` }} />{t}</span>)}</div>
@@ -383,15 +395,16 @@ function Schedule() {
 function Turnover() {
 	const s = useApp();
 	const relieved = useSeps();
-	const people = scoped(s);
+	const dept = useDept(scoped(s));
+	const people = scoped(s).filter(dept.has);
 	const M = last12();
 	const left = (m) => people.filter((e) => (relieved[e.name] || "").slice(0, 7) === m).length;
 	const rates = M.map((m) => { const h = headcountAt(people, relieved, m); return h ? Math.round((left(m) / h) * 1000) / 10 : 0; });
 	const avg = rates.length ? (rates.reduce((a, b) => a + b, 0) / rates.length).toFixed(1) : "0";
 	return (
 		<>
-			<Head title="Employee Turnover Rate" onExport={() => void exportSheet("Employee Turnover Rate", ["Month", "Headcount", "Leavers", "Rate %"],
-				M.map((m, i) => [m, headcountAt(people, relieved, m), left(m), rates[i]]))} />
+			<Head title="Employee Turnover Rate" dept={dept} onExport={() => void exportSheet("Employee Turnover Rate", ["Month", "Headcount", "Leavers", "Rate %"],
+				M.map((m, i) => [m, headcountAt(people, relieved, m), left(m), rates[i]]), dept)} />
 			<Mini items={[["Average monthly rate", `${avg}%`], ["This month", `${rates[rates.length - 1]}%`], ["Leavers (12 months)", M.reduce((t, m) => t + left(m), 0)], ["Current headcount", people.filter((e) => e.status === "Active").length]]} />
 			<div className="k-card">
 				<div className="k-card-h"><h3>Turnover rate by month</h3><span className="k-muted">Leavers ÷ headcount</span></div>

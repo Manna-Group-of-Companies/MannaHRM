@@ -1,4 +1,6 @@
 import { getState, patch, useApp } from "@/store";
+import DeptPick, { withDept } from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import EmpPick from "@/components/EmpPick";
 import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
@@ -34,7 +36,7 @@ function msPeople(s) {
 	const f = s.msum;
 	return scoped(s)
 		.filter((e) => f.emp || !f.status || e.status === f.status)
-		.filter((e) => !f.emp || e.name === f.emp)
+		.filter((e) => inDept(e, f.dept) && (!f.emp || e.name === f.emp))
 		.slice()
 		.sort((a, b) => (a.employee_name || "").localeCompare(b.employee_name || ""));
 }
@@ -71,7 +73,7 @@ async function msExport(s) {
 	patch("msum", { msg: "Building the spreadsheet…" });
 	try {
 		await monthlySummaryXlsx(rows, {
-			from, till, company: s.company || "",
+			from, till, company: withDept(s.company || (s.msum.dept ? "All companies" : ""), s.msum.dept),
 			name: `monthly-summary-attendance-${from}-to-${till}.xlsx`,
 		});
 		patch("msum", { msg: `Exported ${fmt(rows.length)} ${rows.length === 1 ? "person" : "people"} to Excel.` });
@@ -84,7 +86,7 @@ async function msExport(s) {
     the page's range set to it and read, then its Excel — or the same columns
     and cells as a PDF. */
 export async function msDownload(from, till, kind) {
-	patch("msum", { from, till, emp: "" });
+	patch("msum", { from, till, emp: "", dept: "" });
 	await msGenerate(true);
 	const s = getState();
 	if (kind !== "PDF") {
@@ -125,8 +127,12 @@ export default function MonthlySummary() {
 			<div className="repform mt-[.7rem]">
 				<div className="mbbar">
 					<label className="mbf">
+						<span>Department</span>
+						<DeptPick people={everyone} value={f.dept} onChange={(v) => patch("msum", { dept: v, emp: "" })} />
+					</label>
+					<label className="mbf">
 						<span>Particular Employee</span>
-						<EmpPick people={everyone} value={f.emp} all="every employee"
+						<EmpPick people={everyone.filter((e) => inDept(e, f.dept))} value={f.emp} all="every employee"
 							onChange={(v) => patch("msum", { emp: v })} />
 					</label>
 					<label className="mbf">

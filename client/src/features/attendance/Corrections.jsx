@@ -1,19 +1,23 @@
 import { useState } from "react";
 
 import { useApp } from "@/store";
+import DeptPick from "@/components/DeptPick";
 import EmpPick from "@/components/EmpPick";
 import RecordList from "@/features/records/RecordList";
 import { CORRECTION, CORRECTION_MORE, companyOf, correctionFile, correctionSheets, inFilter } from "@/lib/correctionsheet";
 import { sheetsXlsx } from "@/lib/export";
 import { todayIso } from "@/lib/format";
+import { inDept } from "@/lib/oncename";
 import { scoped } from "@/lib/scope";
+
+const NONE = { from: "", to: "", company: "", dept: "", employee: "" };
 
 /* Attendance → Attendance Regularization's records, with the filters and the
    Excel file HR asked for on 22 December 2026. The list, the form and every
    write are RecordList's own; this only says which rows and what file. */
 export default function Corrections() {
 	const s = useApp();
-	const [f, setF] = useState({ from: "", to: "", company: "", employee: "" });
+	const [f, setF] = useState(NONE);
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState("");
 
@@ -59,9 +63,11 @@ export default function Corrections() {
 								.map((c) => <option key={c} value={c}>{c}</option>)}
 						</select>
 					)}
-					<EmpPick people={people} value={f.employee} all="All employees" onChange={(employee) => setF({ ...f, employee })} />
+					{/* The person picked may not be in the department picked next. */}
+					<DeptPick people={people} value={f.dept} onChange={(dept) => setF({ ...f, dept, employee: "" })} />
+					<EmpPick people={people.filter((e) => inDept(e, f.dept))} value={f.employee} all="All employees" onChange={(employee) => setF({ ...f, employee })} />
 					{set ? (
-						<button type="button" className="embtn" onClick={() => setF({ from: "", to: "", company: "", employee: "" })}>Clear</button>
+						<button type="button" className="embtn" onClick={() => setF(NONE)}>Clear</button>
 					) : null}
 					{err ? <span className="k-err" role="alert">{err}</span> : null}
 				</div>

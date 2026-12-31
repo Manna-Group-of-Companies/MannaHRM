@@ -9,12 +9,14 @@
 
 import { useEffect, useState } from "react";
 
+import { DeptInline, useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { hhmm, shiftLabel } from "@/api/attendance";
 import { checkRange, loadShiftCheck, peopleIn, shiftCheckRows } from "@/api/shiftcheck";
 import AssignShift from "@/features/attendance/AssignShift";
 import { Csv, Legend, WHO } from "@/features/attendance/RangeReports";
 import { dmy, fmt } from "@/lib/format";
+import { scoped } from "@/lib/scope";
 import { Empty, Scroll } from "@/components/ui";
 
 const time = (v) => hhmm(String(v).slice(11));
@@ -36,7 +38,9 @@ export default function ShiftCheck() {
 	/* Read again each time it is opened: HR comes back here from giving a shift. */
 	useEffect(() => { void loadShiftCheck(from, to, true); }, [from, to]);
 
-	const { ready, err, rows } = shiftCheckRows(s, from, to);
+	const { ready, err, rows: all } = shiftCheckRows(s, from, to);
+	const dept = useDept(scoped(s));
+	const rows = all.filter((r) => dept.has(r.emp));
 	const cols = checkCols(s.shiftWindows);
 	const bad = !from || !to || to < from;
 	const daysOf = (name) => rows.filter((r) => r.emp.name === name).map((r) => r.date);
@@ -48,8 +52,9 @@ export default function ShiftCheck() {
 			<div className="embar">
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setRange({ from: e.target.value, to })} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setRange({ from, to: e.target.value })} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name="shift-check" cols={cols} rows={rows} title="Shift Check" sub={`${dmy(from)} to ${dmy(to)}`} />
+				<Csv name="shift-check" cols={cols} rows={rows} title="Shift Check" sub={dept.said(`${dmy(from)} to ${dmy(to)}`)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
 			{bad ? <Empty title="Pick a From date on or before the To date" />

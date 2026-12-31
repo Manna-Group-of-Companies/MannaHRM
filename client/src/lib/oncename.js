@@ -10,7 +10,7 @@
  *  the name it shows, and a form still saves the chosen company's own record.
  */
 
-import { tidyDept } from "@/lib/format";
+import { tidyDept } from "./format.js";
 
 /** The letters and figures of a name, which is what two spellings share. */
 export const titleKey = (name) => String(name || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -20,6 +20,8 @@ export const deptKey = (name) => (name ? titleKey(tidyDept(name)) : "");
 const same = (key) => (a, b) => Boolean(key(a)) && key(a) === key(b);
 export const sameDept = same(deptKey);
 export const sameTitle = same(titleKey);
+/** Whether a person is in the department a filter holds; none picked is everybody. */
+export const inDept = (e, dept) => !dept || sameDept(e?.department, dept);
 /** The comparison an Employee field is filtered by. */
 export const sameIn = (field) => (field === "department" ? sameDept : field === "designation" ? sameTitle : (a, b) => a === b);
 

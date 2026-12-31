@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { downloadOldLoanList, giveOldLoans, givePlan, loadInstalments } from "@/api/advances";
 import { readUploadTable } from "@/api/salaryupload";
@@ -60,7 +61,8 @@ export default function AdvancesLoans() {
 	const people = payRows(s).slice().sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name)));
 	const lines = useMemo(() => ledger(rows, todayIso()), [rows]);
 	const totals = ledgerTotals(lines);
-	const shown = lines.filter((g) => !find || `${g.name} ${g.employee}`.toLowerCase().includes(find.toLowerCase()));
+	const dept = useDept(lines.map((g) => s.byName[g.employee]));
+	const shown = lines.filter((g) => dept.has(s.byName[g.employee])).filter((g) => !find || `${g.name} ${g.employee}`.toLowerCase().includes(find.toLowerCase()));
 	const problem = checkPlan(form);
 	const said = planSaid(form);
 	const who = (id) => (people.find((p) => p.name === id) || {}).employee_name || id;
@@ -263,6 +265,7 @@ export default function AdvancesLoans() {
 				<div className="ctl prrow payfind">
 					<label className="sr-only" htmlFor="al-find">Find</label>
 					<input id="al-find" type="search" placeholder="name or code" value={find} onChange={(e) => setFind(e.target.value)} />
+					<DeptPick {...dept.box} />
 					<Desk href={site && deskUrl(site, "Additional Salary")} label="Additional Salary on the site">Cancel or change one on the site</Desk>
 				</div>
 				{rows === undefined ? <p className="muted">Reading…</p> : shown.length === 0 ? (

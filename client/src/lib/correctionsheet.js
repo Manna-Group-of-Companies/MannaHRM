@@ -1,4 +1,6 @@
 import { SCHEMA } from "@/data/schema";
+import { tidyDept } from "@/lib/format";
+import { inDept } from "@/lib/oncename";
 
 /* ---------------------------------------------------------------------------
    Attendance Regularization's filters and its Excel file (HR, 22 December
@@ -29,10 +31,11 @@ export const companyOf = (r, byName) => r.company || byName?.[r.employee]?.compa
 
 /** Whether one correction is inside the filters. An empty filter lets
     everything through; both dates are inclusive. */
-export function inFilter(r, { from = "", to = "", company = "", employee = "" }, byName) {
+export function inFilter(r, { from = "", to = "", company = "", dept = "", employee = "" }, byName) {
 	const d = day(r.attendance_date);
 	return (!from || d >= from) && (!to || d <= to)
 		&& (!company || companyOf(r, byName) === company)
+		&& inDept(byName?.[r.employee], dept)
 		&& (!employee || r.employee === employee);
 }
 
@@ -61,7 +64,7 @@ export function correctionSheets(rows, filter, byName) {
 		? [filter.from && `from ${dmy(filter.from)}`, filter.to && `to ${dmy(filter.to)}`].filter(Boolean).join(" ")
 		: "all dates";
 	const who = filter.employee && byName?.[filter.employee]?.employee_name;
-	const sub = [filter.company || "All companies", who, dates].filter(Boolean).join(" · ");
+	const sub = [filter.company || "All companies", filter.dept && tidyDept(filter.dept), who, dates].filter(Boolean).join(" · ");
 	const sheet = (title, head, body) => ({ title, sub, head, rows: body, zebra: "FFF3F6FB" });
 
 	const total = (blank) => (sorted.length ? [["Total", ...blank, ...count(sorted)]] : []);

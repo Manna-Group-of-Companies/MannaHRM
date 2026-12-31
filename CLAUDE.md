@@ -597,6 +597,14 @@ existing `Attendance Log` history should be migrated is still open.
   yet is measured on the shift HR gave for the date (`loadDatedShifts`), not the
   default. People with no shift time are counted on the page: nobody can say
   whether they were late.
+- **Department filter** (asked for by HR, 31 December 2026): every page on the
+  menu that lists or finds people has a Department box, and they are all
+  `client/src/components/DeptPick.jsx` matched by `inDept` (`lib/oncename.js`),
+  so a name is offered once whichever company's record it is. A new list of
+  people gets the same one. A file names the department it was narrowed to
+  (`withDept`); **Bank Transfer's Excel is always the whole company**, whatever
+  the box says, because it is what the bank is paid from. Changing it on
+  Approvals unticks everything, so nothing out of sight is decided.
 - **Employee import** (9 November 2026): Employee Master → Add New Employee ▾ → File
   Import now opens `/employees/upload` here instead of ERPNext's Data Import.
   The sheet's columns are Create Employee's own (`NEW_EMP_STEPS`, pinned by a

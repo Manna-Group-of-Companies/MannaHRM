@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { set, useApp } from "@/store";
 import AssignShift from "@/features/attendance/AssignShift";
 import { dmy, fmt, tidyDept } from "@/lib/format";
@@ -49,14 +50,15 @@ import ShiftWizard, { openShiftWizard } from "@/features/attendance/ShiftWizard"
    means nothing can be generated from a punch, and that is a readiness gap
    rather than a blank table.
    --------------------------------------------------------------------------- */
-function WorkPattern({ s }) {
+function WorkPattern({ s, dept }) {
 	const q = (s.shq || "").trim().toLowerCase();
 	const per = s.shper || 20;
 
 	/* Scoped like every other page: the company selector in the top bar has to
 	   mean the same thing here as it does on the master. An assignment whose
 	   employee is not in scope is somebody else's row. */
-	const mine = new Set(scoped(s).map((e) => e.name));
+	const people = scoped(s).filter(dept.has);
+	const mine = new Set(people.map((e) => e.name));
 	const all = s.shAssign.filter((r) => mine.has(r.employee));
 	const rows = q
 		? all.filter((r) => `${r.employee_name || ""} ${r.employee} ${r.shift_type || ""}`
@@ -67,7 +69,6 @@ function WorkPattern({ s }) {
 	/* The three ways a person can be measured, and only the first is a roster.
 	   `default_shift` is a fallback on the record, not a dated assignment, so a
 	   night shift that changes in March cannot be expressed in it at all. */
-	const people = scoped(s);
 	const assigned = new Set(all.map((r) => r.employee));
 	const onDefault = people.filter((e) => !assigned.has(e.name) && e.default_shift);
 	const neither = people.filter((e) => !assigned.has(e.name) && !e.default_shift);
@@ -171,6 +172,7 @@ function ShiftPattern({ s }) {
 	const pattern = s.shMaster === "pattern";
 	/* Assign shift (16 October 2026): several people at once. */
 	const [assigning, setAssigning] = useState(false);
+	const dept = useDept(scoped(s));
 	const q = (s.shq || "").trim().toLowerCase();
 	const per = s.shper || 20;
 	/* Each shift's start and end, read once and kept — the same read the
@@ -236,6 +238,7 @@ function ShiftPattern({ s }) {
 						<input className="k-inp" type="search" placeholder="Search" value={s.shq} aria-label="Search shifts"
 							onChange={(e) => set({ shq: e.target.value })} />
 					</div>
+					{pattern ? <DeptPick {...dept.box} className="k-sel k-dept" /> : null}
 					<select className="k-sel" aria-label="Entries per page" value={per} style={{ width: "auto" }}
 						onChange={(e) => set({ shper: Number(e.target.value) })}>
 						{[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n} a page</option>)}
@@ -246,7 +249,7 @@ function ShiftPattern({ s }) {
 			{/* The read that fills the list is part of the load in `api/load.js`, so
 			    it has answered by the time anybody is here: an empty list is the site
 			    saying it holds none, not a read that has not happened. */}
-			{pattern ? <WorkPattern s={s} /> : !s.shiftTypes.length ? (
+			{pattern ? <WorkPattern s={s} dept={dept} /> : !s.shiftTypes.length ? (
 				<EmptyState icon="clock" title="No shifts yet" sub="" />
 			) : (
 				<>

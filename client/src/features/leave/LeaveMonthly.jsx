@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import DeptPick from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import { patch, set, useApp } from "@/store";
 import { scoped } from "@/lib/scope";
 import { MONTHS, fmt, thisMonth } from "@/lib/format";
@@ -133,9 +135,14 @@ function Toolbar({ s, rows }) {
 	return (
 		<div className="repform mt-[.7rem]">
 			<div className="mbbar">
+				{/* Narrows who the box offers. Nobody already picked is taken off. */}
+				<label className="mbf">
+					<span>Department</span>
+					<DeptPick people={pool(s)} value={f.dept} onChange={(dept) => patch("lvm", { dept })} />
+				</label>
 				<label className="mbf">
 					<span>Add Employee</span>
-					<EmpPick people={pool(s).filter((e) => !chosen.has(e.name))} value="" all="type a name or code"
+					<EmpPick people={pool(s).filter((e) => !chosen.has(e.name) && inDept(e, f.dept))} value="" all="type a name or code"
 						ariaLabel="Search employee" everyone={false} onChange={add} />
 				</label>
 				<label className="mbf">

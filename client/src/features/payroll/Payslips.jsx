@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { useApp, set } from "@/store";
 import { loadPayroll, payKey } from "@/api/payroll";
 import { loadCompanyInfo } from "@/api/salarysheet";
@@ -46,7 +47,10 @@ export default function Payslips() {
 		() => (ok ? pay.slips.filter((x) => Number(x.docstatus) < 2).sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name))) : []),
 		[pay, ok],
 	);
-	const shown = slips.filter((x) => !find || `${x.employee_name} ${x.employee}`.toLowerCase().includes(find.toLowerCase()));
+	const who = (x) => s.byName[x.employee] || x;
+	const dept = useDept(slips.map(who));
+	const ofDept = slips.filter((x) => dept.has(who(x)));
+	const shown = ofDept.filter((x) => !find || `${x.employee_name} ${x.employee}`.toLowerCase().includes(find.toLowerCase()));
 	const html = (list) => slipsHtml(list, ok ? pay.details : [], info, s.employees, ym);
 	const one = slips.find((x) => x.name === which);
 	const label = periodLabel(ym);
@@ -62,8 +66,8 @@ export default function Payslips() {
 					<select id="pslmonth" value={ym} onChange={(e) => { setYm(e.target.value); setWhich(""); }}>
 						{monthChoices().map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</option>)}
 					</select>
-					<button type="button" className="embtn pri" disabled={!slips.length} onClick={() => printPaper(html(slips))}>
-						Print all {slips.length || ""}
+					<button type="button" className="embtn pri" disabled={!ofDept.length} onClick={() => printPaper(html(ofDept))}>
+						Print all {ofDept.length || ""}
 					</button>
 				</span>
 			</div>
@@ -79,6 +83,7 @@ export default function Payslips() {
 			<div className="ctl prrow payfind">
 				<label className="sr-only" htmlFor="psl-find">Find</label>
 				<input id="psl-find" type="search" placeholder="name or code" value={find} onChange={(e) => setFind(e.target.value)} />
+				<DeptPick {...dept.box} />
 			</div>
 
 			{!ok ? <p className="muted">Reading {label}…</p> : !slips.length ? (

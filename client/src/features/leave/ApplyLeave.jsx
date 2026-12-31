@@ -1,5 +1,7 @@
 import { getState, patch, update, useApp } from "@/store";
-import { useEffect } from "react";
+import DeptPick from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
+import { useEffect, useState } from "react";
 import { loadLeaveFor } from "@/api/load";
 import { CAL_MONTHS } from "@/data/masters";
 import { DAY, dayOf, dmy, fmt, monthCells, thisMonth, todayIso, tidyDept, ymd } from "@/lib/format";
@@ -192,17 +194,20 @@ function exactly(s, text) {
 
 /** Their `Search Employee` box: type, pick from what matches. A select of 500
     names is not the same control and does not behave like one. */
-function EmpFind({ s, q, status, chosen, onQ, onPick, id }) {
+function EmpFind({ s, q, dept, status, chosen, onQ, onPick, id }) {
 	const picked = chosen ? s.byName[chosen] : null;
-	const typing = !picked && (q || "").trim();
+	/* With a department picked, its people are listed before a letter is typed. */
+	const [here, setHere] = useState(false);
+	const typed = (q || "").trim();
+	const typing = !picked && (typed || (dept && here));
 	let hits = [];
 	if (typing) {
-		const needle = q.trim().toLowerCase();
+		const needle = typed.toLowerCase();
 		hits = scoped(s)
-			.filter((e) => !status || e.status === status)
+			.filter((e) => (!status || e.status === status) && inDept(e, dept))
 			.filter((e) => [e.employee_number, e.employee_name, e.designation, label(e)]
 				.some((v) => (v || "").toLowerCase().includes(needle)))
-			.slice(0, 8);
+			.slice(0, typed ? 8 : 200);
 	}
 	return (
 		<>
@@ -214,6 +219,7 @@ function EmpFind({ s, q, status, chosen, onQ, onPick, id }) {
 			<span className="find">
 				<input id={id} type="search" placeholder="Search Employee" aria-label="Search employee"
 					value={picked ? label(picked) : q}
+					onFocus={() => setHere(true)} onBlur={() => setHere(false)}
 					/* Typing over a chosen name clears the choice — otherwise the box
 					   says one person and the form is filled for another. */
 					onChange={(e) => onQ(e.target.value)} />
@@ -224,7 +230,8 @@ function EmpFind({ s, q, status, chosen, onQ, onPick, id }) {
 				</svg>
 			</span>
 			{typing ? (
-				<div className="regfind">
+				/* Pressing a name must not take the focus first, which would shut the list. */
+				<div className="regfind" onMouseDown={(e) => e.preventDefault()}>
 					{hits.length ? (
 						<>
 							{hits.map((e) => (
@@ -860,7 +867,9 @@ export default function ApplyLeave() {
 					    search that answers where nobody is looking reads as one that
 					    found nobody. */}
 					<span className="ctl">
-						<EmpFind s={s} id="lv-emp" q={f.q} status={f.status} chosen={f.emp}
+						<DeptPick people={scoped(s)} value={f.dept}
+							onChange={(dept) => put(f.emp && !inDept(emp, dept) ? { dept, emp: "", q: "", month: "", approver: "", approverWhy: "" } : { dept })} />
+						<EmpFind s={s} id="lv-emp" q={f.q} dept={f.dept} status={f.status} chosen={f.emp}
 							onQ={(v) => put({ emp: exactly(s, v), q: v, approver: "", approverWhy: "" })}
 							onPick={(name) => put({ emp: name, q: "", month: "", approver: "", approverWhy: "" })} />
 					</span>

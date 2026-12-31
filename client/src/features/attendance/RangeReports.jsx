@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from "react";
 
+import { DeptInline, useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { active, onBooksDuring, scoped } from "@/lib/scope";
@@ -140,8 +141,9 @@ export const otSheet = (rows, from, to) =>
 export function OtReport() {
 	const [from, setFrom] = useState(monthStart());
 	const [to, setTo] = useState(todayIso());
-	const { ready, rows, err } = useRange(from, to);
-	const ot = rows.filter((r) => r.otMin > 0);
+	const { ready, rows, people, err } = useRange(from, to);
+	const dept = useDept(people);
+	const ot = rows.filter((r) => r.otMin > 0 && dept.has(r.emp));
 	const byEmp = new Map();
 	for (const r of ot) {
 		const g = byEmp.get(r.emp.name) || { emp: r.emp, days: 0, min: 0 };
@@ -157,8 +159,9 @@ export function OtReport() {
 			<div className="embar">
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name="ot-report" cols={OT_COLS} rows={ot} title="OT Report" sub={`${dmy(from)} to ${dmy(to)}`} />
+				<Csv name="ot-report" cols={OT_COLS} rows={ot} title="OT Report" sub={dept.said(`${dmy(from)} to ${dmy(to)}`)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
 			{!ready ? <div className="regload">Reading {dmy(from)} – {dmy(to)}…</div>
@@ -234,12 +237,13 @@ export function WeeklyReport() {
 	const start = weekStart(pick);
 	const days = weekDays(pick);
 	const { ready, rows, people, err } = useRange(days[0], days[6]);
+	const dept = useDept(people);
 	const move = (n) => {
 		const d = new Date(start + "T00:00:00");
 		d.setDate(d.getDate() + n * 7);
 		setPick(ymd(d));
 	};
-	const list = weeklyList(rows, people);
+	const list = weeklyList(rows, people.filter(dept.has));
 	const csvCols = weeklyCols(days);
 
 	return (
@@ -251,8 +255,9 @@ export function WeeklyReport() {
 					<input type="date" value={pick} onChange={(e) => setPick(e.target.value || todayIso())} />
 				</label>
 				<button type="button" className="embtn" onClick={() => move(1)} aria-label="Next week">›</button>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name="weekly-report" cols={csvCols} rows={ready ? list : []} title="Weekly Report" sub={`${dmy(days[0])} to ${dmy(days[6])}`} />
+				<Csv name="weekly-report" cols={csvCols} rows={ready ? list : []} title="Weekly Report" sub={dept.said(`${dmy(days[0])} to ${dmy(days[6])}`)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
 			{!ready ? <div className="regload">Reading the week…</div> : (
@@ -363,7 +368,9 @@ function DaysByPerson({ ico, title, cols, rowsFrom, nobody }) {
 		void loadShiftWindows();
 		if (!bad) void loadDda(from, to, "");
 	}, [from, to]);
-	const { ready, rows, err } = bad ? { ready: false, rows: [], err: "" } : rowsFrom(s, from, to);
+	const { ready, rows: all, err } = bad ? { ready: false, rows: [], err: "" } : rowsFrom(s, from, to);
+	const dept = useDept(scoped(s));
+	const rows = all.filter((r) => dept.has(r.emp));
 	const dates = bad ? "" : rangeTitle(from, to);
 	/* The month fills both dates; either date then narrows it. */
 	const month = (ym) => { if (ym) { setFrom(ym + "-01"); setTo(lastOfMonth(ym)); } };
@@ -375,8 +382,9 @@ function DaysByPerson({ ico, title, cols, rowsFrom, nobody }) {
 				<label className="inline"><span>Month</span><input type="month" value={wholeMonth(from, to)} onChange={(e) => month(e.target.value)} /></label>
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name={title.toLowerCase().replace(" ", "-")} cols={cols} rows={err ? [] : rows} title={title} sub={dates} />
+				<Csv name={title.toLowerCase().replace(" ", "-")} cols={cols} rows={err ? [] : rows} title={title} sub={dept.said(dates)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div>
 				: bad ? <Empty title="Pick a From date on or before the To date" />
@@ -421,19 +429,21 @@ const ABSENT_DAY_COLS = ABSENT_WHO.concat([
 
 function AbsentDay() {
 	const [day, setDay] = useState(isoAgo(0));
-	const { ready, rows, err } = useRange(day, day);
+	const { ready, rows, people, err } = useRange(day, day);
+	const dept = useDept(people);
 	/* A day nobody has decided yet is not an absence: today before the shift
 	   job runs, somebody with no punch yet is "—", not Absent. Only what the
 	   site or the rule calls Absent is listed. */
-	const list = rows.filter((r) => r.status === "Absent");
+	const list = rows.filter((r) => r.status === "Absent" && dept.has(r.emp));
 
 	return (
 		<>
 			<Legend ico="⭕" title="Absent Report" n={list.length} extra={dmy(day)} />
 			<div className="embar">
 				<label className="inline"><span>Date</span><input type="date" value={day} onChange={(e) => setDay(e.target.value || todayIso())} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name="absent-report" cols={ABSENT_DAY_COLS} rows={list} title="Absent Report" sub={dmy(day)} />
+				<Csv name="absent-report" cols={ABSENT_DAY_COLS} rows={list} title="Absent Report" sub={dept.said(dmy(day))} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
 			{err ? null : !ready ? <div className="regload">Reading {dmy(day)}…</div>
@@ -478,8 +488,9 @@ export const mspSheet = (rows, from, to) =>
 export function MspReport() {
 	const [from, setFrom] = useState(monthStart());
 	const [to, setTo] = useState(todayIso());
-	const { ready, rows, err } = useRange(from, to);
-	const list = missedDays(rows);
+	const { ready, rows, people, err } = useRange(from, to);
+	const dept = useDept(people);
+	const list = missedDays(rows.filter((r) => dept.has(r.emp)));
 	const bad = !from || !to || to < from;
 
 	return (
@@ -488,8 +499,9 @@ export function MspReport() {
 			<div className="embar">
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name="msp-report" cols={MSP_COLS} rows={list} title="MSP Report" sub={`${dmy(from)} to ${dmy(to)}`} />
+				<Csv name="msp-report" cols={MSP_COLS} rows={list} title="MSP Report" sub={dept.said(`${dmy(from)} to ${dmy(to)}`)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div> : null}
 			{bad ? <Empty title="Pick a From date on or before the To date" />

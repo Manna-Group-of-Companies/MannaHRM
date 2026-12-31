@@ -4,6 +4,7 @@ import { isoAgo, nowStamp } from "@/lib/format";
 import { download, toCsv, unionKeys } from "@/lib/csv";
 import { apiWrite } from "@/api/client";
 import { load } from "@/api/load";
+import { inDept } from "@/lib/oncename";
 
 /** Everything the queue does that is not drawing. Kept out of the components so
     the rules — what a search covers, what select-all covers, what a save
@@ -20,6 +21,7 @@ export const reqId = (r) =>
 export function qFilter(s, rows) {
 	const q = s.appq.trim().toLowerCase();
 	let out = rows.slice().sort((a, b) => String(b.creation || "").localeCompare(String(a.creation || "")));
+	if (s.appdept) out = out.filter((r) => inDept(s.byName[r.employee], s.appdept));
 	if (q) {
 		out = out.filter((r) => {
 			const e = s.byName[r.employee] || {};

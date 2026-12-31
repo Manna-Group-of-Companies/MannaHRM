@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { createSalarySlips, loadPayroll, payKey, startSalaryProcess, submitSalarySlips } from "@/api/payroll";
 import { loadBankDetails } from "@/api/banksheet";
@@ -79,7 +80,9 @@ export default function BankSheet() {
 
 	const sheet = useMemo(() => bankSheet(ok ? pay.slips : [], emps || []), [pay, ok, emps]);
 	const t = sheet.totals;
-	const shown = sheet.rows.filter((r) => !find || `${r.name} ${r.code}`.toLowerCase().includes(find.toLowerCase()));
+	const who = (r) => s.byName[r.employee];
+	const dept = useDept(sheet.rows.map(who));
+	const shown = sheet.rows.filter((r) => dept.has(who(r))).filter((r) => !find || `${r.name} ${r.code}`.toLowerCase().includes(find.toLowerCase()));
 	const label = periodLabel(ym);
 
 	/* The run's first two steps, from wherever the month stands. Each is hrms's
@@ -219,6 +222,10 @@ export default function BankSheet() {
 					<label className="lab" htmlFor="bk-find">Find</label>
 					<input id="bk-find" type="search" placeholder="name or code" value={find} onChange={(e) => setFind(e.target.value)} />
 				</div>
+				<div className="fld">
+					<label className="lab" htmlFor="bk-dept">Department</label>
+					<DeptPick id="bk-dept" {...dept.box} />
+				</div>
 				<div className="fld wide">
 					<label className="lab" htmlFor="bk-address">Address line for the Excel heading</label>
 					<input id="bk-address" type="text" value={address} placeholder="e.g. Industrial Estate, Perumbavoor, Kerala"
@@ -245,7 +252,7 @@ export default function BankSheet() {
 							))}
 						</tbody>
 						<tfoot>
-							<tr><td><b>Total</b></td><td /><td /><td /><td /><td className="num"><b>{money(t.net)}</b></td></tr>
+							<tr><td><b>Total</b></td><td /><td /><td /><td /><td className="num"><b>{money(shown.reduce((n, r) => n + r.net, 0))}</b></td></tr>
 						</tfoot>
 					</table>
 				</Scroll>

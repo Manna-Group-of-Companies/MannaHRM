@@ -2,6 +2,7 @@ import { clock, dmy, tidyDept } from "../lib/format.js";
 import { coordText, placeText } from "../lib/punchplace.js";
 import { active, scoped } from "../lib/scope.js";
 import { plain } from "../lib/export.js";
+import { inDept } from "../lib/oncename.js";
 import {
 	absent, availedLeave, directory, headCount, inOutCount, leaveByStatus, leaveStatus,
 	missedPunches, newJoiners, orgChart, pendingLeave, present, shiftReport, weekoffs,
@@ -316,6 +317,15 @@ export const reportInput = (store, section) => ({
 	rows: (ROWS_FOR[section] || scoped)(store), checkins: store.checkins, leave: leaveOf(store),
 	holidays: store.holidays, places: store.workLocs,
 });
+
+/** That input for one department. The input and not the rows: Head Count's
+    rows are companies, and nothing on one says whose department it is. */
+export function deptInput(input, dept, byName) {
+	if (!dept) return input;
+	const mine = (r) => inDept((byName || {})[r.employee], dept);
+	return { ...input, rows: input.rows.filter((e) => inDept(e, dept)),
+		checkins: (input.checkins || []).filter(mine), leave: (input.leave || []).filter(mine) };
+}
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
 	"September", "October", "November", "December"];

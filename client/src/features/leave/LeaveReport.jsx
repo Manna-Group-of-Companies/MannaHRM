@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { DeptInline, useDept } from "@/components/DeptPick";
 import { set, useApp } from "@/store";
 import { loadLeaveBalances } from "@/api/load";
 import { onBooksDuring, scoped } from "@/lib/scope";
@@ -46,7 +47,8 @@ export default function LeaveReport() {
 	useEffect(() => { void loadLeaveBalances(); }, []);
 
 	const read = s.lvbState === "done";
-	const rows = read ? leaveRowsFrom(s, ym, type) : [];
+	const dept = useDept(scoped(s));
+	const rows = read ? leaveRowsFrom(s, ym, type).filter((r) => dept.has(r.emp)) : [];
 	const types = [...new Set([LEAVE_TYPE_NAME, ...s.leaveTypes.map((t) => t.name)])];
 	const title = `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
@@ -61,10 +63,11 @@ export default function LeaveReport() {
 						<option value="">All leave types</option>
 					</select>
 				</label>
+				<DeptInline {...dept.box} />
 				<button type="button" className="embtn" aria-label="Reload from the site" title="Reload from the site"
 					onClick={() => { set({ lvbState: "" }); void loadLeaveBalances(); }}>↻</button>
 				<span className="grow" />
-				<Csv name="leave-report" cols={LEAVE_COLS} rows={rows} title="Leave Report" sub={`${title} · ${type || "All leave types"}`}
+				<Csv name="leave-report" cols={LEAVE_COLS} rows={rows} title="Leave Report" sub={dept.said(`${title} · ${type || "All leave types"}`)}
 					note="Available Leave is before the leave taken in the month." />
 			</div>
 			{s.lvbState === "error" ? <div className="deerr" role="alert"><b>The leave could not be read: {s.lvbErr || "the site refused the request"}</b></div>

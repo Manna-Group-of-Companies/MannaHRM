@@ -24,7 +24,7 @@ import { deptsOnce } from "@/lib/oncename";
 
 /* Factor HR's Attendance Regularization screen, photographed 28 Aug 2026:
    the title, then one bar — Attendance Cycle, the status dot, Search Employee,
-   Select Categories, and four icons: filter, import, refresh, history. Under
+   Select Categories (Department here), and four icons: filter, import, refresh, history. Under
    it, nothing at all until somebody is picked:
 
        No Employee Selected
@@ -151,10 +151,9 @@ function RegBar({ s, cyc }) {
 				</svg>
 			</span>
 
-			<select value={s.reg.cat} aria-label="Select categories"
-				title="Factor HR’s Categories is a master of masters — eight category types, three of them ours. Department is the one both systems hold, so it is what this box can offer."
+			<select value={s.reg.cat} aria-label="Department"
 				onChange={(e) => patch("reg", { cat: e.target.value })}>
-				<option value="">Select Categories</option>
+				<option value="">All departments</option>
 				{/* Manna Treads' plant helpers (lib/plant.js). */}
 				{scoped(s).some(onPlant) && <option value={PLANT}>{PLANT_LABEL}</option>}
 				{depts.map((d) => <option key={d} value={d}>{tidyDept(d)}</option>)}

@@ -51,6 +51,7 @@
 .k-field .k-hint{color:rgb(var(--ink-3));font-size:12px}
 .k-inp,.k-sel{height:46px;border:1px solid rgb(var(--line-ctl));border-radius:12px;padding:0 14px;background:rgb(var(--card));outline:none;width:100%;transition:border-color .2s,box-shadow .2s}
 .k-inp:focus,.k-sel:focus{border-color:rgb(var(--brand));box-shadow:0 0 0 4px rgb(var(--brand-soft))}
+.k-sel.k-dept{width:auto;max-width:100%}
 .k-field.k-bad .k-inp,.k-field.k-bad .k-sel{border-color:rgb(var(--bad-fill));box-shadow:0 0 0 4px rgb(var(--bad-wash))}
 .k-err{color:rgb(var(--bad));font-size:12px;font-weight:500;animation:k-rise .25s var(--ease-out)}
 .kit textarea.k-inp{height:auto;padding:12px 14px;resize:vertical;min-height:84px}

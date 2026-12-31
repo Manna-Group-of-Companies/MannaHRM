@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 
+import { DeptInline, useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { loadDatedShifts, loadDda, loadShiftWindows } from "@/api/attendance";
 import { durationWords, hm } from "@/lib/dailydetail";
@@ -80,7 +81,8 @@ export default function LateEarlyReport() {
 	}, [from, to]);
 
 	const { ready, err, days, people, noShift } = lateRowsFrom(s, from, to, kind);
-	const rows = by === "day" ? days : people;
+	const dept = useDept(scoped(s));
+	const rows = (by === "day" ? days : people).filter((r) => dept.has(r.emp));
 	const cols = colsFor(by, kind);
 	const title = TITLES[kind];
 	const dates = bad ? "" : rangeTitle(from, to);
@@ -106,8 +108,9 @@ export default function LateEarlyReport() {
 				<label className="inline"><span>Month</span><input type="month" value={wholeMonth(from, to)} onChange={(e) => month(e.target.value)} /></label>
 				<label className="inline"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
 				<label className="inline"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+				<DeptInline {...dept.box} />
 				<span className="grow" />
-				<Csv name={title.toLowerCase().replace(/ /g, "-")} cols={cols} rows={rows} title={title} sub={dates} note={unmeasured(noShift)} />
+				<Csv name={title.toLowerCase().replace(/ /g, "-")} cols={cols} rows={rows} title={title} sub={dept.said(dates)} note={unmeasured(noShift)} />
 			</div>
 			{err ? <div className="deerr" role="alert"><b>{err}</b></div>
 				: bad ? <Empty title="Pick a From date on or before the To date" />

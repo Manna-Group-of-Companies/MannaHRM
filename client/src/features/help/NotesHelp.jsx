@@ -68,7 +68,7 @@ export function openDoc(s, n) {
 	}
 	const queue = QUEUES[n.document_type];
 	if (queue) {
-		set({ apptab: queue, appsel: new Set(), appmsg: "", appq: "" });
+		set({ apptab: queue, appsel: new Set(), appmsg: "", appq: "", appdept: "" });
 		navigate("dashboard", "approvals");
 		return;
 	}

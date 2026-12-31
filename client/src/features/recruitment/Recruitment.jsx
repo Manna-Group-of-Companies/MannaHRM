@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from "react";
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { getState, set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
 import { createOpening, readCriteriaNote, removeApplicant, scoreApplicant, storedScore } from "@/api/recruitment";
@@ -111,7 +112,8 @@ export function Jobs() {
 	const [tab, setTab] = useState("Open");
 	const [q, setQ] = useState("");
 	const jobs = (rec.jobs || []).filter((j) => !s.company || j.company === s.company);
-	const shown = jobs.filter((j) => (tab === "All" || j.status === tab) && (!q || String(j.job_title).toLowerCase().includes(q.toLowerCase())));
+	const dept = useDept(jobs);
+	const shown = jobs.filter((j) => dept.has(j) && (tab === "All" || j.status === tab) && (!q || String(j.job_title).toLowerCase().includes(q.toLowerCase())));
 	return (
 		<div className="kit k-enter">
 			<PageHead title="Jobs" sub="Open roles and how far applicants have got">
@@ -127,6 +129,7 @@ export function Jobs() {
 						<KitIcon name="search" size={18} stroke={2} />
 						<input className="k-inp" placeholder="Search jobs" value={q} aria-label="Search jobs" onChange={(e) => setQ(e.target.value)} />
 					</div>
+					<DeptPick {...dept.box} className="k-sel k-dept" />
 				</div>
 			</div>
 			{rec.state === "error" ? <div className="k-card"><EmptyState icon="info" title="Recruitment could not be read" sub={rec.err} /></div> : null}
@@ -449,7 +452,9 @@ export function Candidates() {
 	const [bulk, setBulk] = useState(false);
 	const jobs = new Map((rec.jobs || []).map((j) => [j.name, j]));
 	const all = (rec.apps || []).filter((a) => !s.company || jobs.get(a.job_title)?.company === s.company);
-	const shown = all.filter((a) => (!q || `${a.applicant_name} ${a.email_id}`.toLowerCase().includes(q.toLowerCase()))
+	/* An applicant is in the department of the job applied for. */
+	const dept = useDept((rec.jobs || []).filter((j) => !s.company || j.company === s.company));
+	const shown = all.filter((a) => dept.has(jobs.get(a.job_title)) && (!q || `${a.applicant_name} ${a.email_id}`.toLowerCase().includes(q.toLowerCase()))
 		&& (!job || a.job_title === job) && (!stage || a.status === stage) && (!source || a.source === source))
 		.sort((a, b) => String(b.creation).localeCompare(String(a.creation)));
 	const sources = [...new Set(all.map((a) => a.source).filter(Boolean))].sort();
@@ -463,11 +468,12 @@ export function Candidates() {
 			</PageHead>
 			{bulk ? <BulkCvs jobs={rec.jobs || []} onClose={() => setBulk(false)} /> : null}
 			<div className="k-card">
-				<div className="k-filters">
+				<div className="k-filters" style={{ gridTemplateColumns: "minmax(200px,1.4fr) repeat(4,minmax(0,1fr))" }}>
 					<div className="k-inp-ic">
 						<KitIcon name="search" size={18} stroke={2} />
 						<input className="k-inp" placeholder="Search candidates" value={q} aria-label="Search" onChange={(e) => setQ(e.target.value)} />
 					</div>
+					<DeptPick {...dept.box} className="k-sel" />
 					<select className="k-sel" aria-label="Job" value={job} onChange={(e) => setJob(e.target.value)}>
 						<option value="">All jobs</option>
 						{[...jobs.values()].map((j) => <option key={j.name} value={j.name}>{j.job_title}</option>)}

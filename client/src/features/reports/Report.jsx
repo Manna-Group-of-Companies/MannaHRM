@@ -1,6 +1,8 @@
 import { useState } from "react";
 
+import { DeptInline, useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
+import { scoped } from "@/lib/scope";
 import { download, toCsv } from "@/lib/csv";
 import { dmy, isoAgo, todayIso } from "@/lib/format";
 import { Empty, Scroll } from "@/components/ui";
@@ -9,7 +11,7 @@ import { Pager, Pill } from "@/components/kit/ui";
 import { useDayInput } from "@/features/attendance/dayinput";
 import { useLeaveList } from "@/features/reports/leaveinput";
 import ExportButtons from "@/components/ExportButtons";
-import { LEAVE_STATUS_PICK, askText, daysBetween, reportFor, reportInput, specSheet } from "@/data/reports";
+import { LEAVE_STATUS_PICK, askText, daysBetween, deptInput, reportFor, reportInput, specSheet } from "@/data/reports";
 
 /* ---------------------------------------------------------------------------
    One page for fifteen of Factor HR's reports.
@@ -61,16 +63,17 @@ export default function Report({ section, id }) {
 	const punched = Boolean(spec?.punches);
 	const day = useDayInput(punched ? ask.day : "");
 	const leave = useLeaveList(section === "leave");
+	const dept = useDept(scoped(s));
 
 	if (!spec) return <Empty title="No such report">Nothing is registered at this address.</Empty>;
 
 	const err = day.err || leave.err;
 	const waiting = (punched && !day.ready) || !leave.ready || Boolean(err);
-	const rows = waiting ? [] : spec.build(punched ? day.input : reportInput(s, section), ask);
+	const rows = waiting ? [] : spec.build(deptInput(punched ? day.input : reportInput(s, section), dept.dept, s.byName), ask);
 
-	/* The page turned to is of one list: another status, company or page size is
+	/* The page turned to is of one list: another status, department, company or page size is
 	   another list, and starts at its first page. */
-	const list = `${ask.status}|${s.company}|${per}`;
+	const list = `${ask.status}|${dept.dept}|${s.company}|${per}`;
 	const page = Math.min(turned.of === list ? turned.page : 1, Math.max(1, Math.ceil(rows.length / per)));
 	const shown = spec.paged ? rows.slice((page - 1) * per, page * per) : rows;
 
@@ -88,6 +91,7 @@ export default function Report({ section, id }) {
 
 			<div className="embar">
 				<Ask spec={spec} ask={ask} setAsk={setAsk} />
+				<DeptInline {...dept.box} />
 				{spec.paged ? (
 					<label className="inline">
 						<span>Rows per page</span>
@@ -101,7 +105,7 @@ export default function Report({ section, id }) {
 					Export CSV
 				</button>
 				<ExportButtons name={spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")} disabled={rows.length === 0}
-					sheets={() => [specSheet(spec, rows, askText(spec, ask, s.company))]} />
+					sheets={() => [specSheet(spec, rows, dept.said(askText(spec, ask, s.company)))]} />
 			</div>
 
 			{waiting ? (

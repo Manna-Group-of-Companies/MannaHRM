@@ -1,26 +1,30 @@
 import { fmt } from "@/lib/format";
 import { Html, Note } from "@/components/ui";
+import DeptPick from "@/components/DeptPick";
 import EmpPick from "@/components/EmpPick";
+import { inDept } from "@/lib/oncename";
 
-/* The attendance reports' one form: company, status, employee, dates, and a
-   file. In / Out, Daily Detail and Monthly Basic all draw this, so the three
+/* The attendance reports' one form: company, department, status, employee,
+   dates, and a file. In / Out, Daily Detail and Monthly Basic all draw this, so the three
    ask the same questions in the same place and a fix to one is a fix to all.
    It holds no state of its own — each page keeps its answers in its own slice
    and says what a change means. */
 
 export const STATUSES = [["Active", "Active"], ["Inactive", "Inactive"], ["Left", "Left"], ["", "All"]];
 
-/** Who the Employee picker offers: the company and status chosen, by name. */
-export const pickable = (employees, co, status) =>
+/** Who the Employee picker offers: the company, status and department chosen,
+    by name. Without a department, whose departments the Department box offers. */
+export const pickable = (employees, co, status, dept = "") =>
 	employees
-		.filter((e) => (!co || e.company === co) && (!status || (e.status || "") === status))
+		.filter((e) => (!co || e.company === co) && (!status || (e.status || "") === status) && inDept(e, dept))
 		.slice()
 		.sort((x, y) => String(x.employee_name || x.name).localeCompare(String(y.employee_name || y.name)));
 
 export default function ReportForm({
-	title, state, live, companies, co, onCo, status, onStatus, people, who, onWho,
+	title, state, live, companies, co, onCo, dept, onDept, status, onStatus, employees, who, onWho,
 	from, till, onDates, format, onFormat, onDownload, busy, msg,
 }) {
+	const people = pickable(employees, co, status, dept);
 	return (
 		<section className="fhcat">
 			<header>
@@ -38,6 +42,13 @@ export default function ReportForm({
 							<option value="">All companies</option>
 							{companies.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
 						</select>
+					</span>
+				</div>
+
+				<div className="iof">
+					<span className="lab">Department</span>
+					<span className="ctl">
+						<DeptPick people={pickable(employees, co, status)} value={dept} onChange={onDept} />
 					</span>
 				</div>
 

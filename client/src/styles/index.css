@@ -3643,6 +3643,11 @@
   .lvcol { @apply flex flex-col gap-[1rem] min-w-0; }
   .lvapply { @apply bg-card border border-line rounded-lg shadow-raise px-[1rem] py-[.9rem]; }
   .lvlayout .lvf select, .lvlayout .lvf textarea { @apply w-full; }
+  /* Department beside the search: the search has the room, a name being longer
+     than a department, and a phone puts it on a line of its own. */
+  .lvlayout .lvf.wide > .ctl { @apply flex-wrap; }
+  .lvlayout .lvf.wide > .ctl > select { width: auto; flex: 0 1 15rem; }
+  .lvlayout .lvf.wide > .ctl > .find { flex: 1 1 16rem; }
   @media (max-width: 1100px) {
     .lvlayout { grid-template-columns: minmax(0, 1fr); }
   }
@@ -3893,6 +3898,7 @@
   .regicons .ic { @apply p-0 justify-center; width: 2.875rem; }
 
   .regfind {
+    max-height: 24rem; overflow-y: auto;
     @apply bg-card border border-line-2 rounded-md p-[.3rem] flex flex-col shadow-pop;
   }
   .regfind button {
@@ -7643,7 +7649,7 @@ td > .sdot { margin-right: .2rem; }
 .k-drawer .k-sub-t { margin: 0 0 20px; color: rgb(var(--ink-2)); }
 
 @media (min-width: 1360px) {
-  .iotop { grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(19rem, 1.7fr) minmax(14rem, 1fr); }
+  .iotop { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* The kit's own buttons, level with the kit's own fields: in px like them, since

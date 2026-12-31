@@ -1,4 +1,6 @@
 import { getState, patch, set, useApp } from "@/store";
+import { withDept } from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { dailyRows } from "@/lib/dailydetail";
 import { useEffect } from "react";
@@ -14,7 +16,7 @@ import { CTC_BY } from "@/data/masters";
 import { Empty, Gap, Modal, Scroll } from "@/components/ui";
 import { sheetsPdf } from "@/lib/export";
 import { HEAD_FILL, LETTER_FILL, ZEBRA_FILL } from "@/lib/fills";
-import ReportForm, { Tiles, pickable } from "@/components/ReportForm";
+import ReportForm, { Tiles } from "@/components/ReportForm";
 
 /* Monthly Basic Attendance — the grid payroll reads, one row per person and one
    column per day. Their toolbar and their two tabs; the grid itself is ours,
@@ -100,7 +102,7 @@ const mbPeople = (s) => {
 		   picker lists everybody, and somebody who left mid-month still has a
 		   month to read. */
 		.filter((e) => s.mb.emp || !s.mb.status || e.status === s.mb.status)
-		.filter((e) => !s.mb.emp || e.name === s.mb.emp)
+		.filter((e) => inDept(e, s.mb.dept) && (!s.mb.emp || e.name === s.mb.emp))
 		.slice()
 		.sort((a, b) => {
 			for (const [, field] of keys) {
@@ -295,7 +297,7 @@ function mbPaper(s) {
 
 	const crit = [
 		`${fmt(people.length)} ${people.length === 1 ? "person" : "people"} × ${fmt(days.length)} days`,
-		f.status ? `${f.status.toLowerCase()} employees` : "every employee status",
+		withDept(f.status ? `${f.status.toLowerCase()} employees` : "every employee status", f.dept),
 		keys.map((k) => `by ${k[0].toLowerCase()}`).join(", "),
 		f.cats ? `${mbCats(f).map((c) => c[0]).join(" and ")} shown` : "",
 		f.count ? `${fmt(f.count)} attendance rows, read ${f.when}` : "nothing generated",
@@ -358,7 +360,7 @@ async function mbRun(s, kind) {
 				heads: people.map((_, i) => mbOpens(people, i, keys).map((level) => ({ ...mbHead(people, i, keys, level), level }))),
 				crit: [
 					`${fmt(people.length)} ${people.length === 1 ? "person" : "people"} × ${fmt(days.length)} days`,
-					f.status ? `${f.status.toLowerCase()} employees` : "every employee status",
+					withDept(f.status ? `${f.status.toLowerCase()} employees` : "every employee status", f.dept),
 				].filter(Boolean).join(" · "),
 				name,
 			});
@@ -379,7 +381,7 @@ async function mbRun(s, kind) {
 		const letters = grid.letters;
 		const sheet = {
 			title: "Monthly Basic Attendance Report",
-			sub: `${f.co || s.company || "All companies"} · ${dmy(grid.from)} to ${dmy(grid.till)}`,
+			sub: `${withDept(f.co || s.company || "All companies", f.dept)} · ${dmy(grid.from)} to ${dmy(grid.till)}`,
 			head: cols.map((c, j) => (j >= dayFrom && j < dayFrom + days.length ? String(days[j - dayFrom].getDate()) : c)),
 			rows: rows.map((cells, i) => cells.map((v, j) => (j >= dayFrom && j < dayFrom + days.length ? letters[i][j - dayFrom] : v))),
 			headFill: HEAD_FILL,
@@ -433,8 +435,9 @@ function MbForm({ s, reading }) {
 				state={reading ? "reading the site…" : `${from} to ${till}`}
 				live={!reading}
 				companies={s.companies} co={co} onCo={(v) => patch("mb", { co: v, emp: "", msg: "" })}
+				dept={f.dept} onDept={(v) => patch("mb", { dept: v, emp: "", msg: "" })}
 				status={f.status} onStatus={(v) => patch("mb", { status: v, emp: "", msg: "" })}
-				people={pickable(s.employees, co, f.status)} who={f.emp} onWho={(v) => patch("mb", { emp: v, msg: "" })}
+				employees={s.employees} who={f.emp} onWho={(v) => patch("mb", { emp: v, msg: "" })}
 				from={from} till={till} onDates={mbDate}
 				format={f.fmt} onFormat={(v) => patch("mb", { fmt: v })}
 				onDownload={() => void mbRun(getState(), f.fmt === "PDF" ? "PDF" : "Excel")} busy={reading}

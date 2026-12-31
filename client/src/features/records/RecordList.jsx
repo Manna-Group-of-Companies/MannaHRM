@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { listAll } from "@/api/client";
 import { set, useApp } from "@/store";
 import { read, remove } from "@/api/crud";
@@ -50,6 +51,7 @@ import { cell } from "@/features/records/cell";
    which rows stay, a bar of controls given every row read, and buttons given
    the rows on screen. */
 export default function RecordList({ doctype, title, stack = false, more = [], keep = null, filters = null, tools = null }) {
+	const s = useApp();
 	const spec = SCHEMA[doctype];
 	const [rows, setRows] = useState(null);
 	const [err, setErr] = useState("");
@@ -57,6 +59,7 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 	const [busy, setBusy] = useState(false);
 	const [find, setFind] = useState("");
 	const [killing, setKilling] = useState(null);
+	const dept = useDept((rows || []).map((r) => s.byName[r.employee]));
 
 	const cols = listFields(doctype);
 	const fields = ["name", ...cols.map((f) => f.name)];
@@ -83,7 +86,7 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 	useEffect(() => { load(); /* eslint-disable-next-line */ }, [doctype]);
 
 	/* Opened from a notification: that record's form, as Edit opens it. */
-	const want = useApp().openRecord;
+	const want = s.openRecord;
 	useEffect(() => {
 		if (!want || want.doctype !== doctype) return;
 		set({ openRecord: null });
@@ -96,9 +99,13 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 	const creatable = canCreate(doctype);
 	const deletable = canDelete(doctype, null);
 
+	/* A page with filters of its own has Department among them. */
+	const byPerson = !filters && cols.some((f) => f.name === "employee");
+	const who = (r) => s.byName[r.employee];
+
 	/* Matches any column on screen, because the column somebody is searching by
 	   is the one they can see. Theirs searches the loaded page the same way. */
-	const kept = keep ? (rows || []).filter(keep) : rows || [];
+	const kept = (rows || []).filter((r) => (!keep || keep(r)) && (!byPerson || dept.has(who(r))));
 	const shown = kept.filter((r) => {
 		if (!find.trim()) return true;
 		const hay = [r.name, ...cols.map((f) => r[f.name])].join(" ").toLowerCase();
@@ -145,6 +152,7 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 						aria-label={`Search ${title || doctype}`}
 						onChange={(e) => setFind(e.target.value)} />
 				</label>
+				{byPerson ? <DeptPick {...dept.box} /> : null}
 				<button type="button" className="embtn" onClick={load} disabled={busy}>
 					{busy ? "Reading…" : "Refresh"}
 				</button>

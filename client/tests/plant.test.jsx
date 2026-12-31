@@ -79,7 +79,7 @@ describe("Plant on the Attendance page", () => {
 		setup();
 		const { container } = await act(async () => render(<Provider store={store}><Regularization /></Provider>));
 		await act(async () => {
-			fireEvent.change(screen.getByLabelText("Select categories"), { target: { value: PLANT } });
+			fireEvent.change(screen.getByLabelText("Department"), { target: { value: PLANT } });
 		});
 		const rows = drawn(container).join("\n");
 		expect(rows).toContain("PAUL T A");
@@ -91,14 +91,14 @@ describe("Plant on the Attendance page", () => {
 	it("is offered only where a plant helper is in view", async () => {
 		setup("Hi-Tech Rubber Industries");
 		await act(async () => render(<Provider store={store}><Regularization /></Provider>));
-		const box = screen.getByLabelText("Select categories");
+		const box = screen.getByLabelText("Department");
 		expect([...box.options].map((o) => o.textContent)).not.toContain("Plant");
 	});
 
-	it("is the first choice after Select Categories for Manna Treads", async () => {
+	it("is the first choice after All departments for Manna Treads", async () => {
 		setup(MT);
 		await act(async () => render(<Provider store={store}><Regularization /></Provider>));
-		const box = screen.getByLabelText("Select categories");
-		expect([...box.options].map((o) => o.textContent).slice(0, 2)).toEqual(["Select Categories", "Plant"]);
+		const box = screen.getByLabelText("Department");
+		expect([...box.options].map((o) => o.textContent).slice(0, 2)).toEqual(["All departments", "Plant"]);
 	});
 });

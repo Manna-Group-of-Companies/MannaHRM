@@ -1,4 +1,6 @@
 import { getState, patch, set, useApp } from "@/store";
+import { withDept } from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import EmpPick from "@/components/EmpPick";
 import { listAll } from "@/api/client";
 import { loadShiftAssignments, loadWorkLocations } from "@/api/load";
@@ -9,7 +11,7 @@ import { assignmentOn, dayAfter, onDayShift } from "@/lib/roster";
 import { byMachine } from "@/lib/direction";
 import { loadShiftWindows } from "@/api/attendance";
 import { HEAD_FILL, LETTER_FILL, PUNCH_FILL, ZEBRA_FILL } from "@/lib/fills";
-import ReportForm, { pickable } from "@/components/ReportForm";
+import ReportForm from "@/components/ReportForm";
 import { LocCell } from "@/components/PunchMap";
 import { Fragment, useEffect } from "react";
 import { CAT_FIELDS, CAT_GROUP_BY, IO_MAXDAYS } from "@/data/attendance";
@@ -135,6 +137,7 @@ function ioFiltered(s) {
 			const e = s.byName[r.employee] || {};
 			const co = f.co || s.company;
 			if (co && e.company !== co) return false;
+			if (!inDept(e, f.dept)) return false;
 			if (f.who && r.employee !== f.who) return false;
 			if (f.status && (e.status || "") !== f.status) return false;
 			if (f.logtype && (r.log_type || "") !== f.logtype) return false;
@@ -278,7 +281,7 @@ function ioPaper(s, rows) {
 		gby ? `sectioned by ${gby[1]}` : "",
 		f.by ? `grouped by ${f.by}` : f.period.toLowerCase(),
 		f.cats ? `${IO_CAT_COLS.slice(0, f.cats).map((c) => c[0]).join(" and ")} shown` : "",
-		f.status ? `${f.status.toLowerCase()} employees` : "every employee status",
+		withDept(f.status ? `${f.status.toLowerCase()} employees` : "every employee status", f.dept),
 		f.logtype || "in and out",
 		f.stream ? `${f.stream.toLowerCase()} punches only` : "both streams",
 		f.emp ? `matching “${f.emp}”` : "",
@@ -349,10 +352,10 @@ function ioRun(s, kind) {
 		   theirs (17 November 2026, lib/fhreport.js). First & last is ours. */
 		const sheet = f.view !== "day" ? inOutSheet({
 			punches: rows, byName: s.byName, places: s.workLocs,
-			from: f.from || todayIso(), to: f.till || f.from || todayIso(), company: f.co || s.company,
+			from: f.from || todayIso(), to: f.till || f.from || todayIso(), company: withDept(f.co || s.company || (f.dept ? "Manna Group" : ""), f.dept),
 		}) : {
 			title: "In Out Activities Report",
-			sub: `${f.co || s.company || "All companies"} · ${dmy(f.from || todayIso())} to ${dmy(f.till || f.from || todayIso())}`,
+			sub: `${withDept(f.co || s.company || "All companies", f.dept)} · ${dmy(f.from || todayIso())} to ${dmy(f.till || f.from || todayIso())}`,
 			headFill: HEAD_FILL,
 			zebra: ZEBRA_FILL,
 			cellFill: IO_FILL,
@@ -421,7 +424,7 @@ async function ioDownload() {
 /** In Out as a file for a range, from the Download report dialog: the page's
     criteria set to it, then the page's own download. */
 export async function ioDownloadFor(from, till, kind) {
-	patch("io", { from, till, fmt: kind });
+	patch("io", { from, till, fmt: kind, dept: "" });
 	await ioDownload();
 	return String(getState().ioMsg || "Done.").replace(/<[^>]+>/g, "");
 }
@@ -436,8 +439,9 @@ function IoForm({ s }) {
 			state={s.ioState === "loading" ? "reading the site…" : live ? ioRanOf(s) : "not generated"}
 			live={live}
 			companies={s.companies} co={co} onCo={(v) => patch("io", { co: v, who: "" })}
+			dept={f.dept} onDept={(v) => patch("io", { dept: v, who: "" })}
 			status={f.status} onStatus={(v) => patch("io", { status: v, who: "" })}
-			people={pickable(s.employees, co, f.status)} who={f.who} onWho={(v) => patch("io", { who: v })}
+			employees={s.employees} who={f.who} onWho={(v) => patch("io", { who: v })}
 			from={f.from || todayIso()} till={f.till || todayIso()} onDates={ioDate}
 			format={f.fmt} onFormat={(v) => patch("io", { fmt: v })}
 			onDownload={() => void ioDownload()} busy={s.ioState === "loading"}

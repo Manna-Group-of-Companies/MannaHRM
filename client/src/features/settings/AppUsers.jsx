@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { loadAppUsers, setLoginEnabled } from "@/api/appusers";
 import { appUserCounts, appUserRows, toggleQuestion, toggleWhy } from "@/lib/appusers";
@@ -29,8 +30,10 @@ export default function AppUsers() {
 	const rows = useMemo(() => (data ? appUserRows({ ...data, me: s.user }) : []), [data, s.user]);
 	const n = appUserCounts(rows);
 	const q = find.trim().toLowerCase();
+	const dept = useDept(rows.map((r) => s.byName[r.employee]));
 	const shown = rows
 		.filter((r) => show === "all" || (show === "active" ? r.enabled === true : r.enabled === false))
+		.filter((r) => dept.has(s.byName[r.employee]))
 		.filter((r) => !q || `${r.name} ${r.code} ${r.login} ${r.company}`.toLowerCase().includes(q));
 
 	async function onConfirm(e) {
@@ -62,9 +65,15 @@ export default function AppUsers() {
 					<div><b>{data === undefined ? "…" : n.usedApp}</b><span>Punched from the app, last 120 days</span></div>
 				</div>
 
-				<div className="k-field" style={{ maxWidth: 360, marginBottom: 12 }}>
+				<div className="k-form-grid" style={{ marginBottom: 12 }}>
+				<div className="k-field">
 					<label htmlFor="au-find">Search</label>
 					<input id="au-find" className="k-inp" type="search" placeholder="name, code, login or company" value={find} onChange={(e) => setFind(e.target.value)} />
+				</div>
+				<div className="k-field">
+					<label htmlFor="au-dept">Department</label>
+					<DeptPick id="au-dept" className="k-sel" {...dept.box} />
+				</div>
 				</div>
 
 				{data === undefined ? <div className="k-sk" style={{ height: 240 }} /> : data === null ? (

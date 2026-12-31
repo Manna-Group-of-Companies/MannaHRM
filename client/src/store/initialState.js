@@ -299,7 +299,7 @@ const initial = {
 	   nothing is listed until Generate is pressed, and changing a filter puts
 	   it back to false rather than leaving a stale report up. */
 	dda: {
-		emp: "", q: "", status: "Active", by: "", period: "date", from: "", to: "",
+		emp: "", q: "", dept: "", status: "Active", by: "", period: "date", from: "", to: "",
 		tab: "criteria", layout: { logo: true }, more: false, run: false,
 		msg: "", menu: false,
 		/* The Advance tab, all four controls of it. `dow` holds weekday numbers
@@ -331,7 +331,7 @@ const initial = {
 	   `ason` rather than a range, because a balance is a position on a date and
 	   not a total over a period. Empty means today; it is resolved at render so
 	   the page does not go stale sitting open overnight. */
-	lvb: { emp: "", status: "Active", ltype: "", ason: "", fmt: "Excel" },
+	lvb: { emp: "", dept: "", status: "Active", ltype: "", ason: "", fmt: "Excel" },
 	/** Approved leave applications, read once when the report is first opened.
 	    `lvbState` guards the read; `lvbErr` is why it failed, if it did. */
 	lvbRows: [],
@@ -346,7 +346,7 @@ const initial = {
 	   above), so opening both reports asks the site once. `month` empty means
 	   this month, resolved at render like `lvb.ason`. `emps` is who is listed —
    only the people picked, and nobody until somebody is. See LeaveMonthly.jsx. */
-	lvm: { emps: [], status: "Active", ltype: "", month: "", fmt: "Excel" },
+	lvm: { emps: [], dept: "", status: "Active", ltype: "", month: "", fmt: "Excel" },
 
 	sal: { emp: "", q: "", status: "", menu: false, list: false },
 
@@ -756,7 +756,7 @@ const initial = {
 	/* Monthly Basic Attendance. Both layout chips start on because both are on
 	   in Factor HR's own screen. */
 	mb: {
-		emp: "", status: "Active", tab: "criteria", from: "", till: "", by: "",
+		emp: "", dept: "", status: "Active", tab: "criteria", from: "", till: "", by: "",
 		logo: true, shift: true, weekoff: false, when: "", count: 0, busy: false, err: "",
 		/* The Advance tab, and the two split buttons on the bar. Same two Advance
 		   controls as the other two attendance reports — see MonthlyBasic.jsx,
@@ -770,7 +770,7 @@ const initial = {
 	/* Monthly Summary Attendance — one row per person per month. See
 	   MonthlySummary.jsx and lib/monthlysummary.js. */
 	msum: {
-		emp: "", status: "Active", from: "", till: "", when: "", busy: false, err: "", msg: "",
+		emp: "", dept: "", status: "Active", from: "", till: "", when: "", busy: false, err: "", msg: "",
 	},
 	/** The generated grid, keyed `employee|YYYY-MM-DD` to the Attendance status
 	    that day carries. The status, not the row: the grid draws one letter per
@@ -796,7 +796,7 @@ const initial = {
 	   — so a range other than today is fetched when it is picked. Today is
 	   answered from the punches the dashboard already loaded. */
 	io: {
-		emp: "", status: "Active", by: "", period: "Date Wise", from: "", till: "",
+		emp: "", dept: "", status: "Active", by: "", period: "Date Wise", from: "", till: "",
 		t1: "00:00", t2: "23:59", selfie: true, logo: true, logtype: "", stream: "",
 		tab: "criteria", more: false, menu: false,
 		/* The Advance tab. Two controls here, not Daily Detail's four: this
@@ -889,7 +889,7 @@ const initial = {
 	   are the two LEAVE VALUE dropdowns, one against each date; `month` is the
 	   calendar beside them, which follows the From date unless it is walked. */
 	apply: {
-		emp: "", q: "", status: "Active", menu: false,
+		emp: "", q: "", dept: "", status: "Active", menu: false,
 		type: "", from: "", till: "", fromval: "1", tillval: "1",
 		remarks: "", file: "", notify: "", notifyq: "", notifymenu: false,
 		month: "", busy: false, sending: false, msg: "", err: "",
@@ -930,6 +930,7 @@ const initial = {
 	/* The queue toolbar's own state. */
 	apptab: "attendance",
 	appq: "",
+	appdept: "",
 	appscope: "n:50",
 	appgroup: "employee",
 	appsel: new Set(),

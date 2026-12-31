@@ -8,7 +8,8 @@ import { LEAVE_APPROVED, LEAVE_OPEN, LEAVE_REJECTED, decideLeave, decideLeaves, 
 	from "@/features/approvals/decideLeave";
 import { otherCols } from "@/features/approvals/OtherGrid";
 import { scoped } from "@/lib/scope";
-import { dayOf, dmy } from "@/lib/format";
+import DeptPick from "@/components/DeptPick";
+import { dayOf, dmy, tidyDept } from "@/lib/format";
 import { APPROVALS, QBULK, QGROUPS, QSCOPES, READ_ONLY } from "@/data/approvals";
 
 import { Empty, Html, Modal, Note, Panel, Scroll, panelProps, tabProps } from "@/components/ui";
@@ -59,6 +60,10 @@ function QToolbar({ total, shown }) {
 
 				<input type="search" placeholder="Search" aria-label="Search this queue"
 					value={s.appq} onChange={(e) => set({ appq: e.target.value })} />
+
+				{/* The ticks go with it: Bulk Approval marks what is ticked, and a row
+				    out of sight must not be among them. */}
+				<DeptPick people={scoped(s)} value={s.appdept} onChange={(v) => set({ appdept: v, appsel: new Set() })} />
 
 				<button className="icon" title="Reload from the site" aria-label="Refresh"
 					onClick={() => { set({ appmsg: "" }); forgetCardPunches(); void load(); }}>
@@ -539,7 +544,7 @@ export default function Approvals() {
 			{!shown.length ? (
 				<Empty title={seen.length ? "Nothing waiting for you" : "Nothing waiting"}>
 					{rows.length ? (
-						<>Nothing matches “{s.appq}”. {rows.length} waiting in all.</>
+						<>Nothing matches{s.appq ? ` “${s.appq}”` : ""}{s.appdept ? ` in ${tidyDept(s.appdept)}` : ""}. {rows.length} waiting in all.</>
 					) : null}
 				</Empty>
 			) : (

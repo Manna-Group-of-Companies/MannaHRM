@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import DeptPick, { withDept } from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import { patch, set, useApp } from "@/store";
 import { scoped } from "@/lib/scope";
 import { dmy, fmt, todayIso } from "@/lib/format";
@@ -28,12 +30,13 @@ import { loadLeaveBalances } from "@/api/load";
    Assigned, Carried Fwd, Expired and Balance come off the site's leave ledger
    (lib/leavebalance.js); Availed off approved applications. See LVB_COLS. */
 
-/** Everybody the status filter allows, in the company picked on the top bar,
-    by name — the people the employee box offers and the report runs over. */
+/** Everybody the status and department filters allow, in the company picked on
+    the top bar, by name — the people the employee box offers and the report
+    runs over. */
 const pool = (s) => {
 	const f = s.lvb;
 	return scoped(s)
-		.filter((e) => !f.status || e.status === f.status)
+		.filter((e) => (!f.status || e.status === f.status) && inDept(e, f.dept))
 		.sort((a, b) => (a.employee_name || "").localeCompare(b.employee_name || ""));
 };
 
@@ -96,7 +99,7 @@ function lvbSheet(s, rows) {
 	const who = f.emp ? s.byName[f.emp]?.employee_name || f.emp : "";
 	return {
 		title: "Leave Balance Report",
-		sub: [s.company || "All companies", `as on ${dmy(f.ason || todayIso())}`,
+		sub: [withDept(s.company || "All companies", f.dept), `as on ${dmy(f.ason || todayIso())}`,
 			f.status ? `${f.status} employees` : "every employee status", f.ltype || "all leave types", who]
 			.filter(Boolean).join(" · "),
 		head: LVB_COLS.map((c) => c[0]),
@@ -140,6 +143,11 @@ function Toolbar({ s, rows }) {
 	return (
 		<div className="repform mt-[.7rem]">
 			<div className="mbbar">
+				<label className="mbf">
+					<span>Department</span>
+					<DeptPick people={scoped(s)} value={f.dept}
+						onChange={(dept) => patch("lvb", { dept, emp: f.emp && inDept(s.byName[f.emp], dept) ? f.emp : "" })} />
+				</label>
 				<label className="mbf">
 					<span>Employee</span>
 					<EmpPick people={pool(s)} value={f.emp} all="every employee" ariaLabel="Search employee"

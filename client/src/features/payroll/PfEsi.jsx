@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { loadSlipsFrom, saveStatutory } from "@/api/pfesi";
 import { lastMonth } from "@/lib/payrollrun";
 import { statutoryNow, statutoryPlan, statutorySaid } from "@/lib/pfesi";
@@ -24,6 +25,7 @@ function Switch({ label, on, onChange, disabled }) {
 
 export default function PfEsi({ company, people, data, open, onToggle, onSaved }) {
 	const [emp, setEmp] = useState("");
+	const dept = useDept(people);
 	const [from, setFrom] = useState(`${lastMonth()}-01`);
 	const [pf, setPf] = useState(false);
 	const [esi, setEsi] = useState(false);
@@ -75,9 +77,13 @@ export default function PfEsi({ company, people, data, open, onToggle, onSaved }
 	return (
 		<Panel title="PF and ESI by employee" ico="%" shut={!open} onToggle={onToggle}>
 			<div className="flds">
+				<div className="fld">
+					<label className="lab" htmlFor="st-dept">Department</label>
+					<DeptPick id="st-dept" {...dept.box} onChange={(v) => { dept.box.onChange(v); setEmp(""); setResult(null); }} />
+				</div>
 				<div className="fld wide">
 					<span className="lab">Employee</span>
-					<EmpPick people={people} value={emp} onChange={(v) => { setEmp(v); setResult(null); }} all="type a name or code" everyone={false} />
+					<EmpPick people={people.filter(dept.has)} value={emp} onChange={(v) => { setEmp(v); setResult(null); }} all="type a name or code" everyone={false} />
 				</div>
 				<div className="fld">
 					<label className="lab" htmlFor="st-from">Applies from</label>

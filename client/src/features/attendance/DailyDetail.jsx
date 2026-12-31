@@ -1,5 +1,7 @@
 
 import { getState, patch, set, useApp } from "@/store";
+import { withDept } from "@/components/DeptPick";
+import { inDept } from "@/lib/oncename";
 import { scoped } from "@/lib/scope";
 import { DAY, MON, fmt, nowStamp, tidyDept, todayIso } from "@/lib/format";
 import { save } from "@/lib/csv";
@@ -18,7 +20,7 @@ import { DURATION_HEADS, durationWords, hm } from "@/lib/dailydetail";
 import { otLimitMinutes, parseOtInput } from "@/lib/overtime";
 import { workedIn } from "@/lib/deactivate";
 import { LocCell } from "@/components/PunchMap";
-import ReportForm, { Tiles, pickable } from "@/components/ReportForm";
+import ReportForm, { Tiles } from "@/components/ReportForm";
 import { HEAD_FILL, LATE_FILL, ZEBRA_FILL, statusFill } from "@/lib/fills";
 import mannaLogo from "@/assets/manna-logo.png";
 
@@ -55,6 +57,7 @@ function ddaPeople(s) {
 	const from = f.from || todayIso();
 	if (f.status === "Active") people = people.filter((e) => workedIn(e, from));
 	else if (f.status) people = people.filter((e) => e.status === f.status);
+	people = people.filter((e) => inDept(e, f.dept));
 	if (f.emp) people = people.filter((e) => e.name === f.emp);
 	return people.slice().sort((a, b) => (a.employee_name || "").localeCompare(b.employee_name || ""));
 }
@@ -185,7 +188,7 @@ function ddaPaper(s, list) {
 	const crit = [
 		`${fmt(list.length)} row${list.length === 1 ? "" : "s"}`,
 		(DDA_PERIODS.find((x) => x[0] === f.period) || ["", ""])[1].toLowerCase(),
-		f.status ? `${f.status.toLowerCase()} employees` : "every employee status",
+		withDept(f.status ? `${f.status.toLowerCase()} employees` : "every employee status", f.dept),
 		ddaSections(f).map((k) => `by ${k[0].toLowerCase()}`).join(", "),
 		f.dow.length ? f.dow.map((d) => DAY[d]).join(", ") : "",
 		f.punch ? (DDA_PUNCH_TYPES.find((x) => x[0] === f.punch) || ["", ""])[1].toLowerCase() : "",
@@ -224,7 +227,7 @@ const DDA_FILL = (v, head) => {
     page's own criteria set to that range, its own read, its own export —
     so the file is the one the page would have written. */
 export async function ddaDownload(from, to, kind) {
-	patch("dda", { from, to, emp: "" });
+	patch("dda", { from, to, emp: "", dept: "" });
 	void loadShiftWindows();
 	await loadDda(from, to, "");
 	await ddaRun(getState(), kind);
@@ -250,11 +253,11 @@ function ddaRun(s, kind) {
 		   keeps the table it had. */
 		const sheet = f.period !== "month" ? dailyDetailSheet({
 			rows, from: f.from || todayIso(), to: f.to || todayIso(),
-			company: f.co || s.company || "Manna Group",
+			company: withDept(f.co || s.company || "Manna Group", f.dept),
 			punchType: f.punch ? (DDA_PUNCH_TYPES.find((x) => x[0] === f.punch) || ["", ""])[1] : "All",
 		}) : {
 			title: "Daily Detail Attendance Report",
-			sub: `${f.co || s.company || "All companies"} · ${f.from || todayIso()} to ${f.to || todayIso()}`,
+			sub: `${withDept(f.co || s.company || "All companies", f.dept)} · ${f.from || todayIso()} to ${f.to || todayIso()}`,
 			headFill: HEAD_FILL,
 			zebra: ZEBRA_FILL,
 			cellFill: DDA_FILL,
@@ -303,8 +306,9 @@ function DdaForm({ s }) {
 			state={waiting ? "reading the site…" : `${from} to ${to}`}
 			live={!waiting}
 			companies={s.companies} co={co} onCo={(v) => patch("dda", { co: v, emp: "", msg: "" })}
+			dept={f.dept} onDept={(v) => patch("dda", { dept: v, emp: "", msg: "" })}
 			status={f.status} onStatus={(v) => patch("dda", { status: v, emp: "", msg: "" })}
-			people={pickable(s.employees, co, f.status)} who={f.emp} onWho={(v) => patch("dda", { emp: v, msg: "" })}
+			employees={s.employees} who={f.emp} onWho={(v) => patch("dda", { emp: v, msg: "" })}
 			from={from} till={to} onDates={(p) => ddaDate(p.till !== undefined ? { to: p.till } : p)}
 			format={f.fmt} onFormat={(v) => patch("dda", { fmt: v })}
 			onDownload={() => ddaRun(getState(), f.fmt === "PDF" ? "PDF" : "Excel")} busy={waiting}

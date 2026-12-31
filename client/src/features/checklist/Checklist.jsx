@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from "react";
+import DeptPick, { useDept } from "@/components/DeptPick";
 import { set, useApp } from "@/store";
 import { navigate } from "@/routes/router";
 import {
@@ -211,7 +212,9 @@ export function Boarding({ kind }) {
 	const s = useApp();
 	const [start, setStart] = useState(false);
 	useEffect(() => { void loadBoarding(); }, []);
-	const rows = (s.boarding[kind] || []).filter((r) => !s.company || r.company === s.company);
+	const all = (s.boarding[kind] || []).filter((r) => !s.company || r.company === s.company);
+	const dept = useDept(all);
+	const rows = all.filter(dept.has);
 	const open = (r) => { set({ chkList: { kind, name: r.name } }); navigate("checklist", "list"); };
 	const dateOf = (r) => r[KINDS[kind].date] || s.byName[r.employee]?.[kind === "Onboarding" ? "date_of_joining" : "relieving_date"];
 	/* A leaver's assets, counted on the list so the ones still holding
@@ -229,6 +232,7 @@ export function Boarding({ kind }) {
 	return (
 		<div className="kit k-enter">
 			<PageHead title={kind} sub={kind === "Onboarding" ? "Help new people settle in" : "Make sure leavers hand over smoothly"}>
+				{all.length ? <DeptPick {...dept.box} className="k-sel k-dept" /> : null}
 				<button type="button" className="k-btn k-btn-ink" onClick={() => setStart(true)}>
 					<KitIcon name="plus" size={18} stroke={2} />{kind === "Onboarding" ? "Start onboarding" : "Start offboarding"}
 				</button>
@@ -252,7 +256,7 @@ export function Boarding({ kind }) {
 							</tbody>
 						</table>
 					</div>
-				) : <EmptyState icon="check" title={`No ${kind.toLowerCase()} in progress`} sub={`Start a checklist when someone ${kind === "Onboarding" ? "joins" : "leaves"}.`} />}
+				) : <EmptyState icon="check" title={all.length ? "No one matches" : `No ${kind.toLowerCase()} in progress`} sub={all.length ? "Try another department." : `Start a checklist when someone ${kind === "Onboarding" ? "joins" : "leaves"}.`} />}
 			</div>
 			{start ? <StartBoarding kind={kind} onClose={() => setStart(false)} onMade={(name) => open({ name })} /> : null}
 		</div>
