@@ -28,6 +28,8 @@ import {
                and what the page draws to ask it
      punches   true when it counts one day's punches: the page reads that day
                (features/attendance/dayinput.js) instead of the store's today
+     paged     true when the table is drawn a page at a time. The files always
+               carry every row
      build     (store, ask) → rows. Pure; it lives in `lib/reports.js`
      cols      [heading, csv field, class, value, punch?] — the same shape InOut.jsx
                uses, and for the same reason: the table, the CSV and anything
@@ -212,7 +214,7 @@ export const REPORTS = [
 
 	/* ---- Leave ---- */
 	{
-		id: "history", section: "leave", title: "Leave Application History", ico: "📜", ask: "status",
+		id: "history", section: "leave", title: "Leave Application History", ico: "📜", ask: "status", paged: true,
 		build: (s, a) => leaveByStatus(s.leave, a && a.status),
 		cols: [
 			["Emp code", "emp_code", "mono", (r) => r.emp_code || r.employee || ""],

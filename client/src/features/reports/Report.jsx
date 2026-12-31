@@ -5,7 +5,7 @@ import { download, toCsv } from "@/lib/csv";
 import { dmy, isoAgo, todayIso } from "@/lib/format";
 import { Empty, Scroll } from "@/components/ui";
 import { LocCell } from "@/components/PunchMap";
-import { Pill } from "@/components/kit/ui";
+import { Pager, Pill } from "@/components/kit/ui";
 import { useDayInput } from "@/features/attendance/dayinput";
 import { useLeaveList } from "@/features/reports/leaveinput";
 import ExportButtons from "@/components/ExportButtons";
@@ -36,6 +36,9 @@ import { LEAVE_STATUS_PICK, askText, daysBetween, reportFor, reportInput, specSh
      that has already quoted the number.
    --------------------------------------------------------------------------- */
 
+/** How many rows a paged report draws at once. */
+const PER = [25, 50, 100];
+
 export default function Report({ section, id }) {
 	const s = useApp();
 	const spec = reportFor(section, id);
@@ -51,6 +54,8 @@ export default function Report({ section, id }) {
 		to: todayIso(),
 		status: "",
 	});
+	const [per, setPer] = useState(PER[0]);
+	const [turned, setTurned] = useState({ of: "", page: 1 });
 
 	const punched = Boolean(spec?.punches);
 	const day = useDayInput(punched ? ask.day : "");
@@ -62,13 +67,15 @@ export default function Report({ section, id }) {
 	const waiting = (punched && !day.ready) || !leave.ready || Boolean(err);
 	const rows = waiting ? [] : spec.build(punched ? day.input : reportInput(s, section), ask);
 
+	/* The page turned to is of one list: another status, company or page size is
+	   another list, and starts at its first page. */
+	const list = `${ask.status}|${s.company}|${per}`;
+	const page = Math.min(turned.of === list ? turned.page : 1, Math.max(1, Math.ceil(rows.length / per)));
+	const shown = spec.paged ? rows.slice((page - 1) * per, page * per) : rows;
+
 	const csv = () => download(
 		`${spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayIso()}.csv`,
-		toCsv(spec.cols.map((c) => c[1]), rows.map((r) => {
-			const o = {};
-			spec.cols.forEach((c) => { o[c[1]] = c[3](r); });
-			return o;
-		})),
+		toCsv(spec.cols.map((c) => c[1]), specSheet(spec, rows, "").rows),
 	);
 
 	return (
@@ -80,6 +87,14 @@ export default function Report({ section, id }) {
 
 			<div className="embar">
 				<Ask spec={spec} ask={ask} setAsk={setAsk} />
+				{spec.paged ? (
+					<label className="inline">
+						<span>Rows per page</span>
+						<select value={per} onChange={(e) => setPer(Number(e.target.value))}>
+							{PER.map((n) => <option key={n} value={n}>{n}</option>)}
+						</select>
+					</label>
+				) : null}
 				<span className="grow" />
 				<button type="button" className="embtn" onClick={csv} disabled={rows.length === 0}>
 					Export CSV
@@ -109,7 +124,7 @@ export default function Report({ section, id }) {
 								</tr>
 							</thead>
 							<tbody>
-								{rows.map((r, i) => (
+								{shown.map((r, i) => (
 									<tr key={(r.name || r.employee || "") + ":" + (r.on || r.from_date || r.month || i)}>
 										{spec.cols.map(([, key, cls, val, punch]) => {
 											const v = val(r);
@@ -126,6 +141,7 @@ export default function Report({ section, id }) {
 							</tbody>
 						</table>
 					</Scroll>
+					{spec.paged ? <Pager total={rows.length} page={page} per={per} onPage={(n) => setTurned({ of: list, page: n })} /> : null}
 				</>
 			)}
 		</>

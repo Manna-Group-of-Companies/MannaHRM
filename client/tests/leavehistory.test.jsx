@@ -61,6 +61,7 @@ const col = (out, head) => {
 	const at = [...out.container.querySelectorAll("thead th")].map((th) => th.textContent).indexOf(head);
 	return [...out.container.querySelectorAll("tbody tr")].map((tr) => tr.children[at].textContent);
 };
+const press = (out, name) => act(async () => { fireEvent.click(out.getByRole("button", { name })); });
 const pick = (out, value) => act(async () => { fireEvent.change(out.getByLabelText("Status"), { target: { value } }); });
 
 describe("Leave Application History", () => {
@@ -101,8 +102,51 @@ describe("Leave Application History", () => {
 		const many = Array.from({ length: 1203 }, (_, i) => lap("M" + i, "A", "Approved", "2024-01-01"));
 		site = () => many;
 		const out = await draw();
-		expect(out.container.querySelectorAll("tbody tr")).toHaveLength(1203);
 		expect(out.container.textContent).toContain("1203 rows");
+		expect(out.container.textContent).toContain("Showing 1 to 25 of 1203 entries");
+		await press(out, "49");
+		expect(col(out, "Name")).toHaveLength(3);
+		expect(out.container.textContent).toContain("Showing 1201 to 1203 of 1203 entries");
+	});
+
+	/* Sixty approved, newest first, and the two that are not. */
+	const sixty = () => [...Array.from({ length: 60 }, (_, i) => lap("M" + i, "A", "Approved", `2026-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, "0")}`)), LEAVE[1], LEAVE[2]];
+
+	it("puts every application on exactly one page", async () => {
+		site = sixty;
+		const out = await draw();
+		const seen = [];
+		for (const n of [25, 25, 12]) {
+			const here = col(out, "From");
+			expect(here).toHaveLength(n);
+			seen.push(...here);
+			const next = out.getByLabelText("Next page");
+			if (!next.disabled) await act(async () => { fireEvent.click(next); });
+		}
+		expect(new Set(seen).size).toBe(62);
+	});
+
+	it("goes back to the first page when the status or the page size changes", async () => {
+		site = sixty;
+		const out = await draw();
+		await press(out, "3");
+		await pick(out, "approved");
+		expect(out.container.textContent).toContain("Showing 1 to 25 of 60 entries");
+		await press(out, "2");
+		await act(async () => { fireEvent.change(out.getByLabelText("Rows per page"), { target: { value: "50" } }); });
+		expect(out.container.textContent).toContain("Showing 1 to 50 of 60 entries");
+	});
+
+	it("downloads every row, not only the page on screen", async () => {
+		site = sixty;
+		const made = [];
+		globalThis.URL.createObjectURL = vi.fn((b) => { made.push(b); return "blob:x"; });
+		globalThis.URL.revokeObjectURL = vi.fn();
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+		const out = await draw();
+		await act(async () => { fireEvent.click(out.getByText("Export CSV")); });
+		const text = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(made[0]); });
+		expect(text.trim().split(/\r?\n/)).toHaveLength(63);
 	});
 
 	it("reads again when it is opened, so a decision made since is on it", async () => {
