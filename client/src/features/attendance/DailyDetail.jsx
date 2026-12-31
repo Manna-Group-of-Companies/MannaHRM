@@ -255,6 +255,7 @@ function ddaRun(s, kind) {
 			rows, from: f.from || todayIso(), to: f.to || todayIso(),
 			company: withDept(f.co || s.company || "Manna Group", f.dept),
 			punchType: f.punch ? (DDA_PUNCH_TYPES.find((x) => x[0] === f.punch) || ["", ""])[1] : "All",
+			otRead: s.ddaData.otRead !== false,
 		}) : {
 			title: "Daily Detail Attendance Report",
 			sub: `${withDept(f.co || s.company || "All companies", f.dept)} · ${f.from || todayIso()} to ${f.to || todayIso()}`,

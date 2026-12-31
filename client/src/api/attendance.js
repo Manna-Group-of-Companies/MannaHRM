@@ -345,14 +345,14 @@ export async function loadDda(from, to, emp, force) {
 	]);
 
 	if (getState().ddaData.key !== key) return;
-	const refused = [attendance === null && "attendance", punches === null && "punches", leave === null && "leave"]
-		.filter(Boolean);
+	const refused = [attendance === null && "attendance", punches === null && "punches", leave === null && "leave",
+		overtime === null && "overtime"].filter(Boolean);
 	set({
 		ddaData: {
 			key, state: "ok",
 			err: refused.length ? `The site would not answer for ${refused.join(", ")}.` : "",
 			attendance: attendance || [], punches: punches || [], leave: leave || [],
-			overtime: overtime || [],
+			overtime: overtime || [], otRead: overtime !== null,
 		},
 	});
 }

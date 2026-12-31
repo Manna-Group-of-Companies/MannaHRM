@@ -254,12 +254,17 @@ const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
  * approved overtime only; Total Duration alone is Time Out minus Time In to
- * the minute (`clockMinutes`). A night's Time Out is the next morning's clock, and
+ * the minute (`clockMinutes`). OT Pending is a column of its own (asked
+ * for 31 December 2026: a 12-hour day read as no OT at all): time past the shift
+ * nobody has decided yet, never in Over Time, which is what is paid. `otRead`
+ * false leaves it empty — with the decisions unread, approved days would all
+ * look pending.
+ * A night's Time Out is the next morning's clock, and
  * with no Out Date the sheet does not say so.
  *
- * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
+ * @param {{rows: object[], from: string, to: string, company: string, punchType?: string, otRead?: boolean}} a
  */
-export function dailyDetailSheet({ rows, from, to, company, punchType }) {
+export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = true }) {
 	const code = (r) => String(r.emp.employee_number || r.emp.name || "");
 	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b)) || String(a.date).localeCompare(String(b.date)));
 	const out = list.map((r) => {
@@ -276,6 +281,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			fhClock(r.outStamp || r.out),
 			fhSpan(clockMinutes(r)),
 			fhSpan(r.otMin),
+			otRead ? fhSpan(r.otPendingMin) : "",
 			status === "—" ? "" : FH_STATUS[status] || status,
 		];
 	});
@@ -293,7 +299,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 		borders: true,
 		sub: `${lines[2].text} · ${lines[4].text}`,
 		head: ["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
-			"Total Duration", "Over Time", "Day Status"],
+			"Total Duration", "Over Time", "OT Pending", "Day Status"],
 		rows: out,
 	};
 }
