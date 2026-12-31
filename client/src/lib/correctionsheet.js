@@ -1,6 +1,6 @@
 import { SCHEMA } from "@/data/schema";
 import { tidyDept } from "@/lib/format";
-import { inDept } from "@/lib/oncename";
+import { companyOf, inRecord, newestBy } from "@/lib/recordfilter";
 
 /* ---------------------------------------------------------------------------
    Attendance Regularization's filters and its Excel file (HR, 22 December
@@ -9,8 +9,7 @@ import { inDept } from "@/lib/oncename";
    line per employee.
 
    Pure: no React, no network. `byName` is the directory, for the Emp Code and
-   for the company of an older correction whose own `company` is empty — the
-   same fallback the site's permission rule makes.
+   for a company the correction does not say.
    --------------------------------------------------------------------------- */
 
 export const CORRECTION = "Employee Attendance Regularization";
@@ -27,8 +26,6 @@ const day = (v) => String(v || "").slice(0, 10);
 const dmy = (v) => day(v).split("-").reverse().join("-");
 const dmyTime = (v) => (v ? `${dmy(v)} ${String(v).slice(11, 16)}`.trim() : "");
 
-export const companyOf = (r, byName) => r.company || byName?.[r.employee]?.company || "";
-
 /** All, Pending and Completed over the list (HR, 31 December 2026). */
 export const STATUS_TABS = [["", "All"], ["pending", "Pending"], ["completed", "Completed"]];
 
@@ -39,20 +36,11 @@ export const STATUS_TABS = [["", "All"], ["pending", "Pending"], ["completed", "
 const DECIDED = ["Approved", "Rejected", "Completed"];
 export const statusTab = (r) => (DECIDED.includes(r.status) ? "completed" : "pending");
 
-/** The day corrected, latest first: an old list opened on its first page would
-    show September and keep this week's on the last. */
-export const newestFirst = (a, b) => day(b.attendance_date).localeCompare(day(a.attendance_date))
-	|| b.name.localeCompare(a.name);
+export const newestFirst = newestBy("attendance_date");
 
-/** Whether one correction is inside the filters. An empty filter lets
-    everything through; both dates are inclusive. */
-export function inFilter(r, { from = "", to = "", company = "", dept = "", employee = "", status = "" }, byName) {
-	const d = day(r.attendance_date);
-	return (!status || statusTab(r) === status) && (!from || d >= from) && (!to || d <= to)
-		&& (!company || companyOf(r, byName) === company)
-		&& inDept(byName?.[r.employee], dept)
-		&& (!employee || r.employee === employee);
-}
+/** Whether one correction is inside the filters and under the tab. */
+export const inFilter = (r, filter, byName) =>
+	(!filter.status || statusTab(r) === filter.status) && inRecord(r, filter, byName, "attendance_date");
 
 const count = (rows) => [rows.length, ...STATUSES.map((st) => rows.filter((r) => r.status === st).length)];
 

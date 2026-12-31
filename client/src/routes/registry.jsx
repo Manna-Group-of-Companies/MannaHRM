@@ -25,6 +25,7 @@ import report from "@/features/reports/makeReport";
 import { blueprintPages } from "@/features/reports/makeBlueprint";
 import { managedPages, managedTabs } from "@/features/records/makeManaged";
 import Corrections from "@/features/attendance/Corrections";
+import OvertimeEntries from "@/features/attendance/OvertimeEntries";
 import Approvals from "@/features/approvals/Approvals";
 import Onboarding from "@/features/onboard/Onboarding";
 import LetterForm from "@/features/onboard/LetterForm";
@@ -332,7 +333,7 @@ const PAGES = {
 		shiftrep: report("attendance", "shiftrep"), headcount: report("attendance", "headcount"),
 		app: AppPunches,
 		all: moduleAll("attendance", "Attendance"),
-		...managedPages("attendance"), corrections: Corrections, ...blueprintPages("attendance") },
+		...managedPages("attendance"), overtime: OvertimeEntries, corrections: Corrections, ...blueprintPages("attendance") },
 	leave: { team: TeamTimeOff, settings: TimeOffSettings, mine: MyTimeOff,
 		overview: ApplyLeave, balances: LeaveBalances,
 		history: report("leave", "history"), pending: report("leave", "pending"),
