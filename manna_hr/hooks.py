@@ -136,17 +136,20 @@ doc_events = {
 		"before_cancel": "manna_hr.freeze.guard_attendance_cancel",
 	},
 	"Leave Application": {
+		# Office staff's leave is decided by hr@mannarubber.com alone (HR, 30
+		# December 2026): leavedecide_site.guard_office, on both events.
 		# A half day with under half a day left goes in as Leave Without Pay
 		# rather than being refused (HR, 1 December 2026). manna_hr/halfday.py.
 		"before_validate": [
 			"manna_hr.halfday_site.before_validate",
+			"manna_hr.leavedecide_site.guard_office",
 			# A day already marked Present no longer keeps a leave undecidable:
 			# Reject always, Approve for the HR office (HR, 9 December 2026).
 			# manna_hr/leavedecide.py.
 			"manna_hr.leavedecide_site.before_validate",
 		],
 		"before_submit": "manna_hr.freeze.guard_leave",
-		"before_cancel": "manna_hr.freeze.guard_leave",
+		"before_cancel": ["manna_hr.leavedecide_site.guard_office", "manna_hr.freeze.guard_leave"],
 		# Sandwich Leave — Manna HR Settings.enable_sandwich_leave. Sweeps in the
 		# weekend or holiday between two days of leave once the application is
 		# actually granted, and withdraws it if the application is cancelled.

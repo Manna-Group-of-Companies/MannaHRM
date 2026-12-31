@@ -13,7 +13,7 @@ import { credited } from "@/lib/sundayleave";
 import { byMachine } from "@/lib/direction";
 import { isDemoCompany } from "@/data/companies";
 import { readCorrectionScope } from "@/api/correctionscope";
-import { decidable, needsOfficeApproval, queueScope } from "@/lib/correctionscope";
+import { decidable, needsOfficeApproval, queueScope, splitLeave } from "@/lib/correctionscope";
 
 export const EMP_FIELDS_MIN = [
 	"name", "employee_name", "employee_number", "company", "department", "designation",
@@ -273,10 +273,11 @@ export async function load() {
 				const scope = queueScope(getState().regScope, realCompanies);
 				const byName = Object.fromEntries(emps.map((e) => [e.name, e]));
 				return { approvals: Object.assign(NO_APPROVALS(), {
-					/* Office staff's go to the HR office's login alone. */
+					/* Office staff's go to the HR office's login alone. Their leave is
+					   still shown to the company, to look at. */
 					attendance: decidable(scope, regs || [], byName)
 						.filter((r) => !needsOfficeApproval(getState().user, byName[r.employee])),
-					leave: decidable(scope, leaves || [], byName),
+					...splitLeave(getState().user, decidable(scope, leaves || [], byName), byName),
 				}) };
 			})(),
 			letterTypes: (ltypes || []).filter((t) => t.is_active !== 0),

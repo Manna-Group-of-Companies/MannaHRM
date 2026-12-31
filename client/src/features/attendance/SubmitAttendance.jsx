@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/store";
 import { dmy, dmyTime, fmt, todayIso } from "@/lib/format";
 import { download, toCsv } from "@/lib/csv";
+import { openLeave } from "@/lib/correctionscope";
 import { Cols, Empty, Gap, Modal, Note, Panel, Scroll, Tile, Tiles } from "@/components/ui";
 import {
 	COUNTED, blockers, closeMonth, discardDraft, isAbsent, lastMonth, liveFor, overlaps, periodBounds,
@@ -91,7 +92,7 @@ export default function SubmitAttendance() {
 		&& String(d || "").slice(0, 10) <= bounds[1];
 	const queued = {
 		corrections: (s.approvals.attendance || []).filter((r) => r.company === company && inMonth(r.attendance_date)).length,
-		leave: (s.approvals.leave || []).filter((r) => r.company === company && bounds
+		leave: openLeave(s.approvals).filter((r) => r.company === company && bounds
 			&& overlaps(r.from_date, r.to_date, bounds)).length,
 	};
 	const corrections = got && got.corrections != null ? got.corrections : queued.corrections;

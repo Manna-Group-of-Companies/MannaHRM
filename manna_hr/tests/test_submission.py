@@ -184,7 +184,8 @@ def test_every_door_into_a_month_is_guarded():
 	assert (validate[0] if isinstance(validate, list) else validate) == "manna_hr.freeze.guard_attendance"
 	assert events["Attendance"]["before_cancel"] == "manna_hr.freeze.guard_attendance_cancel"
 	assert events["Leave Application"]["before_submit"] == "manna_hr.freeze.guard_leave"
-	assert events["Leave Application"]["before_cancel"] == "manna_hr.freeze.guard_leave"
+	# Beside the office rule, which decides who may and not which month.
+	assert "manna_hr.freeze.guard_leave" in events["Leave Application"]["before_cancel"]
 	assert events["Employee Attendance Regularization"]["validate"] == "manna_hr.freeze.guard_regularization"
 
 

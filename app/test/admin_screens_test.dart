@@ -10,6 +10,7 @@ import 'package:manna_hr_app/core/session.dart';
 import 'package:manna_hr_app/screens/admin/admin_home.dart';
 import 'package:manna_hr_app/screens/admin/day_screen.dart';
 import 'package:manna_hr_app/screens/admin/employees_screen.dart';
+import 'package:manna_hr_app/core/leave_rules.dart';
 import 'package:manna_hr_app/screens/admin/leave_requests_screen.dart';
 import 'package:manna_hr_app/screens/login_screen.dart';
 import 'package:manna_hr_app/screens/today_card.dart';
@@ -256,6 +257,33 @@ void main() {
     await t.pumpAndSettle();
     expect(decided, ['L1 Approved']);
     expect(find.text('Nothing waiting'), findsOneWidget);
+  });
+
+  testWidgets("office staff's leave is shown with nothing to approve or reject", (t) async {
+    await t.pumpWidget(MannaHrApp(
+      home: LeaveRequestsScreen(
+        load: (status) async => status == 'Open'
+            ? [
+                {'name': 'L1', 'employee': 'E1', 'employee_name': 'Amit Verma', 'leave_type': 'Casual Leave',
+                  'from_date': '2026-10-21', 'to_date': '2026-10-21', 'total_leave_days': 1, 'status': 'Open',
+                  'view_only': true},
+              ]
+            : <Map<String, dynamic>>[],
+      ),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Amit Verma'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('hr@mannarubber.com'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Approve'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Reject'), findsNothing);
+  });
+
+  test("only the HR office's login decides office staff's leave", () {
+    expect(officeLeaveIsViewOnly('HR@MannaRubber.com'), isFalse);
+    expect(officeLeaveIsViewOnly('Administrator'), isFalse);
+    expect(officeLeaveIsViewOnly('company@example.invalid'), isTrue);
+    expect(officeLeaveIsViewOnly(''), isTrue);
   });
 
   testWidgets('a refused decision says what the site said and keeps the request', (t) async {

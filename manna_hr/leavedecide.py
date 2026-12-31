@@ -21,6 +21,12 @@ The rule here:
 Only at the decision: the applicant's own draft keeps hrms's check, so an
 employee is still told when they ask for leave on a day they worked.
 
+**Office staff's leave is decided by the HR office alone** (HR, 30 December
+2026), whatever company they are in and whoever their leave approver is.
+`is_decision` says which saves that covers; who may is
+`permissions.office_leave_refusal`, the login that decides their attendance
+corrections too.
+
 Pure — `leavedecide_site` is the part that touches frappe.
 """
 
@@ -29,6 +35,19 @@ DECIDES_OVER_MARKED_DAYS = frozenset({"hr@mannarubber.com", "administrator"})
 
 APPROVED = "Approved"
 REJECTED = "Rejected"
+CANCELLED = "Cancelled"
+
+
+def is_decision(docstatus, status, stored_status):
+	"""Whether this save decides the application rather than asks for leave.
+
+	Every submit does. So does a draft whose status is moved off Open without
+	one: it books nothing, but it drops out of the queue the HR office reads,
+	so nobody would ever decide it. A draft already moved is not refused again.
+	"""
+	if int(docstatus or 0) != 0:
+		return True
+	return status in (APPROVED, REJECTED, CANCELLED) and status != stored_status
 
 
 def skips_marked_day_check(user, docstatus, status):

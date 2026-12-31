@@ -153,3 +153,11 @@ int spanDays(String from, String to) {
 
 /// `3.0` → `3`, `2.5` → `2.5`.
 String fmtDays(num n) => n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+
+/// Who decides the leave of somebody tagged Office, whichever company they are
+/// in (HR, 30 December 2026). The site's `permissions.OFFICE_DECIDERS`, which
+/// is what refuses anybody else; this only leaves off a button it would refuse.
+const kOfficeDeciders = {'hr@mannarubber.com', 'administrator'};
+
+/// Whether [user] sees office staff's leave and does not decide it.
+bool officeLeaveIsViewOnly(String user) => !kOfficeDeciders.contains(user.trim().toLowerCase());

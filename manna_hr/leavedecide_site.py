@@ -1,12 +1,29 @@
 """`manna_hr.leavedecide` on the site."""
 
 import frappe
+from frappe import _
 
-from manna_hr import leavedecide
+from manna_hr import leavedecide, permissions
 
 
 def _no_marked_day_check():
 	return None
+
+
+def guard_office(doc, method=None):
+	"""Leave Application · before_validate and before_cancel.
+
+	Office staff's leave is approved, rejected and cancelled by the HR office's
+	login. Asking for it is anybody's who could before. Before hrms's own
+	checks, so the refusal is this sentence and not a balance or an overlap.
+	"""
+	if method != "before_cancel":
+		stored = None if doc.is_new() else frappe.db.get_value(doc.doctype, doc.name, "status")
+		if not leavedecide.is_decision(doc.docstatus, doc.status, stored):
+			return
+	why = permissions.office_leave_refusal(frappe.session.user, permissions.office_tag_of(doc.employee))
+	if why:
+		frappe.throw(_(why), frappe.PermissionError, title=_("Not yours to decide"))
 
 
 def before_validate(doc, method=None):

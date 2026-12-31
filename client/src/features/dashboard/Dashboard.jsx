@@ -54,6 +54,7 @@ import { useApp } from "@/store";
 import { listAll } from "@/api/client";
 import { loadCandidates } from "@/api/load";
 import { active, companyView, scoped } from "@/lib/scope";
+import { openLeave } from "@/lib/correctionscope";
 import { dmy, fmt, initials, isoAgo, MON, tally, tidyDept, todayIso } from "@/lib/format";
 import {
 	attendanceToday, byStanding, celebrations, findPeople, futureLeave, joinersByMonth,
@@ -141,7 +142,7 @@ function activitySources(s) {
 			at: String(r.creation || r.attendance_date || ""),
 			what: <><b>{nameOf(r.employee, r.employee_name)}</b> asked for a correction on {dmy(r.attendance_date)}</>,
 		})),
-		(s.approvals.leave || []).map((r) => ({
+		openLeave(s.approvals).map((r) => ({
 			id: "lv:" + (r.name || r.employee),
 			kind: "leave",
 			at: String(r.creation || r.posting_date || ""),
@@ -226,7 +227,9 @@ export default function Dashboard({ company, embedded = false }) {
 		if (next.has(title)) next.delete(title); else next.add(title);
 		return next;
 	});
-	const att = attendanceToday(s.checkins, s.approvals.leave, a.length);
+	/* Everybody's open leave; `waitingLv` is the part this login decides. */
+	const applied = openLeave(s.approvals);
+	const att = attendanceToday(s.checkins, applied, a.length);
 
 	const waitingAtt = (s.approvals.attendance || []).length;
 	const waitingLv = (s.approvals.leave || []).length;
@@ -242,7 +245,7 @@ export default function Dashboard({ company, embedded = false }) {
 	).length;
 
 	/* Factor HR's own six. `late` comes back null — see ATT_BUCKETS. */
-	const buckets = startupBuckets(att, a.length, futureLeave(s.approvals.leave, todayIso()));
+	const buckets = startupBuckets(att, a.length, futureLeave(applied, todayIso()));
 
 	/* Their Wish Celebration, over the window their fourth tab uses. Birthdays
 	   and work anniversaries only: ERPNext's Employee has no wedding date under
@@ -407,15 +410,15 @@ export default function Dashboard({ company, embedded = false }) {
 					</div>
 				</Panel>
 
-				<Panel title="Leave Requests" cov={waitingLv ? "live" : "part"}
+				<Panel title="Leave Requests" cov={applied.length ? "live" : "part"}
 					ico={<Icon name="palm" />} {...folding("Leave Requests", "span-4")}>
-					{waitingLv === 0 ? (
+					{applied.length === 0 ? (
 						<Empty title="No open leave applications" />
 					) : (
 						<>
-							<Bars pairs={tally(s.approvals.leave, "leave_type")} />
+							<Bars pairs={tally(applied, "leave_type")} />
 							<div className="mt-[.8rem]">
-								<Meter n={waitingLv} of={a.length} tone="warn"
+								<Meter n={applied.length} of={a.length} tone="warn"
 									label="Active employees with something open" />
 							</div>
 						</>

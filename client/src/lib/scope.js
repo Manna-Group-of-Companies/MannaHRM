@@ -106,6 +106,7 @@ export function companyView(s, company) {
 			...approvals,
 			attendance: mine(approvals.attendance),
 			leave: mine(approvals.leave),
+			leaveView: mine(approvals.leaveView),
 		},
 	};
 }

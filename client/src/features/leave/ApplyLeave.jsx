@@ -7,6 +7,7 @@ import { esc } from "@/lib/doc";
 import { LEAVE_HISTORY_COLS, LEAVE_VALUES, LV_CODE, LV_LEGEND, MONTHLY_LEAVE } from "@/data/leave";
 import { Empty, Html, Note, Panel, Scroll } from "@/components/ui";
 import { scoped } from "@/lib/scope";
+import { OFFICE_DECIDERS, needsOfficeApproval, openLeave, splitLeave } from "@/lib/correctionscope";
 import { DOCTYPE, approverFor, raiseLeave, sandwichPreview } from "./raise";
 import { giveMonthlyLeave } from "@/api/monthlyleave";
 import { CASUAL_LEAVE_FIELD, casualLeaveRefusal, getsCasualLeave, monthCarry } from "@/lib/monthlyleave";
@@ -820,7 +821,7 @@ export default function ApplyLeave() {
 		/* Straight into the queue it belongs in, so Dashboard → Approvals → Leave
 		   shows it without waiting for the next full read. */
 		update((st) => ({
-			approvals: { ...st.approvals, leave: [...(st.approvals.leave || []), r.made] },
+			approvals: { ...st.approvals, ...splitLeave(st.user, [...openLeave(st.approvals), r.made], st.byName) },
 		}));
 		/* The site files a half day short of balance as Leave Without Pay
 		   (manna_hr/halfday.py), so what was saved is said from its reply. */
@@ -829,11 +830,11 @@ export default function ApplyLeave() {
 			msg: `<b>${what} — saved as `
 				+ esc(r.made.name)
 				+ (filed !== f.type ? `, Open, as ${esc(filed)} — not enough ${esc(f.type)} left.</b>` : ", Open.</b>")
-				+ " It is waiting on Dashboard → Approvals → Leave"
-				+ (r.approver.user
+				+ (needsOfficeApproval(s.user, emp) ? ` It is waiting for <b>${OFFICE_DECIDERS[0]}</b> to approve it.`
+					: " It is waiting on Dashboard → Approvals → Leave" + (r.approver.user
 					? `, sent to <b>${esc(r.approver.user)}</b>${r.approver.inferred ? " (their reporting manager, inferred)" : ""}.`
 					: ". <b>Nobody is set to approve it</b> — no leave approver on the record and no reporting "
-						+ "manager with a login — so somebody with HR rights has to pick it up there."),
+						+ "manager with a login — so somebody with HR rights has to pick it up there.")),
 		});
 		if (getState().apply.emp === f.emp) void loadLeaveFor(f.emp, ym);
 	};

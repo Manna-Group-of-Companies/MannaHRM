@@ -558,6 +558,15 @@ existing `Attendance Log` history should be migrated is still open.
   only by the same login**, or a company login could untick it, approve and
   tick it back: `rules.FIXED_FIELD_LOCKS`, held by `fieldaccess.py` on every
   save of an Employee, Data Import included, whatever Settings → Security says.
+- **An Office-tagged person's leave is decided only by `hr@mannarubber.com`
+  too** (HR, 30 December 2026; `permissions.office_leave_refusal`,
+  Administrator beside it). Every other login sees the application and has no
+  Approve, Reject or tick: on Approvals → Leave it is under the queue as
+  "Office staff · view only" and not in any count of what is waiting
+  (`splitLeave` in `lib/correctionscope.js`; `approvals.leaveView`), and the
+  phone app shows it without buttons. The site refuses approving, rejecting,
+  cancelling, and moving a draft off Open (`leavedecide_site.guard_office`),
+  **once deployed**. Anybody who could apply for them still can.
 - **Attendance Regularization's records** (22 December 2026) are narrowed by
   date, company and employee, and Excel downloads what is on screen as three
   sheets: all, company wise, employee wise (`lib/correctionsheet.js`,

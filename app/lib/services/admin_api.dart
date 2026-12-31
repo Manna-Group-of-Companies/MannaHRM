@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:manna_hr_app/core/constants.dart';
 import 'package:manna_hr_app/core/day.dart';
 import 'package:manna_hr_app/core/errors.dart';
+import 'package:manna_hr_app/core/leave_rules.dart' show officeLeaveIsViewOnly;
 import 'package:manna_hr_app/core/offline_punches.dart' show isNetworkFailure;
 import 'package:manna_hr_app/core/session.dart';
 
@@ -192,10 +193,33 @@ class AdminApi {
         orderBy: 'employee_name asc',
       );
 
+  /// The office staff whose leave this login sees and does not decide: nobody,
+  /// for the HR office's own login. A site that will not answer (no Office
+  /// field yet) is nobody too — the buttons stay, and the site refuses the
+  /// decision itself.
+  static Future<Set<String>> _viewOnlyStaff() async {
+    if (!officeLeaveIsViewOnly(Session.I.user)) return const {};
+    try {
+      final rows = await _all('Employee', ['name'], filters: [['custom_is_office', '=', 1]]);
+      return {for (final r in rows) '${r['name']}'};
+    } catch (e) {
+      if (isNetworkFailure(e)) rethrow;
+      return const {};
+    }
+  }
+
   /// Leave applications at one status, newest first. [status] is the site's
   /// word: `Open`, `Approved` or `Rejected`. Cancelled ones are left out —
-  /// a cancelled application asks nothing of anybody.
-  static Future<List<Map<String, dynamic>>> leaveRequests(String status, {int max = 200}) => _read(
+  /// a cancelled application asks nothing of anybody. `view_only` on a row is
+  /// office staff's leave, which the HR office's login decides.
+  static Future<List<Map<String, dynamic>>> leaveRequests(String status, {int max = 200}) async {
+    final rows = await _leaveAt(status, max);
+    if (status != 'Open') return rows;
+    final office = await _viewOnlyStaff();
+    return [for (final r in rows) {...r, 'view_only': office.contains('${r['employee']}')}];
+  }
+
+  static Future<List<Map<String, dynamic>>> _leaveAt(String status, int max) => _read(
         'Leave Application',
         ['name', 'employee', 'employee_name', 'leave_type', 'from_date', 'to_date', 'total_leave_days', 'half_day',
           'description', 'status', 'posting_date', 'company'],
@@ -229,8 +253,15 @@ class AdminApi {
     }
   }
 
-  /// How many leave applications nobody has decided yet.
-  static Future<int> pendingLeave() => _count('Leave Application', [['status', '=', 'Open'], ['docstatus', '=', 0]]);
+  /// How many leave applications wait for this login's decision.
+  static Future<int> pendingLeave() async {
+    final office = await _viewOnlyStaff();
+    return _count('Leave Application', [
+      ['status', '=', 'Open'],
+      ['docstatus', '=', 0],
+      if (office.isNotEmpty) ['employee', 'not in', office.toList()],
+    ]);
+  }
 
   /// A month's salary slips for everybody, drafts included — HR's question is
   /// what has been made, not only what has been paid.

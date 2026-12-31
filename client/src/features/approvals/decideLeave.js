@@ -1,6 +1,7 @@
 import { apiCall, apiDecide } from "@/api/client";
 import { getState } from "@/store";
 import { dmy } from "@/lib/format";
+import { officeLeaveRefusal } from "@/lib/correctionscope";
 import { afterDecision, decideMany } from "@/features/approvals/decide";
 
 /* ---------------------------------------------------------------------------
@@ -52,6 +53,8 @@ export async function decideLeave(r, action, note, { reload = true } = {}) {
 
 	if (!r || !r.name) return fail("This application has no document behind it, so there is nothing to decide.");
 	if (r.status !== LEAVE_OPEN) return fail(`${r.name} is ${r.status || "not open"} — only an open application is decided.`);
+	const why = officeLeaveRefusal(getState().user, (getState().byName || {})[r.employee]);
+	if (why) return fail(why);
 
 	try {
 		await apiDecide("Leave Application", r.name, approve ? LEAVE_APPROVED : LEAVE_REJECTED);

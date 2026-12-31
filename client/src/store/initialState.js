@@ -31,6 +31,9 @@ import { storedMode } from "@/lib/mode";
 export const NO_APPROVALS = () => ({
 	attendance: [], leave: [], profile: [], onboarding: [],
 	transfer: [], letter: [], other: [],
+	/* Not a queue: office staff's open leave, on a login that may only look at
+	   it — see splitLeave in lib/correctionscope.js. */
+	leaveView: [],
 });
 
 /* The whole of it, in one literal. Every key is listed here even when it starts

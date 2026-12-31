@@ -19,7 +19,8 @@ import { isTaggedOffice } from "./monthlyleave.js";
     permissions.OFFICE_DECIDERS. */
 export const OFFICE_DECIDERS = ["hr@mannarubber.com", "administrator"];
 
-/** Whether this login's change to `emp`'s day has to be approved first. */
+/** Whether this login's change to `emp`'s day has to be approved first — and,
+    since 30 December 2026, whether their leave is only for it to look at. */
 export const needsOfficeApproval = (user, emp) =>
 	isTaggedOffice(emp) && !OFFICE_DECIDERS.includes(String(user || "").trim().toLowerCase());
 
@@ -28,6 +29,26 @@ export const needsOfficeApproval = (user, emp) =>
 export const officeRefusal = (user, emp) => (needsOfficeApproval(user, emp)
 	? "This is office staff. Their attendance corrections are decided only by hr@mannarubber.com."
 	: "");
+
+/** Why this login may not approve or reject `emp`'s leave, or "" (HR, 30
+    December 2026). The site's own words, permissions.office_leave_refusal. */
+export const officeLeaveRefusal = (user, emp) => (needsOfficeApproval(user, emp)
+	? "This is office staff. Their leave is decided only by hr@mannarubber.com."
+	: "");
+
+/**
+ * Open leave as the two lists the store holds: `leave`, the queue this login
+ * decides, and `leaveView`, office staff's, which it sees and does not decide.
+ * Nothing is dropped between them.
+ */
+export function splitLeave(user, rows, byName) {
+	const view = (r) => needsOfficeApproval(user, byName && byName[r.employee]);
+	return { leave: (rows || []).filter((r) => !view(r)), leaveView: (rows || []).filter(view) };
+}
+
+/** Every open application on this login's screens, whoever decides it: what a
+    report or a count of leave applied for reads. The queue is `leave` alone. */
+export const openLeave = (approvals) => [...(approvals?.leave || []), ...(approvals?.leaveView || [])];
 
 /**
  * The site's answer, as the shape the rules below read, or null.

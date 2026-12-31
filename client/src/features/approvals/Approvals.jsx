@@ -514,6 +514,10 @@ export default function Approvals() {
 
 	const rows = A[t.k] || [];
 	const shown = qFilter(s, rows);
+	/* Office staff's leave on a login that does not decide it (HR, 30 December
+	   2026): shown under the queue, and never in its count, its select-all or
+	   its bulk decision. */
+	const seen = t.k === "leave" ? qFilter(s, A.leaveView || []) : [];
 
 	/* Grouped the way the toolbar says. Employee Wise is Factor HR's default and
 	   the one that matches how approving actually happens — an approver decides
@@ -533,7 +537,7 @@ export default function Approvals() {
 			<QToolbar total={rows.length} shown={shown} />
 
 			{!shown.length ? (
-				<Empty title="Nothing waiting">
+				<Empty title={seen.length ? "Nothing waiting for you" : "Nothing waiting"}>
 					{rows.length ? (
 						<>Nothing matches “{s.appq}”. {rows.length} waiting in all.</>
 					) : null}
@@ -550,6 +554,25 @@ export default function Approvals() {
 					</div>
 				))
 			)}
+
+			{seen.length ? (
+				<section aria-label="Office staff leave, view only">
+					{seen.map((r) => {
+						const e = s.byName[r.employee] || {};
+						return (
+							<div className="person" key={reqId(r)}>
+								<div className="who">
+									<b>{e.employee_name || r.employee_name || r.employee}</b>
+									<span className="code">{e.employee_number || r.employee}</span>
+									<span className="code">{e.company || r.company || ""}</span>
+									<span className="code">Office staff · view only</span>
+								</div>
+								<RequestRow r={r} t={t} viewOnly />
+							</div>
+						);
+					})}
+				</section>
+			) : null}
 
 			<Dialogs t={t} shown={shown} />
 			</div>

@@ -16,6 +16,7 @@ import 'package:manna_hr_app/ui/brand.dart';
 /// `AdminApi.decideLeave` — the website's own submit, so the website shows the
 /// decision and hrms books the balance and marks the days. Whether this login
 /// may decide is the site's to say; a refusal is shown as the site put it.
+/// Office staff's (`view_only`) has no buttons except on the HR office's login.
 class LeaveRequestsScreen extends StatelessWidget {
   const LeaveRequestsScreen({super.key, this.load, this.decide});
 
@@ -251,7 +252,10 @@ class _StatusListState extends State<_StatusList> with AutomaticKeepAliveClientM
               InfoRow(icon: Icons.event_outlined, label: 'Applied on', value: dmy('${r['posting_date'] ?? ''}')),
               InfoRow(icon: Icons.business_outlined, label: 'Company', value: '${r['company'] ?? ''}'),
               const SizedBox(height: 12),
-              if ('${r['status']}' == 'Open') ...[
+              if (r['view_only'] == true) ...[
+                const Note('Office staff. Waiting for hr@mannarubber.com to approve.', kind: NoteKind.warn),
+                const SizedBox(height: 10),
+              ] else if ('${r['status']}' == 'Open') ...[
                 Row(children: [
                   Expanded(
                     child: OutlinedButton(

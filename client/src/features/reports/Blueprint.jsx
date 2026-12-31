@@ -1,5 +1,6 @@
 import { useApp } from "@/store";
 import { active, scoped } from "@/lib/scope";
+import { openLeave } from "@/lib/correctionscope";
 import { fmt } from "@/lib/format";
 import { Cols, Empty, Panel, Tile, Tiles } from "@/components/ui";
 import Link from "@/routes/Link";
@@ -53,7 +54,7 @@ function holdings(section, s) {
 	}
 	if (section === "leave") {
 		return [
-			["Leave applications", fmt((s.approvals.leave || []).length)],
+			["Leave applications", fmt(openLeave(s.approvals).length)],
 			["Leave types", fmt(s.leaveTypes.length)],
 			["Active employees", fmt(a.length)],
 		];

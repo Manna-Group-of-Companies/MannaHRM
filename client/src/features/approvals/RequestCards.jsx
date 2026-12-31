@@ -7,6 +7,7 @@ import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { reqId } from "@/features/approvals/queue";
 import { punchTime } from "@/features/approvals/decide";
 import { clock, dayOf, dmy, dmyTime, spanOf } from "@/lib/format";
+import { OFFICE_DECIDERS } from "@/lib/correctionscope";
 import { READ_ONLY } from "@/data/approvals";
 
 /* The grey strip Factor HR puts above every card: what kind of request it is,
@@ -218,7 +219,7 @@ function useBalance(r) {
 	return n;
 }
 
-function LeaveRow({ r, kind }) {
+function LeaveRow({ r, kind, viewOnly }) {
 	const s = useApp();
 	const half = r.half_day ? " · half day" + (r.half_day_date ? " " + dmy(r.half_day_date) : "") : "";
 	const approver = r.leave_approver_name || r.leave_approver;
@@ -228,7 +229,7 @@ function LeaveRow({ r, kind }) {
 		<>
 			<ReqHead r={r} kind={kind || "Leave Request"} />
 			<div className="reqx">
-				<Pick r={r} />
+				{viewOnly ? <span /> : <Pick r={r} />}
 				<div className="day">
 					<b>{dmy(r.from_date)}</b>
 					<span>to {dmy(r.to_date)}</span>
@@ -250,14 +251,16 @@ function LeaveRow({ r, kind }) {
 				<div className="hrs">
 					Type: <b>{(r.leave_type || "—") + half}</b>
 					<br />
-					Approver: <b>{approver || "not set"}</b>
+					Approver: <b>{viewOnly ? OFFICE_DECIDERS[0] : approver || "not set"}</b>
 				</div>
 				<div className="ask">
 					Reason: <b>{r.description || "—"}</b>
 					<br />
 					Remarks: <span className="muted">—</span>
 				</div>
-				<Decide r={r} queue="leave" />
+				{viewOnly
+					? <div className="act"><span className="pill off">Waiting for HR</span></div>
+					: <Decide r={r} queue="leave" />}
 			</div>
 		</>
 	);
@@ -287,8 +290,8 @@ function PlainRow({ r, kind }) {
 /** Which card a queue draws. Dispatching on the tab rather than carrying a
     renderer in the data keeps `src/data/approvals.ts` free of JSX — it is a
     field list somebody argues about, not a component. */
-export default function RequestRow({ r, t }) {
-	if (t.k === "leave") return <LeaveRow r={r} kind={t.kind} />;
+export default function RequestRow({ r, t, viewOnly }) {
+	if (t.k === "leave") return <LeaveRow r={r} kind={t.kind} viewOnly={viewOnly} />;
 	if (t.k === "attendance") return <AttRow r={r} kind={t.kind} />;
 	return <PlainRow r={r} kind={t.kind} />;
 }

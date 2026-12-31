@@ -15,6 +15,7 @@ import { useApp } from "@/store";
 import { navigate } from "@/routes/router";
 import { loadLeaveList } from "@/api/leavelist";
 import { decideLeave, leaveSpan } from "@/features/approvals/decideLeave";
+import { OFFICE_DECIDERS, needsOfficeApproval, openLeave } from "@/lib/correctionscope";
 import { ownEmployee } from "@/features/attendance/attstate";
 import { dmy, todayIso, ymd } from "@/lib/format";
 import { avatarTone } from "@/components/kit/KitAvatar";
@@ -46,6 +47,9 @@ const daysOf = (r) => (r.total_leave_days != null ? Number(r.total_leave_days) :
 function Detail({ r, s, onClose, onDecide, busy }) {
 	const e = s.byName[r.employee] || { employee_name: r.employee_name || r.employee, designation: "" };
 	const st = STATUS[r.status] || r.status;
+	/* Office staff's: this login sees it and the HR office decides it. */
+	const viewOnly = needsOfficeApproval(s.user, s.byName[r.employee]);
+	const approver = viewOnly ? OFFICE_DECIDERS[0] : r.leave_approver_name || r.leave_approver;
 	return (
 		<KitDrawer title="Time off request" onClose={onClose}>
 			<div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 4 }}>
@@ -58,7 +62,7 @@ function Detail({ r, s, onClose, onDecide, busy }) {
 					{[["From", dmy(day10(r.from_date))], ["To", dmy(day10(r.to_date))],
 						["Days", daysOf(r) == null ? "—" : `${daysOf(r)}${Number(r.half_day) ? " (half day)" : ""}`],
 						["Balance", r.leave_balance != null ? `${r.leave_balance} days before this` : "—"],
-						["Approver", r.leave_approver_name || r.leave_approver || "—"],
+						["Approver", approver || "—"],
 						["Note", r.description || "—"]].map(([k, v]) => (
 						<div className="k-kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>
 					))}
@@ -68,11 +72,11 @@ function Detail({ r, s, onClose, onDecide, busy }) {
 			<div className="k-tl">
 				<div className="k-tl-i"><b>Requested</b><small>{dmy(day10(r.posting_date))}</small></div>
 				{r.status === "Open"
-					? <div className="k-tl-i"><b>Waiting for approval</b><small>{r.leave_approver_name || r.leave_approver || "No approver named"}</small></div>
+					? <div className="k-tl-i"><b>Waiting for approval</b><small>{approver || "No approver named"}</small></div>
 					: <div className="k-tl-i"><b>{st === "Rejected" ? "Declined" : st}</b><small>{r.modified_by ? `by ${r.modified_by}` : ""} {dmy(day10(r.modified))}</small></div>}
 			</div>
 			<div className="k-modal-f">
-				{r.status === "Open" ? (
+				{r.status === "Open" && !viewOnly ? (
 					<>
 						<button type="button" className="k-btn k-btn-line" disabled={busy} onClick={() => onDecide(r, "Reject")}>Decline</button>
 						<button type="button" className="k-btn k-btn-green" disabled={busy} onClick={() => onDecide(r, "Approve")}>
@@ -156,7 +160,7 @@ export default function TeamTimeOff() {
 	/* The queue the first load holds is the truth for Pending until this read
 	   is in; after a decision both are read back. */
 	const byName = new Map(all.map((r) => [r.name, r]));
-	for (const r of (s.approvals.leave || []).filter(inCo)) if (!byName.has(r.name)) byName.set(r.name, r);
+	for (const r of openLeave(s.approvals).filter(inCo)) if (!byName.has(r.name)) byName.set(r.name, r);
 	const rows = [...byName.values()];
 	const today = todayIso();
 	const in30 = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return ymd(d); })();
@@ -229,7 +233,9 @@ export default function TeamTimeOff() {
 												<td data-label="Note" className="k-muted" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>{r.description || "—"}</td>
 												<td data-label="Status"><Pill status={STATUS[r.status] || r.status} /></td>
 												<td data-label="" onClick={(ev) => ev.stopPropagation()}>
-													{r.status === "Open" ? (
+													{r.status !== "Open" ? null : needsOfficeApproval(s.user, s.byName[r.employee]) ? (
+														<span className="k-muted">Waiting for HR</span>
+													) : (
 														<div className="k-row-act">
 															<button type="button" className="k-btn k-btn-green k-btn-sm" disabled={busy}
 																aria-label={`Approve ${r.employee_name}, ${leaveSpan(r)}`} onClick={() => void decide(r, "Approve")}>
@@ -240,7 +246,7 @@ export default function TeamTimeOff() {
 																Decline
 															</button>
 														</div>
-													) : null}
+													)}
 												</td>
 											</tr>
 										))}

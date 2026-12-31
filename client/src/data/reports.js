@@ -2,6 +2,7 @@ import { clock, dmy, tidyDept } from "../lib/format.js";
 import { coordText, placeText } from "../lib/punchplace.js";
 import { active, scoped } from "../lib/scope.js";
 import { plain } from "../lib/export.js";
+import { openLeave } from "../lib/correctionscope.js";
 import {
 	absent, availedLeave, directory, headCount, inOutCount, leaveByStatus, leaveStatus,
 	missedPunches, newJoiners, orgChart, pendingLeave, present, shiftReport, weekoffs,
@@ -301,7 +302,7 @@ const ROWS_FOR = { employees: scoped, attendance: active, leave: active };
     report's own page and the Reports page cannot build the same report off two
     different lists of people. */
 export const reportInput = (store, section) => ({
-	rows: (ROWS_FOR[section] || scoped)(store), checkins: store.checkins, leave: store.approvals.leave || [],
+	rows: (ROWS_FOR[section] || scoped)(store), checkins: store.checkins, leave: openLeave(store.approvals),
 	holidays: store.holidays, places: store.workLocs,
 });
 

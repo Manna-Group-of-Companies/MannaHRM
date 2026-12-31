@@ -305,6 +305,17 @@ def office_refusal(user, tagged):
 	return "This is office staff. Their attendance corrections are decided only by hr@mannarubber.com."
 
 
+def office_leave_refusal(user, tagged):
+	"""Why `user` may not approve, reject or cancel this person's leave, or "".
+
+	The same people and the same login as `office_refusal` (HR, 30 December
+	2026): a company's login sees the application and decides nothing on it.
+	"""
+	if not office_refusal(user, tagged):
+		return ""
+	return "This is office staff. Their leave is decided only by hr@mannarubber.com."
+
+
 def office_tag_of(employee):
 	"""The Office tick on an Employee, 0 on a site that has not got the field yet."""
 	import frappe
