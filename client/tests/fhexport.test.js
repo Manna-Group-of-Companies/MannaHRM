@@ -147,6 +147,19 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect([rows[2][6], rows[2][7], rows[2][10]]).toEqual(["", "", "Absent"]);
 	});
 
+	it("Daily Attendance Detail: Total Duration is Time Out minus Time In as printed, seconds left out, over midnight too", () => {
+		const day = (i, o, ms, more) => ({ emp: { name: "E1", employee_number: "HPT-001" }, date: "2026-12-02", status: "Present", inStamp: i, outStamp: o, ms, ...more });
+		const spans = (rows) => dailyDetailSheet({ from: "2026-12-02", to: "2026-12-02", company: "C", rows }).rows.map((r) => r[8]);
+		expect(spans([
+			day("2026-12-02 07:58:02", "2026-12-02 17:01:55", 544 * 60000),
+			day("2026-12-02 07:58:50", "2026-12-02 18:01:05.482913", 602 * 60000),
+			day("2026-12-02 20:05:40", "2026-12-03 08:02:10", 716 * 60000),
+			day("", "", 0, { in: "20:05", out: "08:02" }),
+			day("2026-12-02 08:44:10", "", 0),
+			day("2026-12-02 08:44:10", "2026-12-02 08:44:40", 0),
+		])).toEqual(["09:03", "10:03", "11:57", "11:57", "", ""]);
+	});
+
 	it("Daily Attendance Detail in Excel: one heading row frozen over bordered rows, eleven columns", async () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		await sheetsXlsx([sh], "dd.xlsx");

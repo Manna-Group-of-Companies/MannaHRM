@@ -219,6 +219,25 @@ export const fhClock = (t) => {
 /** Minutes → `12:12`, or "" for none. */
 const fhSpan = (mins) => (mins > 0 ? `${two(Math.floor(mins / 60))}:${two(Math.round(mins % 60))}` : "");
 
+/** Minutes between the two clocks as the sheet prints them (HR, 31 December
+    2026). The site's own hours count the seconds, which the sheet does not
+    show, so 07:58 to 05:01 read 09:04. The dates in the stamps carry a night
+    over midnight; two bare clocks wrap round it. The day's hours as they are
+    where either clock is missing. */
+const clockMinutes = (r) => {
+	const at = (stamp, clock) => {
+		const t = String(stamp || clock || "").trim();
+		const m = /(?:^|[ T])(\d{1,2}):(\d{2})/.exec(t);
+		if (!m) return null;
+		const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+		return { day: d ? Date.UTC(d[1], d[2] - 1, d[3]) / 60000 : null, min: Number(m[1]) * 60 + Number(m[2]) };
+	};
+	const a = at(r.inStamp, r.in);
+	const b = at(r.outStamp, r.out);
+	if (!a || !b) return Math.round((r.ms || 0) / 60000);
+	return a.day != null && b.day != null ? b.day + b.min - a.day - a.min : (b.min - a.min + 1440) % 1440;
+};
+
 /* Factor HR's word for a day worked in full. Every other status keeps the
    word the screen prints, a Sunday worked reading OT among them. */
 const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
@@ -234,7 +253,8 @@ const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
  *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
- * approved overtime only. A night's Time Out is the next morning's clock, and
+ * approved overtime only; Total Duration alone is Time Out minus Time In to
+ * the minute (`clockMinutes`). A night's Time Out is the next morning's clock, and
  * with no Out Date the sheet does not say so.
  *
  * @param {{rows: object[], from: string, to: string, company: string, punchType?: string}} a
@@ -254,7 +274,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType }) {
 			fhClock(end),
 			fhClock(r.inStamp || r.in),
 			fhClock(r.outStamp || r.out),
-			fhSpan(Math.round((r.ms || 0) / 60000)),
+			fhSpan(clockMinutes(r)),
 			fhSpan(r.otMin),
 			status === "—" ? "" : FH_STATUS[status] || status,
 		];
