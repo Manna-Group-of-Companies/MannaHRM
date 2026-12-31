@@ -16,7 +16,8 @@ import { decideOvertime } from "@/api/overtime";
 import { otLimitMinutes } from "@/lib/overtime";
 import { editPlan, endsNextDay, nextDay, outDayFor, spanMinutes } from "@/lib/punchedit";
 import { CORRECTION_REASONS, PICK_REASON, correctionReason } from "@/lib/correctionreasons";
-import { Desk, Modal, Note, Scroll } from "@/components/ui";
+import { Desk, Modal, Note } from "@/components/ui";
+import TopScroll from "@/components/TopScroll";
 import { deskUrl } from "@/lib/desk";
 import DownloadReport from "@/features/attendance/DownloadReport";
 import { deptsOnce } from "@/lib/oncename";
@@ -785,7 +786,7 @@ function RegGrid({ s, cyc, onPick }) {
 			</div>
 
 			{people.length ? (
-				<Scroll>
+				<TopScroll>
 					<table className="muster rgrid">
 						<thead>
 							<tr>
@@ -857,7 +858,7 @@ function RegGrid({ s, cyc, onPick }) {
 							})}
 						</tbody>
 					</table>
-				</Scroll>
+				</TopScroll>
 			) : (
 				<div className="regnone">
 					<b>Nobody matches</b>
@@ -1028,7 +1029,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 				</Note>
 			) : null}
 
-			<Scroll>
+			<TopScroll>
 				<table style={{ minWidth: 1640 }}>
 					<thead>
 						<tr>
@@ -1057,7 +1058,7 @@ function RegMonth({ s, emp, cyc, onPick }) {
 						))}
 					</tbody>
 				</table>
-			</Scroll>
+			</TopScroll>
 
 			<div className="regfoot">
 				<span className="cnt">

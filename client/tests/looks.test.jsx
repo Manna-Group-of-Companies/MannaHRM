@@ -112,8 +112,10 @@ describe("on a phone", () => {
 		Element.prototype.scrollTo = to;
 		wide(300);
 		vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1800);
-		vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(1500);
-		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+		/* The strip 40 from the page's left, the open name 1500 into the strip. */
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
+			return this.getAttribute("aria-current") === "page" ? { left: 1540, width: 100 } : { left: 40, width: 300 };
+		});
 		await act(async () => set({ ...loadedState(), user: "hr@mannarubber.com", admin: true, section: "settings", subtab: "security" }));
 		render(<Provider store={store}><SettingsFrame>x</SettingsFrame></Provider>);
 		expect(to).toHaveBeenCalledWith(expect.objectContaining({ left: 1400 }));

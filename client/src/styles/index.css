@@ -6926,11 +6926,49 @@ kbd {
 .procol { padding: 0 0 1.375rem; overflow: hidden; overflow: clip; }
 .procol > .probar { margin: 1rem 1.375rem 0; }
 .procol .probody-grid { grid-template-columns: minmax(0, 1fr); gap: 1.125rem; margin-top: 0; }
+/* The scrollbar above a wide table — components/TopScroll.jsx. Under the header
+   and below its z-index, as `.probar` is; the thumb darker than the one at the
+   foot, because this one has to be found. */
+.topscrollwrap { min-width: 0; }
+.topscroll {
+  position: sticky;
+  top: var(--topbar-h, 3.5rem);
+  z-index: 5;
+  margin-bottom: .25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 999px;
+  background: rgb(var(--wash));
+  scrollbar-width: auto;
+  scrollbar-color: rgb(var(--ink-3)) transparent;
+  overscroll-behavior-x: contain;
+}
+.topscroll > div { height: 1px; }
+
+/* No scrollbar: Windows draws one with a track and arrows across the card. The
+   strip has its own arrow at whichever end has more, faded over the last tab. */
+.protabwrap { position: relative; min-width: 0; }
+.promore {
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  width: 3.5rem;
+  padding: .5rem .75rem 0;
+  color: rgb(var(--ink-2));
+}
+.promore:hover { color: rgb(var(--ink)); }
+.promore.proleft { left: 0; justify-items: start; background: linear-gradient(to right, rgb(var(--card)) 60%, rgb(var(--card) / 0)); }
+.promore.proright { right: 0; justify-items: end; background: linear-gradient(to left, rgb(var(--card)) 60%, rgb(var(--card) / 0)); }
+.procol .protabs::-webkit-scrollbar { display: none; }
 .procol .protabs {
   flex-direction: row;
   flex-wrap: nowrap;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  scroll-padding-inline: 3.5rem;
   gap: 0 .25rem;
   padding: .5rem 1.125rem 0;
   border: 0;
@@ -7229,7 +7267,7 @@ kbd {
    people hand across a desk. So the chrome, the pane list and every control
    that does nothing on paper come off, and the record itself stays. */
 @media print {
-   .protabs, .proacts, .proico, .prochoose, .legend button { display: none; }
+   .topscroll, .protabwrap, .proacts, .proico, .prochoose, .legend button { display: none; }
   .probody-grid { grid-template-columns: 1fr; }
   .prohead, .procard, .panel, .ecard, .legend, .emhead, .embar, .qbar, .person, .regwho, .letter {
     break-inside: avoid;

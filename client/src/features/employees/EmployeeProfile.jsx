@@ -19,7 +19,7 @@ import {
 	CHOICES, LINK_LISTS, approverOptions, boxValue, changedCount, controlFor, patchFrom, reportsToOptions, whyNotEditable, withEdit,
 } from "@/lib/profedit";
 import { deskUrl } from "@/lib/desk";
-import { useActiveInView } from "@/lib/activeinview";
+import { useActiveInView, useStripArrows } from "@/lib/activeinview";
 import People from "@/components/People";
 import KitIcon from "@/components/kit/KitIcon";
 import { PageHead } from "@/components/kit/ui";
@@ -1291,6 +1291,7 @@ export default function EmployeeProfile() {
 	const tab = PROFILE_PANES[s.proftab] ? s.proftab : "about";
 	const tabstrip = useRef(null);
 	useActiveInView(tabstrip, tab);
+	const strip = useStripArrows(tabstrip);
 
 	useEmployeeDoc(picked);
 	const doc = picked ? s.empDoc[picked] : null;
@@ -1561,7 +1562,8 @@ export default function EmployeeProfile() {
 			{statusMsg}
 
 			<div className="probody-grid">
-				<nav className="protabs" aria-label="Profile sections" ref={tabstrip}>
+				<div className="protabwrap">
+				<nav className="protabs" aria-label="Profile sections" ref={tabstrip} onScroll={strip.onScroll}>
 					{PROFILE_TABS.filter((t) => t[0] !== "access" || s.accessAdmin === true).map((t) => {
 						const kids = t[3];
 						if (!kids) return <Tab t={t} tab={tab} assets={assetsMine} key={t[0]} />;
@@ -1599,6 +1601,17 @@ export default function EmployeeProfile() {
 						);
 					})}
 				</nav>
+				{/* Out of the tab order: the tabs themselves are in it, and the strip
+				    follows whichever has the focus. */}
+				{strip.left ? (
+					<button type="button" className="promore proleft" tabIndex={-1} aria-label="Earlier sections"
+						onClick={() => strip.move(-1)}><KitIcon name="left" size={18} stroke={2} /></button>
+				) : null}
+				{strip.right ? (
+					<button type="button" className="promore proright" tabIndex={-1} aria-label="More sections"
+						onClick={() => strip.move(1)}><KitIcon name="right" size={18} stroke={2} /></button>
+				) : null}
+				</div>
 
 				<div className="propane">
 					{tab === "identity" && (
