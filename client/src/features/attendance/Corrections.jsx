@@ -4,7 +4,10 @@ import { useApp } from "@/store";
 import DeptPick from "@/components/DeptPick";
 import EmpPick from "@/components/EmpPick";
 import RecordList from "@/features/records/RecordList";
-import { CORRECTION, CORRECTION_MORE, companyOf, correctionFile, correctionSheets, inFilter } from "@/lib/correctionsheet";
+import { SegTabs } from "@/components/kit/ui";
+import {
+	CORRECTION, CORRECTION_MORE, STATUS_TABS, companyOf, correctionFile, correctionSheets, inFilter, newestFirst,
+} from "@/lib/correctionsheet";
 import { sheetsXlsx } from "@/lib/export";
 import { todayIso } from "@/lib/format";
 import { inDept } from "@/lib/oncename";
@@ -18,11 +21,13 @@ const NONE = { from: "", to: "", company: "", dept: "", employee: "" };
 export default function Corrections() {
 	const s = useApp();
 	const [f, setF] = useState(NONE);
+	/* Apart from the rest, so that Clear leaves somebody on Pending there. */
+	const [status, setStatus] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState("");
 
 	/* The company picked in the top bar wins, as it does on every page. */
-	const filter = { ...f, company: s.company || f.company };
+	const filter = { ...f, status, company: s.company || f.company };
 	const people = scoped(s).filter((e) => !filter.company || e.company === filter.company);
 	const put = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -40,13 +45,18 @@ export default function Corrections() {
 	const set = Object.values(f).some(Boolean);
 	return (
 		<RecordList doctype={CORRECTION} title="Attendance Regularization" more={CORRECTION_MORE}
-			keep={(r) => inFilter(r, filter, s.byName)}
+			keep={(r) => inFilter(r, filter, s.byName)} sort={newestFirst} pagedBy={JSON.stringify(filter)}
 			tools={(rows) => (
 				<button type="button" className="embtn" disabled={busy || !rows.length} onClick={() => void excel(rows)}>
 					{busy ? "Preparing…" : "Excel"}
 				</button>
 			)}
 			filters={(all) => (
+				<>
+				<div>
+					<SegTabs label="Status" tabs={STATUS_TABS} value={status} onChange={setStatus}
+						count={(v) => all.filter((r) => inFilter(r, { ...filter, status: v }, s.byName)).length} />
+				</div>
 				<div className="embar">
 					<label className="inline"><span>From</span>
 						<input type="date" value={f.from} max={f.to || undefined} onChange={put("from")} />
@@ -71,6 +81,7 @@ export default function Corrections() {
 					) : null}
 					{err ? <span className="k-err" role="alert">{err}</span> : null}
 				</div>
+				</>
 			)} />
 	);
 }

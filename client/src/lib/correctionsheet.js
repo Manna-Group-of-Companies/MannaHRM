@@ -29,11 +29,26 @@ const dmyTime = (v) => (v ? `${dmy(v)} ${String(v).slice(11, 16)}`.trim() : "");
 
 export const companyOf = (r, byName) => r.company || byName?.[r.employee]?.company || "";
 
+/** All, Pending and Completed over the list (HR, 31 December 2026). */
+export const STATUS_TABS = [["", "All"], ["pending", "Pending"], ["completed", "Completed"]];
+
+/* Completed is every correction somebody has decided, a rejected one too. The
+   site's own `Completed` status is narrower — an approved day since rebuilt —
+   and alone would leave Approved under neither. Anything not known to be
+   decided is Pending, so that nothing waiting is out of sight. */
+const DECIDED = ["Approved", "Rejected", "Completed"];
+export const statusTab = (r) => (DECIDED.includes(r.status) ? "completed" : "pending");
+
+/** The day corrected, latest first: an old list opened on its first page would
+    show September and keep this week's on the last. */
+export const newestFirst = (a, b) => day(b.attendance_date).localeCompare(day(a.attendance_date))
+	|| b.name.localeCompare(a.name);
+
 /** Whether one correction is inside the filters. An empty filter lets
     everything through; both dates are inclusive. */
-export function inFilter(r, { from = "", to = "", company = "", dept = "", employee = "" }, byName) {
+export function inFilter(r, { from = "", to = "", company = "", dept = "", employee = "", status = "" }, byName) {
 	const d = day(r.attendance_date);
-	return (!from || d >= from) && (!to || d <= to)
+	return (!status || statusTab(r) === status) && (!from || d >= from) && (!to || d <= to)
 		&& (!company || companyOf(r, byName) === company)
 		&& inDept(byName?.[r.employee], dept)
 		&& (!employee || r.employee === employee);
@@ -64,7 +79,8 @@ export function correctionSheets(rows, filter, byName) {
 		? [filter.from && `from ${dmy(filter.from)}`, filter.to && `to ${dmy(filter.to)}`].filter(Boolean).join(" ")
 		: "all dates";
 	const who = filter.employee && byName?.[filter.employee]?.employee_name;
-	const sub = [filter.company || "All companies", filter.dept && tidyDept(filter.dept), who, dates].filter(Boolean).join(" · ");
+	const sub = [filter.company || "All companies", filter.dept && tidyDept(filter.dept), who,
+		filter.status && STATUS_TABS.find((t) => t[0] === filter.status)[1], dates].filter(Boolean).join(" · ");
 	const sheet = (title, head, body) => ({ title, sub, head, rows: body, zebra: "FFF3F6FB" });
 
 	const total = (blank) => (sorted.length ? [["Total", ...blank, ...count(sorted)]] : []);
@@ -84,5 +100,5 @@ export function correctionSheets(rows, filter, byName) {
 
 /** `attendance-regularization-2026-12-01-to-2026-12-22.xlsx`; today's date
     when no dates were picked. */
-export const correctionFile = ({ from, to }, today) =>
-	`attendance-regularization-${[from, to].filter(Boolean).join("-to-") || today}.xlsx`;
+export const correctionFile = ({ from, to, status }, today) =>
+	`attendance-regularization-${status ? `${status}-` : ""}${[from, to].filter(Boolean).join("-to-") || today}.xlsx`;

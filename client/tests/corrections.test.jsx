@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "@/api/client";
 import * as exporter from "@/lib/export";
 import Corrections from "@/features/attendance/Corrections";
-import { correctionFile, correctionSheets, inFilter } from "@/lib/correctionsheet";
+import { correctionFile, correctionSheets, inFilter, statusTab } from "@/lib/correctionsheet";
 import { Provider } from "react-redux";
 import { set, store } from "@/store";
 import { loadedState } from "./fixture";
@@ -39,6 +39,13 @@ describe("which corrections the filters keep", () => {
 	});
 });
 
+describe("Pending and Completed", () => {
+	it("every_correction_is_under_exactly_one_and_a_decided_one_is_completed", () => {
+		expect(["Draft", "Pending Approval", "", "Approved", "Rejected", "Completed"].map((status) => statusTab({ status })))
+			.toEqual(["pending", "pending", "pending", "completed", "completed", "completed"]);
+	});
+});
+
 describe("the Excel file", () => {
 	const [all, company, employee] = correctionSheets(rows, { from: "2026-12-01", to: "" }, byName);
 	const at = (sh, r, head) => r[sh.head.indexOf(head)];
@@ -62,6 +69,8 @@ describe("the Excel file", () => {
 	it("says_what_it_was_narrowed_to_and_is_named_for_the_dates", () => {
 		expect(all.sub).toBe("All companies · from 01-12-2026");
 		expect(correctionFile({ from: "2026-12-01", to: "2026-12-22" }, "x")).toBe("attendance-regularization-2026-12-01-to-2026-12-22.xlsx");
+		expect(correctionSheets(rows, { status: "completed" }, byName)[0].sub).toBe("All companies · Completed · all dates");
+		expect(correctionFile({ status: "pending" }, "2026-12-22")).toBe("attendance-regularization-pending-2026-12-22.xlsx");
 		expect(correctionFile({}, "2026-12-22")).toBe("attendance-regularization-2026-12-22.xlsx");
 	});
 });
@@ -80,7 +89,7 @@ describe("the page", () => {
 		vi.spyOn(client, "listAll").mockResolvedValue(live);
 		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
 		const v = await draw();
-		expect(ids(v)).toEqual(["R1", "R2"]);
+		expect(ids(v)).toEqual(["R2", "R1"]);
 		fireEvent.change(v.getByLabelText("From"), { target: { value: "2026-12-06" } });
 		expect(ids(v)).toEqual(["R2"]);
 		expect(v.container.textContent).toContain("1 of 2 records");
@@ -94,6 +103,40 @@ describe("the page", () => {
 	it("still_lists_the_corrections_on_a_site_missing_one_of_the_files_fields", async () => {
 		vi.spyOn(client, "listAll").mockImplementation((_, fields) =>
 			(fields.includes("decision_note") ? Promise.reject(new Error("417")) : Promise.resolve(live)));
-		expect(ids(await draw())).toEqual(["R1", "R2"]);
+		expect(ids(await draw())).toEqual(["R2", "R1"]);
+	});
+
+	/* 23 days of December, the latest three still waiting. */
+	const month = Array.from({ length: 23 }, (_, i) => {
+		const d = String(i + 1).padStart(2, "0");
+		return row(`D${d}`, "HR-EMP-00001", "Anand", `2026-12-${d}`, i >= 20 ? "Pending Approval" : i % 2 ? "Rejected" : "Approved");
+	});
+	const tab = (v, name) => fireEvent.click(v.getByRole("tab", { name: new RegExp(`^${name}`) }));
+
+	it("shows_ten_to_a_page_latest_first_and_another_filter_starts_at_the_first_page", async () => {
+		vi.spyOn(client, "listAll").mockResolvedValue(month);
+		const v = await draw();
+		expect(ids(v)).toHaveLength(10);
+		expect(ids(v)[0]).toBe("D23");
+		fireEvent.click(v.getByLabelText("Next page"));
+		fireEvent.click(v.getByLabelText("Next page"));
+		expect(ids(v)).toEqual(["D03", "D02", "D01"]);
+		expect(v.container.textContent).toContain("Showing 21 to 23 of 23 entries");
+		tab(v, "Completed");
+		expect(ids(v)[0]).toBe("D20");
+		fireEvent.change(v.getByLabelText("Rows per page"), { target: { value: "25" } });
+		expect(ids(v)).toHaveLength(20);
+	});
+
+	it("counts_each_status_and_the_file_carries_every_page_of_the_one_picked", async () => {
+		vi.spyOn(client, "listAll").mockResolvedValue(month);
+		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
+		const v = await draw();
+		expect(v.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All23", "Pending3", "Completed20"]);
+		tab(v, "Completed");
+		await act(async () => { v.getByText("Excel").click(); });
+		expect(file.mock.calls[0][0][0].rows).toHaveLength(20);
+		tab(v, "Pending");
+		expect(ids(v)).toEqual(["D23", "D22", "D21"]);
 	});
 });

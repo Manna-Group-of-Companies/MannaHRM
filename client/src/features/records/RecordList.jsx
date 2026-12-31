@@ -7,6 +7,7 @@ import { read, remove } from "@/api/crud";
 import { download, toCsv } from "@/lib/csv";
 import { todayIso } from "@/lib/format";
 import { Empty, Gap, Modal, Scroll } from "@/components/ui";
+import { Pager } from "@/components/kit/ui";
 import KitIcon from "@/components/kit/KitIcon";
 import { canCreate, canDelete } from "@/lib/write";
 import { SCHEMA, listFields } from "@/data/schema";
@@ -49,8 +50,17 @@ import { cell } from "@/features/records/cell";
 /* `more`, `keep`, `filters` and `tools` (22 December 2026) are for a page that
    narrows this list its own way — Corrections.jsx: fields read but not drawn,
    which rows stay, a bar of controls given every row read, and buttons given
-   the rows on screen. */
-export default function RecordList({ doctype, title, stack = false, more = [], keep = null, filters = null, tools = null }) {
+   the rows found, on every page of them.
+
+   `sort` and `pagedBy` (31 December 2026): the order, and what the page has
+   narrowed the list by, as text — given, the list is drawn a page at a time.
+   A page turned to is of one list, so another filter or search starts at its
+   first page. */
+const PER = [10, 25, 50, 100];
+
+export default function RecordList({
+	doctype, title, stack = false, more = [], keep = null, filters = null, tools = null, sort = null, pagedBy = null,
+}) {
 	const s = useApp();
 	const spec = SCHEMA[doctype];
 	const [rows, setRows] = useState(null);
@@ -59,6 +69,8 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 	const [busy, setBusy] = useState(false);
 	const [find, setFind] = useState("");
 	const [killing, setKilling] = useState(null);
+	const [per, setPer] = useState(PER[0]);
+	const [turned, setTurned] = useState({ of: "", page: 1 });
 	const dept = useDept((rows || []).map((r) => s.byName[r.employee]));
 
 	const cols = listFields(doctype);
@@ -111,6 +123,13 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 		const hay = [r.name, ...cols.map((f) => r[f.name])].join(" ").toLowerCase();
 		return hay.includes(find.trim().toLowerCase());
 	});
+	if (sort) shown.sort(sort);
+
+	const paged = pagedBy != null;
+	const list = `${pagedBy}|${find}|${per}`;
+	/* Never past the last page: deleting its only row leaves one fewer. */
+	const page = Math.min(turned.of === list ? turned.page : 1, Math.max(1, Math.ceil(shown.length / per)));
+	const drawn = paged ? shown.slice((page - 1) * per, page * per) : shown;
 
 	const csv = () => download(
 		`${doctype.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayIso()}.csv`,
@@ -160,6 +179,14 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 					Export CSV
 				</button>
 				{tools ? tools(shown) : null}
+				{paged ? (
+					<label className="inline">
+						<span>Rows per page</span>
+						<select value={per} onChange={(e) => setPer(Number(e.target.value))}>
+							{PER.map((n) => <option key={n} value={n}>{n}</option>)}
+						</select>
+					</label>
+				) : null}
 				<span className="grow" />
 				{creatable.ok ? (
 					<button type="button" className="embtn pri" onClick={() => setOpen({})}>New</button>
@@ -197,7 +224,7 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 							</tr>
 						</thead>
 						<tbody>
-							{shown.map((r) => (
+							{drawn.map((r) => (
 								<tr key={r.name}>
 									<td className="mono" data-label="ID">{r.name}</td>
 									{cols.map((f) => (
@@ -221,6 +248,9 @@ export default function RecordList({ doctype, title, stack = false, more = [], k
 						</tbody>
 					</table>
 				</Scroll>
+			) : null}
+			{paged && shown.length ? (
+				<Pager total={shown.length} page={page} per={per} onPage={(n) => setTurned({ of: list, page: n })} />
 			) : null}
 
 			{killing ? (
