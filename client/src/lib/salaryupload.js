@@ -45,6 +45,17 @@ import { amountOf, plain } from "@/lib/basepayimport";
    is the same in a short month. One already running is not changed here, as a
    salary is not; a blank cell leaves the person as they are.
 
+   **A salary the sheet has differently is changed, from the date chosen**
+   (HR, 1 January 2027: until then the upload left it alone and sent HR to
+   Increments, which is off the menu). It is a new Salary Structure Assignment
+   from that date; the one before it stays and pays the months before. One
+   starting on that very date is replaced, since hrms takes one a person a day.
+   The page saves a change only when HR ticks for it, and a cut needs a tick of
+   its own: a typo that lowers somebody's wage is the expensive mistake. **For
+   somebody who has a salary an empty PF % or ESI % leaves it as it is, and 0
+   stops it** — an empty cell must not take anybody out of PF. Draft slips the
+   change reaches are made again; a submitted one is paid, and is never touched.
+
    Pure. A row is reported and left out rather than guessed at, and matching is
    by employee code only — two people can share a name.
    --------------------------------------------------------------------------- */
@@ -65,6 +76,9 @@ export const ESI_CEILING = 21000;
 const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const near = (a, b) => Math.abs(a - b) <= 1;
 const num = (v) => Number(v) || 0;
+const rupees = (v) => `₹${num(v).toLocaleString("en-IN")}`;
+const paise = (v) => Math.round(num(v) * 100);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** "12", 12, "12%" → 12; a blank cell → 0 (not a member); anything else → NaN.
     An Excel cell formatted as a percentage arrives as "12%" (see `cellValue`),
@@ -328,11 +342,13 @@ export function employeePatch(emp, split, bankFields) {
 
 /** Read the sheet against the site. Nothing is written here.
     @param table rows of cells, the first sheet of the upload
-    @param ctx {company, people, assignments, structures, comps, bankFields}
+    @param ctx {company, people, assignments, structures, comps, bankFields, from, slips}
       people — every Employee, with salary_mode and the two bank fields
-      assignments — submitted Salary Structure Assignments */
+      assignments — submitted Salary Structure Assignments
+      from — the date new and changed salaries start
+      slips — draft and submitted Salary Slips ending on or after it */
 export function planUpload(table, ctx) {
-	const { company, people = [], assignments = [], structures = [], comps = [], bankFields = false, insurance = [] } = ctx;
+	const { company, people = [], assignments = [], structures = [], comps = [], bankFields = false, insurance = [], from = "", slips = [] } = ctx;
 	if (!company) return { ok: false, error: "Pick a company in the top bar. A salary structure belongs to one company." };
 	const fixed = companyMethod(structures, company);
 	if (fixed === "mixed") return { ok: false, error: `${company} has salary structures made under both EPF calculations. Settle that on the site before uploading more.` };
@@ -400,7 +416,8 @@ export function planUpload(table, ctx) {
 		const beside = rawBeside === "" ? null : amountOf(rawBeside);
 		if (beside !== null && !(beside >= 0)) { bad(`the cash "${rawBeside}" is not an amount`); continue; }
 
-		cand.push({ row: r + 1, who, p, salary, pf, esi, split, ins, beside });
+		const filled = (k) => String(plain(cell(row, k))).trim() !== "";
+		cand.push({ row: r + 1, who, p, salary, pf, esi, pfGiven: filled("pf"), esiGiven: filled("esi"), split, ins, beside });
 	}
 
 	/* One row a person. Two rows for somebody are a sheet that has not been
@@ -414,13 +431,40 @@ export function planUpload(table, ctx) {
 			problems.push({ row: c.row, text: `Row ${c.row}, ${c.who}: appears ${times.get(c.p.name)} times in the sheet, so none of them is used until it appears once.` });
 			continue;
 		}
-		const structure = structureName(c.pf, c.esi, company, method);
 		const now = current(c.p.name);
+		const rates = now ? ratesOf(now.salary_structure) : null;
+		if (rates && !c.pfGiven) c.pf = rates.pf;
+		if (rates && !c.esiGiven) c.esi = rates.esi;
+		/* A structure made by hand has no rates to read, so a row giving neither
+		   keeps the person on it. */
+		const keep = now && !rates && !c.pfGiven && !c.esiGiven;
+		const structure = keep ? now.salary_structure : structureName(c.pf, c.esi, company, method);
+		const moved = Boolean(now) && (paise(now.base) !== paise(c.salary) || now.salary_structure !== structure);
+		const out = (text) => problems.push({ row: c.row, text: `Row ${c.row}, ${c.who}: ${text}.` });
+		const mine = moved ? slips.filter((s) => s.employee === c.p.name && String(s.end_date) >= from) : [];
+		const booked = mine.filter((s) => Number(s.docstatus) === 1);
+		const drafts = mine.filter((s) => Number(s.docstatus) === 0);
+		const replace = moved && String(now.from_date).slice(0, 10) === from;
+		if (moved && !ISO.test(from)) { out("the salary is different from the site — choose the date it changes from"); continue; }
+		if (moved && String(now.from_date).slice(0, 10) > from) {
+			out(`already has a salary starting ${now.from_date}, after ${from}. Choose that date or a later one to change it`);
+			continue;
+		}
+		if (replace && booked.length) {
+			/* Replacing it would cancel the salary that slip was paid on. */
+			out(`the salary starting ${from} has already been paid on (${monthsSaid(booked)}). Choose a later date to change it`);
+			continue;
+		}
 		const insNow = covered.get(c.p.name) || null;
 		const { patch, unsaved } = employeePatch(c.p, c.split, bankFields);
 		const notes = [];
-		if (now && (!near(num(now.base), c.salary) || (ratesOf(now.salary_structure) && now.salary_structure !== structure))) {
-			notes.push(`Already paid ₹${num(now.base).toLocaleString("en-IN")} on ${now.salary_structure}. That is not changed here — use Increments.`);
+		if (moved) {
+			notes.push(replace ? `Replaces the salary starting ${from}.` : `From ${from}. Earlier months stay as they were.`);
+			if (now.salary_structure !== structure) notes.push(`Moves from ${now.salary_structure}.`);
+			if (rates && rates.pf > 0 && !(c.pf > 0)) notes.push("PF stops.");
+			if (rates && rates.esi > 0 && !(c.esi > 0)) notes.push("ESI stops.");
+			if (drafts.length) notes.push(`The draft salary slip for ${monthsSaid(drafts)} is made again.`);
+			if (booked.length) notes.push(`The salary slip for ${monthsSaid(booked)} is submitted and stays as it is.`);
 		}
 		if (unsaved) notes.push("The bank and cash split is not saved: the site does not have the Bank share fields yet.");
 		if (c.salary < 1000 || c.salary > 500000) notes.push(`Check the salary: ₹${c.salary.toLocaleString("en-IN")}.`);
@@ -449,7 +493,9 @@ export function planUpload(table, ctx) {
 		lines.push({
 			row: c.row, employee: c.p.name, code: c.p.employee_number || c.p.name, name: c.p.employee_name || c.p.name,
 			salary: c.salary, pf: c.pf, esi: c.esi, split: c.split, structure,
-			assign: !now, current: now ? { name: now.name, structure: now.salary_structure, base: num(now.base), cash: cashNow } : null,
+			assign: !now,
+			change: moved ? { from, cut: paise(c.salary) < paise(now.base), rise: paise(c.salary) > paise(now.base), replace, drafts } : null,
+			current: now ? { name: now.name, structure: now.salary_structure, base: num(now.base), cash: cashNow } : null,
 			cashBeside: c.beside, cashSet,
 			insurance: c.ins, insure: Boolean(c.ins > 0 && !insNow), insuranceNow: insNow ? num(insNow.amount) : null,
 			patch, notes,
@@ -458,13 +504,23 @@ export function planUpload(table, ctx) {
 	problems.sort((a, b) => a.row - b.row);
 	lines.sort((a, b) => a.row - b.row);
 
-	const roles = componentsFor(comps);
-	const have = new Set((structures || []).map((s) => s.name));
+	const plan = { ok: true, columns: cols.heads, lines, problems, blank, roles: componentsFor(comps), have: (structures || []).map((s) => s.name), method };
+	return { ...plan, ...setupFor(plan, lines) };
+}
+
+/** "2026-11 and 2026-12", for slips. */
+const monthsSaid = (rows) => [...new Set(rows.map((s) => String(s.start_date).slice(0, 7)))].sort().join(" and ");
+
+/** The structures and components these lines need — of the lines being saved,
+    so a change HR has not ticked makes nothing on the site. */
+export function setupFor(plan, lines) {
+	const { roles, method } = plan;
+	const have = new Set(plan.have);
 	const newStructures = [];
-	for (const l of lines.filter((x) => x.assign)) {
+	for (const l of lines.filter((x) => x.assign || x.change)) {
 		const found = newStructures.find((s) => s.name === l.structure);
 		if (found) found.people += 1;
-		else newStructures.push({ name: l.structure, pf: l.pf, esi: l.esi, exists: have.has(l.structure), people: 1 });
+		else newStructures.push({ name: l.structure, pf: l.pf, esi: l.esi, exists: have.has(l.structure) || Boolean(l.current && l.current.structure === l.structure), people: 1 });
 	}
 	const needs = new Set(newStructures.filter((s) => !s.exists).flatMap((s) => [
 		"basic", ...(method === "half" ? ["allowance"] : []), ...(s.pf > 0 ? ["pf"] : []), ...(s.esi > 0 ? ["esi"] : []),
@@ -472,22 +528,27 @@ export function planUpload(table, ctx) {
 	if (lines.some((l) => l.insure)) needs.add("insurance");
 	const components = [...needs].map((role) => ({ role, ...roles[role] }));
 
-	return { ok: true, columns: cols.heads, lines, problems, blank, structures: newStructures, components, roles, method };
+	return { structures: newStructures, components };
 }
 
 /** What a line will do, for the preview's last column. */
 export function lineAction(l) {
 	const bits = [];
 	if (l.assign) bits.push("new salary");
+	if (l.change) bits.push(l.change.cut ? "lower salary" : l.change.rise ? "higher salary" : "PF and ESI");
 	if (Object.keys(l.patch).length) bits.push("bank and cash");
 	if (l.insure) bits.push("health insurance");
 	if (l.cashSet !== null && l.cashSet !== undefined) bits.push("cash");
 	return bits.length ? bits.join(" + ") : "no change";
 }
 
-/** Everybody the save will touch. */
-export const toSave = (plan) => (plan && plan.ok
-	? plan.lines.filter((l) => l.assign || l.insure || Object.keys(l.patch).length || (l.cashSet !== null && l.cashSet !== undefined))
+/** Everybody the save will touch. Somebody whose salary changes is left out
+    whole until HR ticks for it — the bank part in their row belongs to the new
+    salary, not the old one. @param ticked {changes, cuts} */
+export const toSave = (plan, ticked = {}) => (plan && plan.ok
+	? plan.lines.filter((l) => (l.change
+		? (l.change.cut ? ticked.cuts : ticked.changes)
+		: l.assign || l.insure || Object.keys(l.patch).length || (l.cashSet !== null && l.cashSet !== undefined)))
 	: []);
 
 /** Each saved line read back off the site: what does not say what the sheet said.
@@ -499,6 +560,17 @@ export function verifyUpload(lines, after) {
 			const got = (after.assignments || []).find((a) => a.employee === l.employee && a.salary_structure === l.structure && Number(a.docstatus ?? 1) === 1);
 			if (!got) wrong.push({ employee: l.employee, name: l.name, text: `has no ${l.structure} on the site` });
 			else if (!near(num(got.base), l.salary)) wrong.push({ employee: l.employee, name: l.name, text: `has ₹${num(got.base)} on the site, not ₹${l.salary}` });
+		}
+		if (l.change) {
+			const got = (after.assignments || []).find((a) => a.employee === l.employee && String(a.from_date).slice(0, 10) === l.change.from && Number(a.docstatus ?? 1) === 1);
+			if (!got) wrong.push({ employee: l.employee, name: l.name, text: `has no salary from ${l.change.from} on the site` });
+			else {
+				if (paise(got.base) !== paise(l.salary)) wrong.push({ employee: l.employee, name: l.name, text: `has ${rupees(got.base)} from ${l.change.from} on the site, not ${rupees(l.salary)}` });
+				if (got.salary_structure !== l.structure) wrong.push({ employee: l.employee, name: l.name, text: `is on ${got.salary_structure} on the site, not ${l.structure}` });
+				if ((l.cashSet === null || l.cashSet === undefined) && paise(got.custom_cash_amount) !== paise(l.current.cash)) {
+					wrong.push({ employee: l.employee, name: l.name, text: `has cash ${rupees(got.custom_cash_amount)} on top of the salary on the site, not ${rupees(l.current.cash)}` });
+				}
+			}
 		}
 		if (l.insure) {
 			const got = insuranceNow(after.insurance).get(l.employee);

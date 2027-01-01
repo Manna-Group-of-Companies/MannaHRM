@@ -468,8 +468,13 @@ existing `Attendance Log` history should be migrated is still open.
   Diff Cash (only) is that actual salary** — no separate column — (cut for days not worked), the payroll net is Paid by Bank, and
   cash is the rest — bank and cash add up to the actual salary. **The 5-tab carries only
   people with a salary structure assigned** by the month's end
-  (`assignedOnly`), and says how many it left out. Somebody who already has a salary keeps it —
-  Increments changes pay. Matching is by code only; every saved row is read
+  (`assignedOnly`), and says how many it left out. **Somebody who already has a salary
+  is changed from the date on the page** (HR, 1 January 2027; until then the
+  upload left them alone and sent HR to Increments, which is hidden): a new
+  assignment from that date, the old one paying the months before, saved only
+  behind a tick, with a second tick for a lower salary. For them an empty PF %
+  or ESI % leaves it as it is and **0 stops it**. Draft slips it reaches are
+  made again; a submitted slip is never touched. Matching is by code only; every saved row is read
   back. `client/src/lib/salaryupload.js`.
 - **The phone app punches with no signal** (asked for by HR, 18 November
   2026). A punch that cannot reach the site is **kept on the phone** and sent by

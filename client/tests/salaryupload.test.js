@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	cellValue, companyMethod, componentsFor, employeePatch, findUploadColumns, planUpload, rateOf, ratesOf, splitOf, structureName,
-	insuranceDoc, isInsurance, lineAction, toSave, uploadComponentDoc, uploadRow, uploadStructureDoc, verifyUpload,
+	insuranceDoc, isInsurance, lineAction, setupFor, toSave, uploadComponentDoc, uploadRow, uploadStructureDoc, verifyUpload,
 } from "@/lib/salaryupload";
 
 /* ---------------------------------------------------------------------------
@@ -212,22 +212,95 @@ describe("who is saved", () => {
 		expect(p.lines.length).toBe(1);
 	});
 
-	it("never changes the pay of somebody who already has a salary, but still records their bank and cash", () => {
-		const assignments = [{ employee: "HR-EMP-1", salary_structure: "Staff Monthly", base: 18000, from_date: "2026-04-01", docstatus: 1 }];
-		const p = plan([["MR001", "", 20000, 15000, 5000, 12, 0]], { assignments });
-		const l = p.lines[0];
-		expect(l.assign).toBe(false);
-		expect(l.patch).toEqual({ salary_mode: "Bank", custom_bank_amount: 15000 });
-		expect(l.notes[0]).toContain("use Increments");
-		expect(p.structures).toEqual([]);
-	});
-
 	it("says the usual rates when the sheet has others, without refusing them", () => {
 		const p = plan([["MR001", "", 30000, "", "", 10, 1]]);
 		expect(p.lines[0].notes).toEqual([
 			"PF is 10%, not the usual 12%.", "ESI is 1%, not the usual 0.75%.",
 			"The salary is over ₹21,000, so no ESI is taken.", "EPF is worked out on ₹25,000, the ceiling.",
 		]);
+	});
+});
+
+/* HR, 1 January 2027: Paul Sunny's 17,100 was read, said "nothing to change"
+   and left at 21,000. Until then the upload never changed a salary. */
+describe("somebody who already has a salary", () => {
+	const S = "Salary PF 12 ESI 0.75 - Manna Rubber";
+	const ssa = (x = {}) => ({ name: "SSA-1", employee: "HR-EMP-1", salary_structure: S, base: 21000, from_date: "2026-09-01", docstatus: 1, custom_cash_amount: 8000, ...x });
+	const slip = (ym, docstatus, x = {}) => ({ name: `SAL-${ym}`, employee: "HR-EMP-1", start_date: `${ym}-01`, end_date: `${ym}-28`, docstatus, ...x });
+	const p = (row, x = {}) => plan([row], { assignments: [ssa()], structures: [{ name: S }], from: "2026-12-01", ...x });
+
+	it("is changed from the date chosen, and only when HR ticks for it — a cut by its own tick", () => {
+		const cut = p(["MR001", "", 17100, "", "", 12, 0.75]);
+		expect(cut.lines[0]).toMatchObject({ assign: false, salary: 17100, structure: S, change: { from: "2026-12-01", cut: true, replace: false } });
+		expect(lineAction(cut.lines[0])).toBe("lower salary");
+		expect(toSave(cut)).toEqual([]);
+		expect(toSave(cut, { changes: true })).toEqual([]);
+		expect(toSave(cut, { cuts: true }).length).toBe(1);
+
+		const rise = p(["MR001", "", 22000, "", "", 12, 0.75]);
+		expect(lineAction(rise.lines[0])).toBe("higher salary");
+		expect(toSave(rise, { cuts: true })).toEqual([]);
+		expect(toSave(rise, { changes: true }).length).toBe(1);
+	});
+
+	it("keeps PF and ESI when their cells are empty, and stops them only on a 0", () => {
+		expect(p(["MR001", "", 17100, "", "", "", ""]).lines[0]).toMatchObject({ pf: 12, esi: 0.75, structure: S });
+		const off = p(["MR001", "", 21000, "", "", 0, ""]).lines[0];
+		expect(off.structure).toBe("Salary no PF ESI 0.75 - Manna Rubber");
+		expect(off.notes).toContain("PF stops.");
+		expect(lineAction(off)).toBe("PF and ESI");
+	});
+
+	it("keeps somebody on a structure made by hand when the sheet gives no rates", () => {
+		const x = { assignments: [ssa({ salary_structure: "Staff Monthly" })], structures: [] };
+		const r = p(["MR001", "", 22000, "", "", "", ""], x);
+		expect(r.lines[0].structure).toBe("Staff Monthly");
+		expect(r.structures).toEqual([expect.objectContaining({ name: "Staff Monthly", exists: true })]);
+		expect(p(["MR001", "", 21000, "", "", "", ""], x).lines[0].change).toBe(null);
+	});
+
+	it("changes nothing when the salary, PF and ESI are the same, whatever the date", () => {
+		expect(p(["MR001", "", 21000, "", "", 12, 0.75], { from: "2026-08-01" }).lines[0].change).toBe(null);
+	});
+
+	it("leaves out a change dated before the salary on the site, and says which date to use", () => {
+		const r = p(["MR001", "", 17100, "", "", 12, 0.75], { from: "2026-08-01" });
+		expect(r.lines).toEqual([]);
+		expect(r.problems[0].text).toContain("already has a salary starting 2026-09-01, after 2026-08-01");
+		expect(p(["MR001", "", 17100, "", "", 12, 0.75], { from: "" }).problems[0].text).toContain("choose the date it changes from");
+	});
+
+	it("replaces a salary starting the same day, but never one a submitted slip was paid on", () => {
+		const row = ["MR001", "", 17100, "", "", 12, 0.75];
+		expect(p(row, { from: "2026-09-01", slips: [slip("2026-09", 0)] }).lines[0].change).toMatchObject({ replace: true });
+		const paid = p(row, { from: "2026-09-01", slips: [slip("2026-09", 1)] });
+		expect(paid.lines).toEqual([]);
+		expect(paid.problems[0].text).toContain("has already been paid on (2026-09)");
+	});
+
+	it("makes the draft slips it reaches again, and says a submitted one stays", () => {
+		const l = p(["MR001", "", 17100, "", "", 12, 0.75], {
+			slips: [slip("2026-11", 0), slip("2026-12", 0), slip("2027-01", 1), slip("2026-12", 0, { employee: "HR-EMP-2" })],
+		}).lines[0];
+		expect(l.change.drafts.map((s) => s.name)).toEqual(["SAL-2026-12"]);
+		expect(l.notes).toContain("The draft salary slip for 2026-12 is made again.");
+		expect(l.notes).toContain("The salary slip for 2027-01 is submitted and stays as it is.");
+	});
+
+	it("needs no structure or component made for a change nobody ticked", () => {
+		const r = p(["MR001", "", 21000, "", "", 12, 0]);
+		expect(setupFor(r, toSave(r))).toEqual({ structures: [], components: [] });
+		expect(setupFor(r, toSave(r, { changes: true })).structures[0]).toMatchObject({ name: "Salary PF 12 no ESI - Manna Rubber", exists: false });
+	});
+
+	it("is read back by its date: the salary, the structure and the cash carried over", () => {
+		const made = toSave(p(["MR001", "", 17100, "", "", 12, 0.75]), { cuts: true });
+		const text = (x) => verifyUpload(made, { assignments: [ssa(), ...x], employees: [] }).map((w) => w.text);
+		expect(text([])).toEqual(["has no salary from 2026-12-01 on the site"]);
+		expect(text([ssa({ from_date: "2026-12-01", base: 21000, custom_cash_amount: 0 })])).toEqual([
+			"has ₹21,000 from 2026-12-01 on the site, not ₹17,100", "has cash ₹0 on top of the salary on the site, not ₹8,000",
+		]);
+		expect(text([ssa({ from_date: "2026-12-01", base: 17100 })])).toEqual([]);
 	});
 });
 

@@ -20,7 +20,8 @@ vi.mock("@/api/client", async (importOriginal) => {
 		...actual,
 		listAll: (dt) => Promise.resolve(site[dt] || []),
 		api: (path) => Promise.resolve({ data: path.includes("Salary Detail") ? site.details : [] }),
-		getDoc: (dt) => Promise.resolve(dt === "Company" ? site.company : null),
+		getDoc: (dt, name) => Promise.resolve(dt === "Company" ? site.company : (site[dt] || []).find((d) => d.name === name) || null),
+		apiDelete: (dt, name) => { calls.push(["delete", dt, name]); return Promise.resolve({}); },
 		apiCreate: (dt, doc) => { calls.push(["create", dt, doc]); return Promise.resolve({ name: "NEW-" + calls.length, ...doc }); },
 		apiCreateSubmitted: (dt, doc) => {
 			calls.push(["created+submitted", dt, doc]);
@@ -37,6 +38,15 @@ vi.mock("@/api/client", async (importOriginal) => {
 	};
 });
 
+vi.mock("@/api/crud", async (importOriginal) => ({
+	...(await importOriginal()),
+	cancel: (dt, name) => {
+		calls.push(["cancel", dt, name]);
+		site[dt] = site[dt].filter((d) => d.name !== name);
+		return Promise.resolve({ ok: true });
+	},
+}));
+
 /* The run's three steps are api/payroll.js's own, each tested there; here only
    which of them a page takes, and when. */
 vi.mock("@/api/payroll", async (importOriginal) => ({
@@ -45,6 +55,10 @@ vi.mock("@/api/payroll", async (importOriginal) => ({
 		calls.push(["start", company, start, end]);
 		if (site.refuseRun) return Promise.reject(new Error("Manna Rubber has no Payroll Payable Account"));
 		return Promise.resolve("PE-NEW");
+	},
+	addLateSlips: (company, start, end, posting, employees) => {
+		calls.push(["late slips", start, end, employees]);
+		return Promise.resolve({ name: "PE-LATE", count: employees.length, employees });
 	},
 	createSalarySlips: (name) => { calls.push(["slips", name]); return Promise.resolve({}); },
 	submitSalarySlips: (name) => { calls.push(["payslips", name]); return Promise.resolve({}); },
@@ -187,6 +201,51 @@ describe("Salary Setup", () => {
 		await click(button(v, "Yes, save 1"));
 		await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 		expect(v.container.textContent).toContain("Read back from the site and different: Anand Raghavan has no Salary PF 12 no ESI - Manna Rubber on the site");
+	});
+
+	describe("a different salary for somebody already paid", () => {
+		const S = "Salary PF 12 ESI 0.75 - Manna Rubber";
+		const open = async (from_date) => {
+			site.keep = true;
+			site.Employee = loadedState().employees.map((e) => ({ ...e }));
+			site["Salary Structure"] = [{ name: S, company: "Manna Rubber", docstatus: 1 }];
+			site["Salary Structure Assignment"] = [{ name: "SSA-OLD", employee: "HR-EMP-00001", employee_name: "Anand Raghavan", salary_structure: S, from_date, base: 21000, docstatus: 1, custom_cash_amount: 8000, income_tax_slab: "New" }];
+			site["Salary Slip"] = [{ ...SLIP, docstatus: 0 }];
+			const v = await draw(SalarySetup);
+			const csv = "Emp Code,Actual Salary,PF %,ESI %\nMR001,17100,,\n";
+			await act(async () => { fireEvent.change(v.container.querySelector("#su-up-file"), { target: { files: [new File([csv], "s.csv", { type: "text/csv" })] } }); });
+			await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+			return v;
+		};
+		const NEXT = { employee: "HR-EMP-00001", salary_structure: S, base: 17100, from_date: START, custom_cash_amount: 8000, income_tax_slab: "New" };
+
+		it("is shown old to new, saved only after its tick and the confirm, and its draft slip made again", async () => {
+			const v = await open("2026-01-01");
+			expect(v.container.textContent).toContain("₹21,000 → ₹17,100");
+			expect(v.container.textContent).toContain("0 to save, 1 with a different salary");
+			expect(button(v, "Save 0").disabled).toBe(true);
+			await click(v.container.querySelector("input[type='checkbox']:not([role])"));
+			await click(button(v, "Save 1"));
+			expect(calls.length).toBe(0);
+			await click(button(v, "Yes, save 1"));
+			await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+			expect(calls[0]).toEqual(["created+submitted", "Salary Structure Assignment", expect.objectContaining(NEXT)]);
+			expect(calls.slice(1)).toEqual([["delete", "Salary Slip", "SAL-1"], ["late slips", START, END, ["HR-EMP-00001"]]]);
+			expect(v.container.textContent).toContain("1 person is saved. 1 draft salary slip is made again on the new salary.");
+			expect(v.container.textContent).not.toContain("different:");
+		});
+
+		it("puts the old salary back when the site refuses the one replacing it, and leaves the slip alone", async () => {
+			const v = await open(START);
+			site.refuse = (doc) => doc.base === 17100;
+			await click(v.container.querySelector("input[type='checkbox']:not([role])"));
+			await click(button(v, "Save 1"));
+			await click(button(v, "Yes, save 1"));
+			await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+			expect(calls.map((c) => c[0])).toEqual(["cancel", "created+submitted", "created+submitted"]);
+			expect(calls[2][2]).toMatchObject({ ...NEXT, base: 21000 });
+			expect(v.container.textContent).toContain("The old one was made again as it was");
+		});
 	});
 
 	it("shows who already has one", async () => {

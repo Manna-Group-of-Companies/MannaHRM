@@ -129,7 +129,7 @@ export const createSalarySlips = (name) => apiSubmitDraft("Payroll Entry", name)
     nobody new, and a slip is never written here (lib/write.js). hrms also skips
     anybody who already has a slip for the month, so a name twice costs nothing.
     @param employees Employee names, from lib/payroll.js slipless
-    @returns {Promise<{name: string, count: number}>} */
+    @returns {Promise<{name: string, count: number, employees: string[]}>} */
 export async function addLateSlips(company, start, end, posting, employees) {
 	const co = await getDoc("Company", company);
 	const { doc, missing } = payrollEntryDoc({ company, start, end, posting, co });
@@ -150,7 +150,7 @@ export async function addLateSlips(company, start, end, posting, employees) {
 	const w = await apiWrite("Payroll Entry", made.name, { employees: rows });
 	if (!w.ok) throw new Error(`${made.name} was made, but its employees could not be saved: ${w.error}`);
 	await createSalarySlips(made.name);
-	return { name: made.name, count: rows.length };
+	return { name: made.name, count: rows.length, employees: rows.map((e) => e.employee) };
 }
 
 /** Step 2 again, for a run hrms marked Failed: the entry is submitted, so it is
