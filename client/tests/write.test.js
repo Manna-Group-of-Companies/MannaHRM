@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	NEVER_DELETE, NEVER_EDIT, NEVER_WRITE, blankDoc, canCreate, canDelete, canEdit,
+	NEVER_DELETE, NEVER_EDIT, NEVER_WRITE, asNumbers, blankDoc, canCreate, canDelete, canEdit,
 	fieldWarning, formFields, isMaster, missingRequired, namingField, patchOf,
 } from "@/lib/write";
 import { RECORD_DOCTYPES, SCHEMA } from "@/data/schema";
@@ -150,6 +150,13 @@ describe("what would be sent", () => {
 
 	it("clears a field with null rather than an empty string", () => {
 		expect(patchOf(DOC, { location_name: "" })).toEqual({ location_name: null });
+	});
+
+	it("sends a typed salary as a number, because the site compares it with 0 before casting it", () => {
+		expect(asNumbers("Employee Actual Salary", { actual_salary: "17100", notes: "17100", from_date: "2026-09-01" }))
+			.toEqual({ actual_salary: 17100, notes: "17100", from_date: "2026-09-01" });
+		expect(asNumbers("Work Location", { radius_metres: "", latitude: "9.98" }))
+			.toEqual({ radius_metres: null, latitude: 9.98 });
 	});
 
 	it("never sends Frappe's own bookkeeping, whatever a form put in the draft", () => {

@@ -241,6 +241,22 @@ export function missingRequired(doctype, doc) {
 		.map((f) => f.label);
 }
 
+const NUMBERS = new Set(["int", "float", "currency"]);
+
+/** A number box holds text, and the site's own checks run before Frappe casts
+    it: "17100" <= 0 is a TypeError there, and the save is lost (HR, 1 January
+    2027, Actual Salary). Sent as numbers; an emptied box is sent as no value. */
+export function asNumbers(doctype, doc) {
+	const out = { ...doc };
+	for (const f of formFields(doctype)) {
+		const v = out[f.name];
+		if (!NUMBERS.has(f.kind) || typeof v !== "string") continue;
+		if (v.trim() === "") out[f.name] = null;
+		else if (Number.isFinite(Number(v))) out[f.name] = Number(v);
+	}
+	return out;
+}
+
 /** Only what changed, and never a field the form does not offer.
 
     The same rule Employee Profile's editor follows, for the same two reasons: a

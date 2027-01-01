@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 
 class EmployeeFestivalBonus(Document):
@@ -12,7 +13,9 @@ class EmployeeFestivalBonus(Document):
 	"""
 
 	def validate(self):
-		if not self.amount or self.amount <= 0:
+		# A web form sends the number as text, and Frappe casts it only after validate.
+		self.amount = flt(self.amount)
+		if self.amount <= 0:
 			frappe.throw(_("The bonus must be more than 0."), title=_("No bonus"))
 
 		twin = frappe.db.get_value(

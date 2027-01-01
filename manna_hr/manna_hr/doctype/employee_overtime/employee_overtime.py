@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 from manna_hr.attpolicy_site import is_week_off
 
@@ -25,6 +26,10 @@ class EmployeeOvertime(Document):
 		if not self.get("status"):
 			# A row from before approval existed was HR's own entry.
 			self.status = APPROVED
+
+		# A web form sends the number as text, and Frappe casts it only after validate.
+		if self.hours is not None:
+			self.hours = flt(self.hours)
 
 		# A Sunday is overtime from the first minute (HR, 28 December 2026), so a
 		# driver's trip begun on one can fill the day; past a shift, 16 is a typo.

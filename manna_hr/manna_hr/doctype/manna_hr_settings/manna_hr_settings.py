@@ -1,13 +1,14 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 from manna_hr import rules
 
 
 class MannaHRSettings(Document):
 	def validate(self):
-		if self.default_radius_metres is not None and self.default_radius_metres <= 0:
+		if self.default_radius_metres is not None and flt(self.default_radius_metres) <= 0:
 			# A zero radius refuses every phone punch in the group, and the
 			# error each person sees blames their own location.
 			frappe.throw(_("Default radius must be greater than zero."))

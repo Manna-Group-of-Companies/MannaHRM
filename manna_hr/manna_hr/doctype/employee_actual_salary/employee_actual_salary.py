@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 
 class EmployeeActualSalary(Document):
@@ -13,7 +14,9 @@ class EmployeeActualSalary(Document):
 	"""
 
 	def validate(self):
-		if not self.actual_salary or self.actual_salary <= 0:
+		# A web form sends the number as text, and Frappe casts it only after validate.
+		self.actual_salary = flt(self.actual_salary)
+		if self.actual_salary <= 0:
 			frappe.throw(_("The actual salary must be more than 0."), title=_("No salary"))
 
 		twin = frappe.db.get_value(

@@ -65,6 +65,7 @@ def site(monkeypatch):
 
 	utils = types.ModuleType("frappe.utils")
 	utils.getdate = lambda v=None: v if type(v) is date else date.fromisoformat(str(v)[:10])
+	utils.flt = lambda v, *a: float(v or 0)
 	for n in ("add_days", "get_first_day", "get_last_day", "nowdate"):
 		setattr(utils, n, lambda *a: a[0] if a else None)
 	model, document = types.ModuleType("frappe.model"), types.ModuleType("frappe.model.document")
@@ -127,6 +128,12 @@ def _entry(controller, on, hours):
 	doc = controller(employee="E1", ot_date=on, hours=hours, status="Approved", name="HR-OT-1", entered_by="x")
 	doc.validate()
 	return doc
+
+
+def test_hours_typed_in_a_web_form_arrive_as_text_and_are_still_checked(site):
+	assert _entry(site.controller, TUESDAY, "2.5").hours == 2.5
+	with pytest.raises(Refused, match="between 0 and 16"):
+		_entry(site.controller, TUESDAY, "16.5")
 
 
 def test_a_sunday_may_hold_more_than_sixteen_hours_and_a_working_day_may_not(site):

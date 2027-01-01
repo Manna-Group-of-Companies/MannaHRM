@@ -4,7 +4,7 @@ import { useApp } from "@/store";
 import { Gap, Html, Modal, Note } from "@/components/ui";
 import { create, remove, update } from "@/api/crud";
 import {
-	blankDoc, canDelete, canEdit, fieldWarning, formFields, missingRequired, patchOf,
+	asNumbers, blankDoc, canDelete, canEdit, fieldWarning, formFields, missingRequired, patchOf,
 } from "@/lib/write";
 import { SCHEMA } from "@/data/schema";
 import { RELATED } from "@/data/manage";
@@ -145,8 +145,8 @@ export default function RecordForm({ doctype, doc, onDone, onCancel }) {
 		setBusy(true);
 		setMsg("");
 		const r = making
-			? await create(doctype, { ...blankDoc(doctype), ...draft })
-			: await update(doctype, base.name, patch);
+			? await create(doctype, asNumbers(doctype, { ...blankDoc(doctype), ...draft }))
+			: await update(doctype, base.name, asNumbers(doctype, patch));
 		setBusy(false);
 		if (!r.ok) { setMsg(r.error || "The site refused the write."); return; }
 		/* The site names the record, fills what it derives and normalises what it

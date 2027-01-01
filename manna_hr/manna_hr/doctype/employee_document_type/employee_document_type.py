@@ -8,11 +8,12 @@ a type nobody adds. Here it is data, so HR adds the next one.
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import cint
 
 
 class EmployeeDocumentType(Document):
 	def validate(self):
-		if self.has_expiry and (self.warn_days or 0) < 0:
+		if self.has_expiry and cint(self.warn_days) < 0:
 			frappe.throw(_("Warn days cannot be negative."))
 
 		# A type with no expiry has nothing to warn about, and a stale number

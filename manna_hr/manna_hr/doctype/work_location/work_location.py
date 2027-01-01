@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 from manna_hr.geo import is_real_coordinate
 
@@ -16,5 +17,5 @@ class WorkLocation(Document):
 				title=_("Coordinate not usable"),
 			)
 
-		if self.radius_metres is not None and self.radius_metres < 0:
+		if self.radius_metres is not None and flt(self.radius_metres) < 0:
 			frappe.throw(_("Radius cannot be negative."))
