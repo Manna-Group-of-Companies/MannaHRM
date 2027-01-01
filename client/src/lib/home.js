@@ -20,7 +20,10 @@ export const WINDOW_DAYS = 120;
 const DAY = 864e5;
 
 const dateOf = (iso) => (iso ? new Date(String(iso).slice(0, 10) + "T00:00:00") : null);
-const daysBetween = (a, b) => Math.round((b - a) / DAY);
+const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/* Days on the calendar, whatever the time of day: measured to the hour, an
+   afternoon counted somebody whose last day was tomorrow as already gone. */
+const daysBetween = (a, b) => Math.round((midnight(b) - midnight(a)) / DAY);
 
 /** Whether a person counts on the front page at all: on the books, in the
     company picked. Left people count only towards "resigned". */
@@ -48,6 +51,18 @@ export function trend(now, before) {
 	return Math.round(((now - before) / before) * 1000) / 10;
 }
 
+/** Who left in the window of `days` ending `ago` days back, newest first: the
+    Resigned tile's count and the list it opens, so the two cannot disagree. */
+export function leavers(seps, company = "", now = new Date(), ago = 0, days = WINDOW_DAYS) {
+	return (seps || []).filter((s) => {
+		const d = inScope(s, company) ? dateOf(s.relieving_date) : null;
+		if (!d) return false;
+		const since = daysBetween(d, now);
+		return since >= ago && since < ago + days;
+	}).sort((a, b) => String(b.relieving_date).localeCompare(String(a.relieving_date))
+		|| String(a.employee_name || a.name).localeCompare(String(b.employee_name || b.name)));
+}
+
 /** The four tiles: total, applicants, new, resigned, each with its trend. */
 export function tiles({ employees, seps = [], applicants = null, company = "", now = new Date() }) {
 	const inCo = employees.filter((e) => inScope(e, company));
@@ -58,18 +73,11 @@ export function tiles({ employees, seps = [], applicants = null, company = "", n
 		const ago = daysBetween(d, now);
 		return ago >= from && ago < to;
 	}).length;
-	const sepCo = seps.filter((s) => inScope(s, company));
-	const leftWithin = (from, to) => sepCo.filter((s) => {
-		const d = dateOf(s.relieving_date);
-		if (!d) return false;
-		const ago = daysBetween(d, now);
-		return ago >= from && ago < to;
-	}).length;
 
 	const newNow = joinedWithin(0, WINDOW_DAYS);
 	const newBefore = joinedWithin(WINDOW_DAYS, WINDOW_DAYS * 2);
-	const leftNow = leftWithin(0, WINDOW_DAYS);
-	const leftBefore = leftWithin(WINDOW_DAYS, WINDOW_DAYS * 2);
+	const leftNow = leavers(seps, company, now).length;
+	const leftBefore = leavers(seps, company, now, WINDOW_DAYS).length;
 	/* The headcount a window ago: everybody active now, less who joined since,
 	   plus who left since. */
 	const headBefore = active.length - newNow + leftNow;
@@ -77,8 +85,8 @@ export function tiles({ employees, seps = [], applicants = null, company = "", n
 	return [
 		{ key: "total", icon: "users", value: active.length, label: "Total Employees", trend: trend(active.length, headBefore) },
 		{ key: "applicants", icon: "brief", value: applicants, label: "Job Applicants", trend: null },
-		{ key: "new", icon: "plus", value: newNow, label: "New Employees", trend: trend(newNow, newBefore) },
-		{ key: "left", icon: "minus", value: leftNow, label: "Resigned Employees", trend: trend(leftNow, leftBefore), down: true },
+		{ key: "new", icon: "plus", value: newNow, label: "New Employees", trend: trend(newNow, newBefore), period: `Last ${WINDOW_DAYS} days` },
+		{ key: "left", icon: "minus", value: leftNow, label: "Resigned Employees", trend: trend(leftNow, leftBefore), down: true, period: `Last ${WINDOW_DAYS} days` },
 	];
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attention, birthdaysOn, greeting, monthsBack, stateOf, stateSegments, tableRows, tiles, trend, typeBand } from "@/lib/home";
+import { attention, birthdaysOn, greeting, leavers, monthsBack, stateOf, stateSegments, tableRows, tiles, trend, typeBand } from "@/lib/home";
 
 /* ---------------------------------------------------------------------------
    The front page's arithmetic (lib/home.js) — the HRDashboard reference's
@@ -66,6 +66,21 @@ describe("the four tiles", () => {
 		const t = tiles({ employees, seps, company: "Manna Rubber", now: NOW });
 		expect(t.find((x) => x.key === "new").value).toBe(2);
 		expect(t.find((x) => x.key === "left").value).toBe(1);
+	});
+
+	it("does not count somebody as gone before their last day, at any hour", () => {
+		const s = [{ name: "T", company: "Manna Rubber", relieving_date: "2026-10-22" }];
+		for (const at of ["00:30", "10:00", "12:01", "23:59"]) expect(leavers(s, "", new Date(`2026-10-21T${at}:00`))).toEqual([]);
+		for (const at of ["00:30", "23:59"]) expect(leavers(s, "", new Date(`2026-10-22T${at}:00`))).toHaveLength(1);
+	});
+
+	it("keeps the 120 days and the 120 before them apart, whatever the hour", () => {
+		const s = [0, 119, 120, 239, 240].map((d) => ({ name: `L${d}`, company: "Manna Rubber", relieving_date: ago(d) }));
+		for (const at of ["09:00", "18:00"]) {
+			const now = new Date(`2026-10-21T${at}:00`);
+			expect(leavers(s, "", now).map((x) => x.name)).toEqual(["L0", "L119"]);
+			expect(leavers(s, "", now, 120).map((x) => x.name)).toEqual(["L120", "L239"]);
+		}
 	});
 
 	it("leaves a trend off when there is nothing before to compare with", () => {

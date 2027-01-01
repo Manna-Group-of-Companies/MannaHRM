@@ -52,6 +52,29 @@ describe("the front page", () => {
 		expect(getState().subtab).toBe("onboarding");
 	});
 
+	/* 1 January 2027, asked for by HR: a rise in leavers read as good news. */
+	it("shows a rise in leavers in red, its period, and the people it counted on a click", async () => {
+		const back = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-"); };
+		const sep = (name, n) => ({ name, employee_name: name, company: "Manna Rubber", designation: "Operator", status: "Left", relieving_date: back(n) });
+		const open = async (seps) => {
+			await loaded({ seps, sepState: "ok", company: "" });
+			const { container, unmount } = draw();
+			const tile = [...container.querySelectorAll(".k-stat")].find((b) => b.textContent.includes("Resigned Employees"));
+			return { tile, unmount };
+		};
+		const fall = await open([sep("Now", 5), sep("Old one", 130), sep("Old two", 140)]);
+		expect(fall.tile.querySelector(".k-trend").className).toContain("k-up");
+		fall.unmount();
+
+		const { tile } = await open([sep("Earlier", 40), sep("Latest", 5), sep("Before", 130)]);
+		expect(tile.querySelector(".k-trend").textContent).toBe("+100%");
+		expect(tile.querySelector(".k-trend").className).toContain("k-down");
+		expect(tile.textContent).toContain("Last 120 days");
+		await act(async () => { fireEvent.click(tile); });
+		const names = [...document.querySelectorAll('[role="dialog"] .k-list-row b')].map((b) => b.textContent);
+		expect(names).toEqual(["Latest", "Earlier"]);
+	});
+
 	/* 21 October 2026, asked for by HR. */
 	it("opens with today's birthdays once a day, and the button shows them again", async () => {
 		const st = loadedState();

@@ -18,8 +18,8 @@ import { navigate } from "@/routes/router";
 import { loadSeparations } from "@/api/load";
 import { loadHome, loadAttendanceMonths } from "@/api/home";
 import { checkRange, loadShiftCheck, peopleIn, shiftCheckRows } from "@/api/shiftcheck";
-import { attention, birthdaysOn, greeting, stateSegments, tableRows, tiles, typeBand } from "@/lib/home";
-import { tidyDept, todayIso } from "@/lib/format";
+import { attention, birthdaysOn, greeting, leavers, stateSegments, tableRows, tiles, typeBand } from "@/lib/home";
+import { dmy, tidyDept, todayIso } from "@/lib/format";
 import { saveLayout } from "@/lib/homelayout";
 import { groupsFor, shown } from "@/data/nav";
 import { allowedFor, employeesLocked } from "@/data/menus";
@@ -336,12 +336,34 @@ function Birthdays({ people, title, onClose }) {
 	);
 }
 
+function Leavers({ people, period, onClose }) {
+	return (
+		<KitModal title={`Resigned Employees — ${people.length}`} sub={period} onClose={onClose}>
+			{people.length ? <div>
+				{people.map((e) => (
+					<button type="button" className="k-list-row" key={e.name} style={{ width: "100%", textAlign: "left" }}
+						onClick={() => { onClose(); openEmployee(e.name); }}>
+						<KitAvatar name={e.employee_name || e.name} src="" />
+						<div className="k-grow">
+							<b>{e.employee_name || e.name}</b>
+							<small>{[e.designation, tidyDept(e.department), e.company].filter(Boolean).join(" · ")}</small>
+						</div>
+						<span className="k-muted">{dmy(e.relieving_date)}</span>
+					</button>
+				))}
+			</div> : <EmptyState icon="users" title="No one in this period" sub="" />}
+			<div className="k-modal-f"><button type="button" className="k-btn k-btn-ink" onClick={onClose}>Close</button></div>
+		</KitModal>
+	);
+}
+
 export default function Home() {
 	const s = useApp();
 	const { company, user, admin, home } = s;
 	const layout = s.homeLayout || 1;
 	const [range, setRange] = useState(7);
 	const [entering, setEntering] = useState(true);
+	const [leftOpen, setLeftOpen] = useState(false);
 
 	useEffect(() => { void loadSeparations(); }, []);
 	useEffect(() => { if (s.connState === "live") void loadHome(company); }, [company, s.connState]);
@@ -461,7 +483,6 @@ export default function Home() {
 		total: ["employees", "overview"],
 		applicants: ["employees", "hierarchy"],
 		new: ["reports", "onboarding"],
-		left: ["employees", "overview"],
 	};
 
 	return (
@@ -487,18 +508,20 @@ export default function Home() {
 			<div className="k-card k-dash-top k-anim" style={stagger(2)}>
 				<div className="k-stat-grid">
 					{stats.map((t) => (
-						<button key={t.key} type="button" className="k-stat" onClick={() => navigate(...go[t.key])}>
+						<button key={t.key} type="button" className="k-stat" onClick={() => (go[t.key] ? navigate(...go[t.key]) : setLeftOpen(true))}>
 							<div className="k-stat-ic"><KitIcon name={t.icon} size={20} stroke={1.7} /></div>
 							<div className="k-stat-v">
 								{t.value == null ? <b>—</b> : <CountUp value={t.value} />}
 								{t.trend == null ? null : (
-									<span className={`k-trend ${t.trend >= 0 ? "k-up" : "k-down"}`}>
+									/* Green is good news: more people leaving is not. */
+									<span className={`k-trend ${(t.down ? t.trend <= 0 : t.trend >= 0) ? "k-up" : "k-down"}`}>
 										<KitIcon name={t.trend >= 0 ? "trend" : "trendd"} size={14} stroke={2.2} />
 										{t.trend > 0 ? "+" : ""}{t.trend}%
 									</span>
 								)}
 							</div>
 							<div className="k-stat-l">{t.label}<KitIcon name="arrow" size={16} stroke={2} /></div>
+							{t.period && <small className="k-muted">{t.period}</small>}
 						</button>
 					))}
 				</div>
@@ -508,6 +531,7 @@ export default function Home() {
 				<EmployeesCard s={s} sepsByEmp={sepsByEmp} />
 				<TotalCard segments={segments} i={5} />
 			</div>
+			{leftOpen && <Leavers people={leavers(s.seps, company, now)} period={stats.find((t) => t.key === "left").period} onClose={() => setLeftOpen(false)} />}
 			{bdayPop}
 		</div>
 	);
