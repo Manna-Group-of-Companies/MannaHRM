@@ -5,6 +5,7 @@ import { load } from "@/api/load";
 import { saveEmployee } from "@/api/employee";
 import { forgetEmployeeDoc } from "@/features/employees/useEmployeeDoc";
 import { accessFor } from "@/lib/fieldaccess";
+import { HEAD_OFFICE_FIELD, isTaggedHeadOffice } from "@/lib/headoffice";
 import { OFFICE_FIELD, isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails, scoped, uniq } from "@/lib/scope";
 import { fmt, tidyDept, todayIso } from "@/lib/format";
@@ -58,6 +59,8 @@ export function masterRows(s) {
 	by("empdept", "department");
 	by("empdesig", "designation");
 	by("emptype", "employment_type");
+	const tags = picked(s.emptag);
+	if (tags.length) rows = rows.filter((e) => tags.some((f) => Number(e[f]) === 1));
 	if (s.empdev === "yes") rows = rows.filter((e) => e.attendance_device_id);
 	if (s.empdev === "no") rows = rows.filter((e) => !e.attendance_device_id);
 	if (s.empneeds) rows = rows.filter(needsDetails);
@@ -174,7 +177,8 @@ const FILTER_GROUPS = [
 	["Employment type", "emptype", "employment_type"],
 ];
 /* The tags HR puts on people here, by the key `ask` carries ("mgr-on",
-   "office-off"), and what each one's Confirm says. */
+   "office-off"), and what each one's Confirm says. The Filter drawer lists
+   the same ones. */
 const TAGS = {
 	mgr: {
 		field: "custom_is_manager", label: "Manager",
@@ -186,7 +190,13 @@ const TAGS = {
 		on: "They are office employees, whatever their designation, and are drawn on their company's Org Chart.",
 		off: "They are office employees only if their designation is an office one.",
 	},
+	head: {
+		field: HEAD_OFFICE_FIELD, label: "Head Office",
+		on: "They are marked as working at the head office, whichever company they are in.",
+		off: "They are no longer marked as working at the head office.",
+	},
 };
+const tagLabel = (field) => Object.values(TAGS).find((t) => t.field === field)?.label || field;
 const DEV_OPTS = [["", "Any"], ["yes", "Enrolled on a machine"], ["no", "Phone or nothing"]];
 const PER = { list: 10, grid: 12 };
 
@@ -195,6 +205,7 @@ const PER = { list: 10, grid: 12 };
 function FilterDrawer({ s, all, onClose }) {
 	const [draft, setDraft] = useState(() => Object.fromEntries([
 		...FILTER_GROUPS.map(([, key]) => [key, picked(s[key])]),
+		["emptag", picked(s.emptag)],
 		["empdev", s.empdev || ""],
 	]));
 	const values = (field) => {
@@ -234,6 +245,19 @@ function FilterDrawer({ s, all, onClose }) {
 					);
 				})}
 				<div className="k-sec" style={{ padding: 16 }}>
+					<h3 style={{ margin: "0 0 6px", fontSize: 14 }}>Tag</h3>
+					{Object.values(TAGS).map(({ field, label }) => (
+						<label className="k-chk-l" key={field}>
+							<input type="checkbox" className="k-chk" checked={draft.emptag.includes(field)}
+								onChange={() => toggle("emptag", field, (a, b) => a === b)} />
+							{label}
+							<span className="k-muted" style={{ marginLeft: "auto", fontSize: 12 }}>
+								{all.filter((e) => Number(e[field]) === 1).length}
+							</span>
+						</label>
+					))}
+				</div>
+				<div className="k-sec" style={{ padding: 16 }}>
 					<h3 style={{ margin: "0 0 6px", fontSize: 14 }}>Biometric</h3>
 					{DEV_OPTS.map(([v, l]) => (
 						<label className="k-chk-l" key={v || "any"}>
@@ -245,7 +269,7 @@ function FilterDrawer({ s, all, onClose }) {
 				</div>
 				<div className="k-modal-f" style={{ position: "sticky", bottom: -26, background: "rgb(var(--card))", padding: "14px 0" }}>
 					<button type="button" className="k-btn k-btn-line"
-						onClick={() => setDraft({ ...Object.fromEntries(FILTER_GROUPS.map(([, k]) => [k, []])), empdev: "" })}>
+						onClick={() => setDraft({ ...Object.fromEntries(FILTER_GROUPS.map(([, k]) => [k, []])), emptag: [], empdev: "" })}>
 						Reset
 					</button>
 					<button type="submit" className="k-btn k-btn-ink">Apply filter</button>
@@ -257,7 +281,7 @@ function FilterDrawer({ s, all, onClose }) {
 
 /** How many values the drawer has ticked, for the count on the Filter button. */
 function activeCount(st) {
-	return FILTER_GROUPS.reduce((n, [, key]) => n + picked(st[key]).length, 0) + (st.empdev ? 1 : 0);
+	return FILTER_GROUPS.reduce((n, [, key]) => n + picked(st[key]).length, 0) + picked(st.emptag).length + (st.empdev ? 1 : 0);
 }
 
 /** One person's line manager as the reference writes one: @ and a first name. */
@@ -308,6 +332,7 @@ export default function EmployeeMaster() {
 	const nFilters = activeCount(s);
 	const chips = [
 		...FILTER_GROUPS.flatMap(([, key]) => picked(s[key]).map((v) => [key, v])),
+		...picked(s.emptag).map((v) => ["emptag", v]),
 		...(s.empdev ? [["empdev", DEV_OPTS.find((o) => o[0] === s.empdev)?.[1] || s.empdev]] : []),
 	];
 	const dropChip = ([key, v]) => {
@@ -315,9 +340,10 @@ export default function EmployeeMaster() {
 		setPage(1);
 	};
 	const clearAll = () => {
-		set({ ...Object.fromEntries(FILTER_GROUPS.map(([, k]) => [k, []])), empdev: "", q: "", empneeds: false });
+		set({ ...Object.fromEntries(FILTER_GROUPS.map(([, k]) => [k, []])), emptag: [], empdev: "", q: "", empneeds: false });
 		setPage(1);
 	};
+	const chipText = ([key, v]) => (key === "empdept" ? tidyDept(v) : key === "emptag" ? tagLabel(v) : v);
 	const sortBy = (k) => setSort((o) => ({ k, d: o.k === k ? -o.d : 1 }));
 	const pageAllOn = shown.length > 0 && shown.every((e) => sel.has(e.name));
 
@@ -327,13 +353,13 @@ export default function EmployeeMaster() {
 	/* Deactivate asks which day it took effect (18 Nov 2026) — one date for
 	   everybody ticked, stored as their Leaving Date; see lib/deactivate.js. */
 	/* A tag for every ticked person: Manager (26 November 2026, asked for by
-	   HR: nobody was tagged, so Reporting Manager offered nobody) and Office
-	   (22 December 2026). One field, written as the signed-in login like the
-	   status. */
+	   HR: nobody was tagged, so Reporting Manager offered nobody), Office
+	   (22 December 2026) and Head Office (1 January 2027). One field, written
+	   as the signed-in login like the status. */
 	async function setTagAll({ field, label }, on) {
 		/* Frappe takes a field it does not have, drops it and answers OK, so a
 		   tag the site cannot hold would look saved until the next load. */
-		if (field === OFFICE_FIELD && !s.employees.some((e) => field in e)) {
+		if ([OFFICE_FIELD, HEAD_OFFICE_FIELD].includes(field) && !s.employees.some((e) => field in e)) {
 			setAsk("");
 			setErr(`The ${label} tag is not on the site yet, so nothing was saved.`);
 			return;
@@ -484,8 +510,8 @@ export default function EmployeeMaster() {
 						<span>{fmt(rows.length)} {rows.length === 1 ? "person" : "people"}</span>
 						{chips.map((c) => (
 							<span className="k-tag" key={c.join(":")}>
-								{c[0] === "empdept" ? tidyDept(c[1]) : c[1]}
-								<button type="button" aria-label={`Remove ${c[1]} filter`} onClick={() => dropChip(c)}>
+								{chipText(c)}
+								<button type="button" aria-label={`Remove ${chipText(c)} filter`} onClick={() => dropChip(c)}>
 									<KitIcon name="x" size={12} stroke={2.4} />
 								</button>
 							</span>
@@ -505,6 +531,8 @@ export default function EmployeeMaster() {
 									<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("office-off")}>Remove Office</button>
 								</>
 							) : null}
+							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("head-on")}>Mark as Head Office</button>
+							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("head-off")}>Remove Head Office</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" onClick={() => setAsk("Active")}>Activate</button>
 							<button type="button" className="k-btn k-btn-line k-btn-sm" style={{ color: "rgb(var(--bad))" }}
 								onClick={() => setAsk("Inactive")}>Deactivate</button>
@@ -581,6 +609,7 @@ export default function EmployeeMaster() {
 													<>
 														{Number(e.custom_is_manager) === 1 ? <span className="k-mgr" title="Tagged as a Manager">★ Manager</span> : null}
 														{isTaggedOffice(e) ? <span className="k-office" title="Tagged as an office employee">Office</span> : null}
+														{isTaggedHeadOffice(e) ? <span className="k-office k-head-office" title="Tagged as working at the head office">Head Office</span> : null}
 													</>
 												) : null} /></td>
 											<td data-label="Employee ID" className="k-num">{on ? e.employee_number || "—" : hid}</td>
@@ -603,6 +632,9 @@ export default function EmployeeMaster() {
 														...(!tagsOffice ? [] : [isTaggedOffice(e)
 															? { label: "Remove Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-off"); } }
 															: { label: "Mark as Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("office-on"); } }]),
+														isTaggedHeadOffice(e)
+															? { label: "Remove Head Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("head-off"); } }
+															: { label: "Mark as Head Office", icon: "user", onClick: () => { setSel(new Set([e.name])); setAsk("head-on"); } },
 														"-",
 														on
 															? { label: "Deactivate", icon: "door", danger: true, onClick: () => { setSel(new Set([e.name])); setAsk("Inactive"); } }

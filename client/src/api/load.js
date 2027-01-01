@@ -59,10 +59,15 @@ export const EMP_FIELDS_TAGGED = EMP_FIELDS_WIDE.concat(["custom_is_manager"]);
    own refusal would say too. */
 export const EMP_FIELDS_LEAVE = EMP_FIELDS_TAGGED.concat(["custom_casual_leave"]);
 
-/* Tried first: the Office tag (22 December 2026). Not on a site until
+/* Tried before that: the Office tag (22 December 2026). Not on a site until
    `install_office_tag` has run there; until then the read falls to
    EMP_FIELDS_LEAVE and office staff are read off the designation alone. */
 export const EMP_FIELDS_OFFICE = EMP_FIELDS_LEAVE.concat(["custom_is_office"]);
+
+/* Tried first: the Head Office tag (1 January 2027). Not on a site until
+   `install_head_office_tag` has run there; until then the read falls to
+   EMP_FIELDS_OFFICE and nobody reads as tagged. */
+export const EMP_FIELDS_HEAD_OFFICE = EMP_FIELDS_OFFICE.concat(["custom_is_head_office"]);
 
 /* The Create Letters register — see features/onboard/CreateLetters.jsx, which
    draws Factor HR's own list of issued letters column for column.
@@ -187,7 +192,8 @@ export async function load() {
 			   needed. Asking for a field a site does not have is a 417 on the whole
 			   call, and the whole call is the dashboard — so the richer list is tried
 			   and the original one is what it falls back to. */
-			listAll("Employee", EMP_FIELDS_OFFICE)
+			listAll("Employee", EMP_FIELDS_HEAD_OFFICE)
+				.catch(() => listAll("Employee", EMP_FIELDS_OFFICE))
 				.catch(() => listAll("Employee", EMP_FIELDS_LEAVE))
 				.catch(() => listAll("Employee", EMP_FIELDS_TAGGED))
 				.catch(() => listAll("Employee", EMP_FIELDS_WIDE))

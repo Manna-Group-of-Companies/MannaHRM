@@ -236,6 +236,7 @@ fixtures = [
 					"Employee-custom_allow_remote_punch",
 					"Employee-custom_is_manager",
 					"Employee-custom_is_office",
+					"Employee-custom_is_head_office",
 					"Employee-custom_casual_leave",
 					"Employee-custom_factor_hr_id",
 					"Employee-custom_personal_section",

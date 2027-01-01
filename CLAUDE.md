@@ -554,6 +554,16 @@ existing `Attendance Log` history should be migrated is still open.
   `leavepolicy.is_office` (`isOffice` in `client/src/lib/monthlyleave.js`),
   read by the company chart and by Sunday leave (switched off). It gives no
   Casual Leave — that is its own tick.
+- **Head office people are tagged** (asked for by HR, 1 January 2027): a **Head
+  Office** tick beside Office on Create Employee, Employee Profile and the File
+  Import sheet, and Mark as Head Office / Remove Head Office on Employee Master,
+  stored as `Employee.custom_is_head_office` (`install.py`; patch
+  `install_head_office_tag`, **not on the site until it is deployed**). It says
+  who works at the head office whichever company employs them, and **no rule reads
+  it**: the Office tag alone still moves who decides corrections and leave, so
+  any login that may edit an employee may set this one. Employee Master's Filter
+  has a **Tag** group — Manager, Office, Head Office; ticking two shows people
+  with either. `client/src/lib/headoffice.js`.
 - **An Office-tagged person is regularized only by `hr@mannarubber.com`**
   (HR, 23 December 2026; `permissions.OFFICE_DECIDERS`, Administrator beside
   it). The tag alone, not the office designations. Any other login's Save on

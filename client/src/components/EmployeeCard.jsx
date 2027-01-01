@@ -1,6 +1,7 @@
 import Avatar from "@/components/Avatar";
 import { EICON } from "@/data/employees";
 import { tidyDept } from "@/lib/format";
+import { isTaggedHeadOffice } from "@/lib/headoffice";
 import { isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails } from "@/lib/scope";
 
@@ -62,6 +63,7 @@ export default function EmployeeCard({ e, onOpen, boss = null }) {
 							</span>
 						)}
 						{on && isTaggedOffice(e) && <span className="k-office" title="Tagged as an office employee">Office</span>}
+						{on && isTaggedHeadOffice(e) && <span className="k-office k-head-office" title="Tagged as working at the head office">Head Office</span>}
 						{/* Made by the bridge from a fingerprint punch, and not yet
 					    completed by HR — see lib/scope.js needsDetails. */}
 					{on && needsDetails(e) && (

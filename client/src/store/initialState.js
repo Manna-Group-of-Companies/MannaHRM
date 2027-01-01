@@ -683,6 +683,8 @@ const initial = {
 	/** The reference's Filter drawer adds two more: company and employment type. */
 	empco: [],
 	emptype: [],
+	/* The tags ticked there — Manager, Office, Head Office — by field name. */
+	emptag: [],
 	empdev: "",
 	/* Whether the master is drawing everybody or the first EMP_SHOWN of them.
 	   Here rather than in the component so that opening a person and coming

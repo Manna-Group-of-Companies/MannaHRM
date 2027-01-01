@@ -223,7 +223,7 @@ describe("the reference's Employees controls", () => {
 		await act(async () => { rowsOf(r)[0].querySelector('input[type="checkbox"]').click(); });
 		const said = [...r.container.querySelectorAll("button")].map((b) => b.textContent);
 		expect(said).toContain("★ Mark as Manager");
-		expect(said.filter((t) => /Office/.test(t))).toEqual([]);
+		expect(said.filter((t) => /^(Mark as|Remove) Office$/.test(t))).toEqual([]);
 	});
 
 	it("says the Office tag is not on the site rather than look saved, when the site has no such field", async () => {
@@ -233,6 +233,56 @@ describe("the reference's Employees controls", () => {
 		await markOffice(r);
 		expect(put).not.toHaveBeenCalled();
 		expect(r.container.textContent).toContain("The Office tag is not on the site yet");
+	});
+
+	const markHeadOffice = async (r) => {
+		const first = rowsOf(r)[0];
+		await act(async () => { first.querySelector('input[type="checkbox"]').click(); });
+		await act(async () => { [...r.container.querySelectorAll("button")].find((b) => b.textContent === "Mark as Head Office").click(); });
+		expect(document.body.textContent).toContain("as Head Office?");
+		await act(async () => { fireEvent.submit(document.querySelector(".k-modal form")); });
+		return first.dataset.emp;
+	};
+
+	it("tags the people ticked as Head Office, and leaves their Office tag alone (1 January 2027)", async () => {
+		const st = loadedState();
+		const employees = st.employees.map((e) => ({ ...e, custom_is_office: 0, custom_is_head_office: 0 }));
+		set({ ...st, employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
+		const wrote = [];
+		vi.spyOn(http, "put").mockImplementation((url, body) => { wrote.push([decodeURIComponent(url), body]); return Promise.resolve({ data: {} }); });
+		const r = await draw();
+		const emp = await markHeadOffice(r);
+		expect(wrote).toEqual([[`/api/resource/Employee/${emp}`, { custom_is_head_office: 1 }]]);
+		expect(getState().byName[emp]).toMatchObject({ custom_is_head_office: 1, custom_is_office: 0 });
+		const row = rowsOf(r).find((tr) => tr.dataset.emp === emp);
+		expect([...row.querySelectorAll(".k-office")].map((b) => b.textContent)).toEqual(["Head Office"]);
+	});
+
+	it("says the Head Office tag is not on the site rather than look saved, when the site has no such field", async () => {
+		set(loadedState());
+		const put = vi.spyOn(http, "put").mockResolvedValue({ data: {} });
+		const r = await draw();
+		await markHeadOffice(r);
+		expect(put).not.toHaveBeenCalled();
+		expect(r.container.textContent).toContain("The Head Office tag is not on the site yet");
+	});
+
+	it("narrows to everybody with a tag, and the chip names the tag", async () => {
+		const st = crowd(5);
+		const employees = st.employees.map((e, i) => ({ ...e, custom_is_head_office: i < 2 ? 1 : 0, custom_is_manager: i === 4 ? 1 : 0 }));
+		set({ ...st, employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
+		const r = await draw();
+		expect(rowsOf(r)).toHaveLength(5);
+		await act(async () => { [...r.container.querySelectorAll("button")].find((b) => b.textContent.startsWith("Filter")).click(); });
+		const box = [...document.querySelectorAll(".k-drawer .k-chk-l")].find((l) => l.textContent.startsWith("Head Office"));
+		expect(box.textContent).toBe("Head Office2");
+		await act(async () => { box.querySelector("input").click(); });
+		await act(async () => { fireEvent.submit(document.querySelector(".k-drawer form")); });
+		expect(rowsOf(r).map((tr) => tr.dataset.emp).sort()).toEqual([employees[0].name, employees[1].name]);
+		const chip = [...r.container.querySelectorAll(".k-tag")].find((c) => c.textContent === "Head Office");
+		await act(async () => { chip.querySelector("button").click(); });
+		expect(getState().emptag).toEqual([]);
+		expect(rowsOf(r)).toHaveLength(5);
 	});
 
 	it("offers no ticking and no Deactivate to a login that only reads employees", async () => {

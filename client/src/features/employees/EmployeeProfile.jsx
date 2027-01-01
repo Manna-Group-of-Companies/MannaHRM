@@ -4,6 +4,7 @@ import { getState, set, useApp } from "@/store";
 import { go } from "@/routes/router";
 import { loadEmployeeFiles, loadOnBoard } from "@/api/load";
 import { loadProfileLeave } from "@/api/profileleave";
+import { isTaggedHeadOffice } from "@/lib/headoffice";
 import { isTaggedOffice, leavePlans } from "@/lib/monthlyleave";
 import { apiCall, apiDeleteFile, apiUpload } from "@/api/client";
 import { forgetEmployeeDoc, useEmployeeDoc } from "@/features/employees/useEmployeeDoc";
@@ -1067,6 +1068,7 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 						<span className="k-mgr" title="Tagged as a Manager: offered as Reporting Manager to new people in the same company.">★ Manager</span>
 					) : null}
 					{on && isTaggedOffice(doc) ? <span className="k-office" title="Tagged as an office employee">Office</span> : null}
+					{on && isTaggedHeadOffice(doc) ? <span className="k-office k-head-office" title="Tagged as working at the head office">Head Office</span> : null}
 					<span className="proacts">
 						{/* The same edit mode the pencils open, reachable from the top —
 						    somebody who came here to change a phone number should not

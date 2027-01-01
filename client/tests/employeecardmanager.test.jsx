@@ -35,6 +35,18 @@ describe("a card on Employee Master", () => {
 		expect(render(<EmployeeCard e={person()} onOpen={() => {}} />).container.querySelector(".k-office")).toBeNull();
 	});
 
+	it("carries a Head Office tag beside the Office one, each on its own", () => {
+		const tags = (over) => {
+			const v = render(<EmployeeCard e={person(over)} onOpen={() => {}} />);
+			const said = [...v.container.querySelectorAll(".k-office")].map((b) => b.textContent);
+			v.unmount();
+			return said;
+		};
+		expect(tags({ custom_is_head_office: 1 })).toEqual(["Head Office"]);
+		expect(tags({ custom_is_office: 1, custom_is_head_office: 1 })).toEqual(["Office", "Head Office"]);
+		expect(tags({ custom_is_head_office: 0 })).toEqual([]);
+	});
+
 	it("says who the person reports to", () => {
 		const v = render(<EmployeeCard e={person({ reports_to: "E9" })} boss={{ name: "E9", employee_name: "Biju Varghese" }} onOpen={() => {}} />);
 		expect(v.container.textContent).toContain("Reports to Biju Varghese");

@@ -99,6 +99,18 @@ CUSTOM_FIELDS = {
 			"description": "An office employee, whatever their designation.",
 		},
 		{
+			# Asked for by HR (1 Jan 2027): who works at the head office, whichever
+			# company they are employed by. A label and a filter. It is not the
+			# Office tag above and decides nothing that one does — not who approves
+			# a correction or leave, and not who is an office employee.
+			"fieldname": "custom_is_head_office",
+			"label": "Head Office",
+			"fieldtype": "Check",
+			"insert_after": "custom_is_office",
+			"in_standard_filter": 1,
+			"description": "Works at the head office, whichever company employs them.",
+		},
+		{
 			# Who gets Casual Leave (25 Nov 2026, for the move off Factor HR):
 			# ticked for the 77 Factor HR gives it to, and by HR for anybody
 			# after. The site refuses Casual Leave to anybody not ticked
@@ -106,7 +118,7 @@ CUSTOM_FIELDS = {
 			"fieldname": "custom_casual_leave",
 			"label": "Casual Leave",
 			"fieldtype": "Check",
-			"insert_after": "custom_is_office",
+			"insert_after": "custom_is_head_office",
 			"in_standard_filter": 1,
 			"description": "Earns one Casual Leave a month, carried forward. Untick and the site refuses them any more Casual Leave.",
 		},

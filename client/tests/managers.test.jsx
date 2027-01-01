@@ -5,7 +5,10 @@ import { Provider } from "react-redux";
 import CreateEmployee from "@/features/employees/CreateEmployee";
 import { NEW_EMP_STEPS } from "@/data/employees";
 import { PROFILE_CHECKS } from "@/data/profile";
-import { EMP_FIELDS_OFFICE, EMP_FIELDS_TAGGED } from "@/api/load";
+import { EMP_FIELDS_HEAD_OFFICE, EMP_FIELDS_OFFICE, EMP_FIELDS_TAGGED } from "@/api/load";
+import { isOffice } from "@/lib/monthlyleave";
+import { needsOfficeApproval } from "@/lib/correctionscope";
+import { FIXED_LOCKS } from "@/lib/fieldaccess";
 import { NEW_EMP_BLANK, approverChoices, employeeDoc, managerChoices } from "@/lib/newemp";
 import { store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
@@ -55,6 +58,28 @@ describe("the Office tick", () => {
 		expect(employeeDoc({ ...NEW_EMP_BLANK().f, custom_is_office: 1 }).custom_is_office).toBe(1);
 		expect(EMP_FIELDS_OFFICE).toContain("custom_is_office");
 		expect(PROFILE_CHECKS.has("custom_is_office")).toBe(true);
+	});
+});
+
+describe("the Head Office tick", () => {
+	it("is beside Office on Create Employee, sent when ticked, and Yes / No on the profile", () => {
+		const group = NEW_EMP_STEPS.find((st) => st[0] === "org")[2].find(([, rows]) => rows.some((r) => r[0] === "custom_is_office"));
+		expect(group[1].map((r) => r[0])).toContain("custom_is_head_office");
+		expect(employeeDoc({ ...NEW_EMP_BLANK().f, custom_is_head_office: 1 }).custom_is_head_office).toBe(1);
+		expect(EMP_FIELDS_HEAD_OFFICE).toContain("custom_is_head_office");
+		expect(PROFILE_CHECKS.has("custom_is_head_office")).toBe(true);
+	});
+
+	it("is a field the older read does not ask for, so a site without it still loads", () => {
+		expect(EMP_FIELDS_OFFICE).not.toContain("custom_is_head_office");
+	});
+
+	it("makes nobody an office employee and moves nobody's approvals", () => {
+		const e = { designation: "PLANT HELPER", custom_is_head_office: 1 };
+		expect(isOffice(e)).toBe(false);
+		expect(needsOfficeApproval("clerk@manna.test", e)).toBe(false);
+		expect(needsOfficeApproval("clerk@manna.test", { ...e, custom_is_office: 1 })).toBe(true);
+		expect(FIXED_LOCKS).not.toContain("custom_is_head_office");
 	});
 });
 

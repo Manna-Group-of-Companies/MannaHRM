@@ -215,6 +215,19 @@ def test_the_office_tag_is_a_field_install_makes_and_a_patch_puts_on_the_site():
 	assert "manna_hr.patches.install_office_tag" in open(os.path.join(here, "..", "patches.txt"), encoding="utf-8").read()
 
 
+def test_the_head_office_tag_is_its_own_field_and_no_rule_reads_it():
+	# A label HR filters by (1 January 2027). The Office tag is the one that moves
+	# who approves; reading this one in a rule would move it for everybody tagged.
+	here = os.path.join(os.path.dirname(__file__), "..")
+	field = "custom_is_head_office"
+	named = {"install.py", "hooks.py", os.path.join("patches", "install_head_office_tag.py")}
+	for path in named:
+		assert field in open(os.path.join(here, path), encoding="utf-8").read(), path
+	assert "manna_hr.patches.install_head_office_tag" in open(os.path.join(here, "patches.txt"), encoding="utf-8").read()
+	for path in sorted(f for f in os.listdir(here) if f.endswith(".py") and f not in named):
+		assert field not in open(os.path.join(here, path), encoding="utf-8").read(), path
+
+
 def test_every_office_designation_is_already_in_the_form_it_is_compared_in():
 	# An entry with a stray lower-case letter or double space would never match.
 	for d in lp.OFFICE_DESIGNATIONS:

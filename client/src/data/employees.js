@@ -276,6 +276,9 @@ export const NEW_EMP_STEPS = [
 			["custom_is_manager", "Manager", "check", 0, "", 8],
 			/* HR, 22 December 2026: everybody tagged is an office employee. */
 			["custom_is_office", "Office", "check", 0, "", 8],
+			/* HR, 1 January 2027: works at the head office, whichever company
+			   employs them. Separate from Office, and decides nothing. */
+			["custom_is_head_office", "Head Office", "check", 0, "", 8],
 		]],
 		["How their attendance is judged", [
 			["default_shift", "Default Shift", "select", 0, "shift",   8],
