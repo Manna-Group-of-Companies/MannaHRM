@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/store";
 import { loadSetup } from "@/api/salarysetup";
 import { periodOf } from "@/lib/payroll";
-import { needsStructure } from "@/lib/salarysetup";
+import { currentSalaries, needsStructure } from "@/lib/salarysetup";
+import { todayIso } from "@/lib/format";
 import { lastMonth } from "@/lib/payrollrun";
 import { payRows } from "@/features/payroll/shared";
 import SalaryUpload from "@/features/payroll/SalaryUpload";
@@ -55,7 +56,7 @@ export default function SalarySetup() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[data.assignments, s.employees, company, end],
 	);
-	const assigned = (data.assignments || []).slice().sort((a, b) => String(a.employee_name).localeCompare(String(b.employee_name)));
+	const assigned = currentSalaries(data.assignments, todayIso());
 	const reading = data.structures === undefined;
 
 	const open = (id, dflt) => (folded[id] === undefined ? dflt : !folded[id]);
@@ -93,7 +94,7 @@ export default function SalarySetup() {
 							<tbody>
 								{assigned.map((a) => (
 									<tr key={a.name}>
-										<td>{a.employee_name || a.employee}</td><td>{a.salary_structure}</td><td>{a.from_date}</td><td className="num">{rs(a.base)}</td>
+										<td>{a.employee_name || a.employee}</td><td>{a.salary_structure}</td><td>{a.from_date}</td><td className="num">{rs(a.base)}{a.next && <small className="block muted">{rs(a.next.base)} from {a.next.from_date}</small>}</td>
 									</tr>
 								))}
 							</tbody>

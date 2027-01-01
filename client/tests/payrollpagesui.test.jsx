@@ -248,6 +248,18 @@ describe("Salary Setup", () => {
 		});
 	});
 
+	it("shows a person once, on the salary in force, however many they have had", async () => {
+		const row = (name, employee, employee_name, from_date, base) => ({ name, employee, employee_name, salary_structure: "S", from_date, base, docstatus: 1 });
+		site["Salary Structure Assignment"] = [
+			row("A3", "HR-EMP-00001", "Anand Raghavan", "2099-01-01", 25000), row("A1", "HR-EMP-00001", "Anand Raghavan", "2025-01-01", 21000),
+			row("A2", "HR-EMP-00001", "Anand Raghavan", "2025-06-01", 17100), row("B1", "HR-EMP-00002", "Priya", "2099-01-01", 30000),
+		];
+		const v = await draw(SalarySetup);
+		await click(v.container.querySelector("[aria-label='Open Already set up — 2']"));
+		const rows = [...v.container.querySelectorAll("table[aria-label='People with a salary structure'] tbody tr")].map((r) => r.textContent);
+		expect(rows).toEqual(["Anand RaghavanS2025-06-01₹17,100₹25,000 from 2099-01-01", "PriyaS2099-01-01₹30,000"]);
+	});
+
 	it("shows who already has one", async () => {
 		site["Salary Structure Assignment"] = [{ name: "SSA-1", employee: "HR-EMP-00001", employee_name: "Anand Raghavan", salary_structure: "S", from_date: "2026-01-01", base: 20000, docstatus: 1 }];
 		const v = await draw(SalarySetup);

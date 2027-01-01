@@ -106,6 +106,22 @@ export const needsStructure = (people, assignments, end, company) =>
 	withoutStructure((people || []).filter((p) => !company || p.company === company), assignments, end)
 		.filter((p) => !p.date_of_joining || p.date_of_joining <= end);
 
+/** One row a person for Already set up: the salary in force on `day`, by name.
+    A changed salary leaves the old assignment on the site, since it pays the
+    months before, and both listed read as a duplicate (HR, 1 January 2027).
+    One that starts later is in `next`, or is the row itself for somebody with
+    none in force yet. */
+export function currentSalaries(assignments, day) {
+	const by = new Map();
+	for (const a of assignments || []) by.set(a.employee, [...(by.get(a.employee) || []), a]);
+	return [...by.values()].map((rows) => {
+		const sorted = rows.slice().sort((a, b) => String(a.from_date).localeCompare(String(b.from_date)));
+		const now = sorted.filter((a) => String(a.from_date).slice(0, 10) <= day).pop();
+		const later = sorted.find((a) => String(a.from_date).slice(0, 10) > day) || null;
+		return now ? { ...now, next: later } : { ...later, next: null };
+	}).sort((a, b) => String(a.employee_name || a.employee).localeCompare(String(b.employee_name || b.employee)));
+}
+
 /** What is wrong with an assignment, or "". `rows` is `[{employee, base}]`. */
 export function checkAssign({ structure, from, rows }) {
 	if (!structure) return "Choose the salary structure.";
