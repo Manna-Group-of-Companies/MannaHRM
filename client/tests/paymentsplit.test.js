@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { bankShareOf } from "@/lib/register";
-import { registerWorkbook } from "@/lib/registerxlsx";
-import { activeOnly, assignedOnly, designCompanies, payrollDesignParts, paysCash, withActualSalary, withLabourPreview } from "@/lib/payrolldesign";
+import { registerBook, registerWorkbook } from "@/lib/registerxlsx";
+import { activeOnly, designCompanies, payrollDesignParts, paysCash, withActualSalary, withAttendanceOnly, withLabourPreview } from "@/lib/payrolldesign";
 
 /* ---------------------------------------------------------------------------
    How a person's net pay is handed over — part to their bank account, the rest
@@ -264,7 +264,7 @@ describe("the actual salary on the 5-tab", () => {
 });
 
 describe("who the 5-tab carries", () => {
-	it("is only the people with a salary structure assigned by the month's end", () => {
+	it("is everybody, with pay only for a salary structure assigned by the month's end", () => {
 		const rows = [{ employee: "AMAL" }, { employee: "PAUL" }, { employee: "NOSALARY" }, { employee: "LATER" }];
 		const assignments = [
 			{ employee: "AMAL", from_date: "2026-09-01", docstatus: 1 },
@@ -272,9 +272,53 @@ describe("who the 5-tab carries", () => {
 			{ employee: "LATER", from_date: "2026-10-01", docstatus: 1 },
 			{ employee: "NOSALARY", from_date: "2026-09-01", docstatus: 2 },
 		];
-		const { rows: kept, out } = assignedOnly(rows, assignments, "2026-09-30");
-		expect(kept.map((r) => r.employee)).toEqual(["AMAL", "PAUL"]);
-		expect(out).toBe(2);
+		const all = withAttendanceOnly(rows, [], assignments, "2026-09-30");
+		expect(all.map((r) => [r.srl, r.employee, Boolean(r.attendanceOnly)])).toEqual([
+			[1, "AMAL", false], [2, "LATER", true], [3, "NOSALARY", true], [4, "PAUL", false],
+		]);
+	});
+
+	it("adds whoever has no slip in a month with slips, by attendance and never with a pay no slip carries", () => {
+		const ssa = [{ employee: "A", from_date: "2026-09-01", docstatus: 1 }, { employee: "B", from_date: "2026-09-01", docstatus: 1 }];
+		const all = withAttendanceOnly([slip("A", 15000, { employee: "A" })], [{ employee: "A", code: "A", kind: "Salary" }, { employee: "B", code: "B", kind: "Salary", base: 9000, days }], ssa, "2026-09-30");
+		expect(all.map((r) => [r.code, Boolean(r.attendanceOnly), r.kind])).toEqual([["A", false, undefined], ["B", true, undefined]]);
+		const parts = payrollDesignParts([{ company: "Manna Treads", abbr: "MT", rows: all }]);
+		expect(parts[0].preview).toBe(false);
+	});
+
+	it("puts somebody with no structure on the salary tab and on neither tab that pays cash", () => {
+		for (const preview of [true, false]) {
+			const rows = [{ employee: "N", code: "N", days, salaryMode: "Cash", actualSalary: 20000, attendanceOnly: true }];
+			const parts = payrollDesignParts([{ company: "Manna Rubber Products Pvt.Ltd", preview, rows }]);
+			expect(parts.filter((p) => p.rows.length).map((p) => p.sheet)).toEqual(["MRPPL Salary-1"]);
+		}
+	});
+
+	it("writes their attendance and leaves every pay cell empty, while the next person's pay is worked out", async () => {
+		const had = { srl: 1, code: "P", name: "Paid", days, kind: "Salary", base: 17100, pfMember: true, esiMember: true, clBrought: 0, clEarned: 0, otPerDay: 8 };
+		const none = { ...had, srl: 2, code: "N", name: "None yet", base: "", kind: undefined, attendanceOnly: true };
+		const wb = await registerBook([{ sheet: "S", company: "C", preview: true, rows: [had, none] }], { ym: "2026-09" });
+		const ws = wb.getWorksheet("S");
+		const heads = new Map();
+		ws.getRow(4).eachCell((c, i) => { if (c.value && !heads.has(String(c.value))) heads.set(String(c.value), i); });
+		const from = heads.get("ATTENDANCE DETAILS"), pay = heads.get("OT & BATA DATA");
+		const filled = (r, a, b) => { let k = 0; for (let i = a; i < b; i++) if (ws.getCell(r, i).value !== null && ws.getCell(r, i).value !== undefined) k++; return k; };
+		for (let i = from; i < pay; i++) expect(ws.getCell(7, i).value?.result).toBe(ws.getCell(6, i).value?.result);
+		expect(filled(7, from, pay)).toBe(pay - from);
+		expect(filled(7, pay, ws.columnCount + 1)).toBe(0);
+		expect(filled(6, pay, ws.columnCount + 1)).toBeGreaterThan(20);
+		/* The totals are the paid person's alone, and a number. */
+		const net = [...Array(ws.columnCount)].map((_, i) => i + 1).filter((i) => i >= pay && ws.getCell(8, i).value?.formula);
+		expect(net.length).toBeGreaterThan(10);
+		const num = (c) => Number((c.value !== null && typeof c.value === "object" ? c.value.result : c.value) ?? 0);
+		for (const i of net) expect(num(ws.getCell(8, i))).toBeCloseTo(num(ws.getCell(6, i)), 2);
+		expect(net.some((i) => num(ws.getCell(8, i)) > 15000)).toBe(true);
+	});
+
+	it("does not call a register of submitted slips a draft because of them", async () => {
+		const rows = [slip("A", 15000), { srl: 2, code: "N", name: "None yet", days, attendanceOnly: true }];
+		const wb = await registerBook([{ sheet: "S", company: "C", rows }], { ym: "2026-09" });
+		expect(String(wb.getWorksheet("S").getCell("B1").value)).not.toMatch(/DRAFT|PREVIEW/);
 	});
 });
 
@@ -293,7 +337,7 @@ describe("BMS's workers (HR, 29 October 2026)", () => {
 
 	it("are kept for their attendance with no salary structure, since they are paid in cash by hand", () => {
 		const rows = [{ employee: "E1", code: "HPT-103(BMS)" }, { employee: "E2", code: "MRP-001" }];
-		expect(assignedOnly(rows, [], "2026-09-30")).toEqual({ rows: [rows[0]], out: 1 });
+		expect(withAttendanceOnly(rows, [], [], "2026-09-30").map((r) => [r.code, Boolean(r.attendanceOnly)])).toEqual([["HPT-103(BMS)", false], ["MRP-001", true]]);
 	});
 });
 

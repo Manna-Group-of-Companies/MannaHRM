@@ -265,7 +265,7 @@ describe("step 4 — the sheet", () => {
 	const slips = () => {
 		site.entries = [{ name: "HR-PRUN-1", docstatus: 1, company: "Manna Rubber", creation: "2026-09-01" }];
 		site.slips = [{ name: "SAL-1", employee: "HR-EMP-00001", employee_name: "Anand Raghavan", docstatus: 1, gross_pay: 13000, total_deduction: 2500, net_pay: 10500, payment_days: 30 }];
-		/* The 5-tab carries only people with a salary assigned (14 Oct 2026). */
+		/* The 5-tab carries pay only for people with a salary assigned. */
 		site.ssa = ["HR-EMP-00001", "HR-EMP-00002"].map((employee, i) => ({
 			name: `SSA-${i + 1}`, employee, salary_structure: "Staff", from_date: "2026-01-01", base: 13000, company: "Manna Rubber", docstatus: 1,
 		}));
@@ -364,7 +364,7 @@ describe("step 4 — the sheet", () => {
 		expect(calls).toEqual([]);
 	});
 
-	it("leaves somebody with no salary structure assigned out of the 5-tab Excel, and says so", async () => {
+	it("puts somebody with no salary structure assigned in the 5-tab Excel by attendance alone", async () => {
 		slips();
 		site.ssa = site.ssa.filter((a) => a.employee !== "HR-EMP-00001");
 		site.employees = [{ name: "HR-EMP-00001", employee_name: "Anand Raghavan", employee_number: "MR001", status: "Active" }];
@@ -374,7 +374,8 @@ describe("step 4 — the sheet", () => {
 		await click(button(v, "Download"));
 		await made1();
 		await act(async () => {});
-		expect(made[0].parts.flatMap((p) => p.rows.map((r) => r.code))).not.toContain("MR001");
+		const on = made[0].parts.flatMap((p) => p.rows.filter((r) => r.code === "MR001").map((r) => [p.sheet, r.attendanceOnly]));
+		expect(on).toEqual([["MR Salary-1", true]]);
 		expect(v.container.textContent).toContain(`5-tab Excel for ${periodLabel(YM)} downloaded.`);
 		expect(v.container.textContent).not.toContain("not in the file");
 	});

@@ -15,7 +15,7 @@ import { loadActualSalaries, loadPreviewReads, loadRegisterReads } from "@/api/r
 import { registerChecks, registerRows } from "@/lib/register";
 import { previewRows, previewSummary } from "@/lib/registerpreview";
 import { registerBookXlsx, registerDesignBookXlsx, registerXlsx } from "@/lib/registerxlsx";
-import { activeOnly, assignedOnly, bmsRow, designCompanies, isMrppl, payrollDesignParts, withActualSalary, withLabourPreview } from "@/lib/payrolldesign";
+import { activeOnly, bmsRow, designCompanies, isMrppl, payrollDesignParts, withActualSalary, withAttendanceOnly, withLabourPreview } from "@/lib/payrolldesign";
 import { EPF_METHODS, companyMethod, methodOf } from "@/lib/salaryupload";
 
 /** What goes to the bank on Diff Cash for anybody without a share of their own. */
@@ -361,7 +361,6 @@ export default function PayrollRun() {
 		const named = epf.label.split(" — ")[0];
 		const differs = [];
 		let fromPunches = 0;
-		let noSalary = 0;
 		/* No box for it on the page: everybody's limit is the same, and the file
 		   carries it in one cell at the top of Diff Cash for HR to change there. */
 		const cap = DIFF_CASH_CAP;
@@ -379,6 +378,7 @@ export default function PayrollRun() {
 				if (methodOf(own) && own !== epfKey) differs.push(`${c.name}'s salary structures use ${methodOf(own).label.split(" — ")[0]}`);
 				const live = (data.slips || []).filter((x) => Number(x.docstatus) < 2);
 				let rows;
+				let everybody = [];
 				let preview = false;
 				if (live.length) {
 					const names = new Set(live.map((x) => x.name));
@@ -395,12 +395,13 @@ export default function PayrollRun() {
 					});
 					/* Labour supply has no slips: its tab is its attendance. */
 					const pre = await loadPreviewReads(c.name, ym, start, end);
-					rows = withLabourPreview(rows, previewRows({
+					everybody = previewRows({
 						ym, company: c.name, people: pre.people, attendance: pre.attendance,
 						attendanceRead: pre.attendanceRead, calendar: pre.calendar,
 						assignments: data.assignments || [], overtime: pre.overtime, shifts: pre.shifts,
 						ledger: pre.ledger, extras: pre.extras, loans: pre.loans, loanComponents: pre.loanComponents,
-					}).rows);
+					}).rows;
+					rows = withLabourPreview(rows, everybody);
 				} else {
 					const reads = await loadPreviewReads(c.name, ym, start, end);
 					fromPunches += reads.punchDays || 0;
@@ -415,9 +416,8 @@ export default function PayrollRun() {
 				const companyInfo = await loadCompanyInfo(c.name).catch(() => null);
 				const title = (companyInfo && companyInfo.name) || c.name;
 				const actuals = await loadActualSalaries(c.name);
-				const assigned = assignedOnly(rows, data.assignments, end);
-				noSalary += assigned.out;
-				registers.push({ company: c.name, title, abbr: c.abbr, preview, rows: withActualSalary(assigned.rows, actuals, end).map((r) => ({ ...r, company: title })) });
+				const all = withAttendanceOnly(rows, everybody, data.assignments, end);
+				registers.push({ company: c.name, title, abbr: c.abbr, preview, rows: withActualSalary(all, actuals, end).map((r) => ({ ...r, company: title })) });
 			}
 			/* BMS's workers are on several companies' books — MRP-251 (BMS) on
 			   Manna Rubber, HPT-103(BMS) on Manna Treads — and are one Labour

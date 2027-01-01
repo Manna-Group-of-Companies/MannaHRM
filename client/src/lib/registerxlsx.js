@@ -170,7 +170,7 @@ export function addRegisterSheet(wb, rows, opts) {
 	const title = `${monthWords(ym)} - ${company} - (FORM NO.25) - MUSTER ROLL`;
 	/* A register built on draft slips, or on no slips at all, says so at the top,
 	   where it cannot be missed. */
-	const draft = rows.some((r) => r.state !== "Submitted");
+	const draft = rows.some((r) => !r.attendanceOnly && r.state !== "Submitted");
 	const mark = preview ? " - PREVIEW, NOT FROM SALARY SLIPS" : draft ? " - DRAFT SLIPS INCLUDED, NOT FINAL" : "";
 	ws.getCell("B1").value = `Employee Salary / Wages Register-${monthWords(ym)}${mark}`;
 	ws.getCell("B2").value = "Company(s)";
@@ -265,6 +265,27 @@ export function addRegisterSheet(wb, rows, opts) {
 	const legendRow = (i) => legendTop + 5 + i;
 	const SNDY = `$B$${legendRow(3)}`;
 	const HOL = `$B$${legendRow(4)}`;
+
+	/* The attendance block for somebody with no salary structure, by the
+	   preview's own rule for a salaried month. */
+	const attendanceBlock = (p, r, put, calc, range) => {
+		const c = (id) => `${L(id)}${r}`;
+		const D = `${firstDay}$4`;
+		const a = attendanceOf(p, days);
+		const eligible = a.leave >= a.available ? round2(days - a.leave + a.available) : days;
+		calc("AL", `SUM(${range})`, a.worked);
+		calc("AM", `COUNTIF(${range},${SNDY})`, a.sundays);
+		calc("AN", `COUNTIF(${range},${HOL})`, a.holidays);
+		calc("AO", `(${D})-${c("AL")}-${c("AM")}-${c("AN")}`, a.leave);
+		if (p.clBrought !== "" && p.clBrought !== undefined) {
+			put("AP", p.clBrought);
+			put("AQ", p.clEarned);
+			calc("AR", `${c("AP")}+${c("AQ")}`, a.available);
+			calc("AS", `${c("AR")}-${c("AO")}`, a.balance);
+		}
+		calc("AT", `IF(${c("AO")}>=${c("AR")},(${D})-${c("AO")}+${c("AR")},(${D}))`, eligible);
+		calc("AU", `(${D})-${c("AT")}`, round2(days - eligible));
+	};
 
 	/* The preview's computed cells: the sheet's own formula in each, on every row
 	   rather than only on the rows the sheet happened to fill. Where the sheet
@@ -454,6 +475,13 @@ export function addRegisterSheet(wb, rows, opts) {
 		});
 
 		const range = `${firstDay}${r}:${lastDay}${r}`;
+		/* No salary structure yet: the attendance block and nothing after it.
+		   Every pay cell is empty rather than 0 — a 0 reads as somebody paid
+		   nothing. */
+		if (p.attendanceOnly) {
+			attendanceBlock(p, r, put, calc, range);
+			return;
+		}
 		if (preview) {
 			previewRow(p, r, put, calc, range);
 			writePaymentSplit(r);

@@ -69,19 +69,32 @@ export function paysCash(r) {
 	return true;
 }
 
-/** Only the people with a salary structure assigned for the month (HR, 14
-    October 2026): a submitted Salary Structure Assignment from on or before
-    the month's last day. `assignments` is what api/payroll.js reads — those
-    already, so the date is checked again only to be safe.
-    @returns {{rows: object[], out: number}} */
-export function assignedOnly(rows, assignments, end) {
+/** Everybody on the month's register, with pay only where a salary structure
+    gives one (HR, 1 January 2027): somebody with no submitted Salary Structure
+    Assignment from on or before the month's last day is `attendanceOnly`, and
+    the sheet shows their attendance and no money. From 14 October 2026 they
+    were left out of the file, so a company still being given its salaries
+    downloaded three people.
+
+    `preview` is previewRows' rows. In a month with slips it is where somebody
+    with no slip comes from, and they are attendance only whether or not they
+    have a structure: that month's figures are the slips', and a pay worked out
+    beside them would be one no slip carries. */
+export function withAttendanceOnly(rows, preview, assignments, end) {
 	const has = new Set((assignments || [])
 		.filter((a) => Number(a.docstatus ?? 1) === 1 && (!end || String(a.from_date) <= String(end)))
 		.map((a) => a.employee));
+	/* `kind` is what marks a row, and the sheet it is on, as the preview's sums. */
+	const bare = (r) => ({ ...r, kind: undefined, attendanceOnly: true });
+	const on = new Set((rows || []).map((r) => r.employee));
+	const codeOf = (r) => String(r.code || r.employee || "");
 	/* Labour supply is paid in cash by hand, not from a salary structure, so
-	   it is kept for its attendance whether or not it has one. */
-	const kept = (rows || []).filter((r) => has.has(r.employee) || labourRow(r));
-	return { rows: kept, out: (rows || []).length - kept.length };
+	   its rows are left as they are. */
+	return [
+		...(rows || []).map((r) => (has.has(r.employee) || labourRow(r) ? r : bare(r))),
+		...(preview || []).filter((r) => !on.has(r.employee)).map(bare),
+	].sort((a, b) => codeOf(a).localeCompare(codeOf(b), "en", { numeric: true }))
+		.map((r, i) => ({ ...r, srl: i + 1 }));
 }
 
 /** A month with slips, with its labour supply off the attendance instead
@@ -118,12 +131,15 @@ const shortOf = (p) => String(p.abbr || "").trim()
 function payTabs(rows, { prefix, company, bankCap, allPreview }) {
 	/* Cash-1 is everybody whose own structure pays them some cash, with their
 	   take-home cash worked out per person on the sheet (registerxlsx `cashTab`). */
-	const cash = rows.filter(paysCash);
-	const salary = rows.filter((r) => text(r.salaryMode) !== "cash");
+	/* The two cash tabs hand pay over, so somebody with none yet is on Salary-1
+	   alone, whatever their record says about cash. */
+	const paid = rows.filter((r) => !r.attendanceOnly);
+	const cash = paid.filter(paysCash);
+	const salary = rows.filter((r) => r.attendanceOnly || text(r.salaryMode) !== "cash");
 	/* Somebody whose record splits their pay (half by bank, say) is on the split
 	   tab whatever their net, as well as anybody the limit splits. */
 	const ownSplit = (r) => Number(r.bankPercent) > 0 || Number(r.bankAmount) > 0 || Number(r.cashPay) > 0 || Number(r.actualSalary) > 0;
-	const diffCash = rows.filter((r) => r._preview || ownSplit(r) || money(r.net) > bankCap);
+	const diffCash = paid.filter((r) => r._preview || ownSplit(r) || money(r.net) > bankCap);
 	return [
 		{ sheet: `${prefix} Salary-1`, company, rows: salary, preview: allPreview(salary) },
 		{ sheet: `${prefix} Cash-1`, company, rows: cash, preview: allPreview(cash), paymentSplit: true, cashTab: true, bankCap },

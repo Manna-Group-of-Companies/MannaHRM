@@ -466,9 +466,11 @@ existing `Attendance Log` history should be migrated is still open.
   the person's latest `Employee Actual Salary` by the month's end
   (`withActualSalary`); where there is one, **Net Payable After Round up on
   Diff Cash (only) is that actual salary** — no separate column — (cut for days not worked), the payroll net is Paid by Bank, and
-  cash is the rest — bank and cash add up to the actual salary. **The 5-tab carries only
-  people with a salary structure assigned** by the month's end
-  (`assignedOnly`), and says how many it left out. **Somebody who already has a salary
+  cash is the rest — bank and cash add up to the actual salary. **The 5-tab carries everybody
+  Active, and pay only for people with a salary structure assigned** by the
+  month's end (HR, 1 January 2027; they were left out before): the rest are on
+  Salary-1 with their attendance and no money, and on neither cash tab
+  (`withAttendanceOnly`). **Somebody who already has a salary
   is changed from the date on the page** (HR, 1 January 2027; until then the
   upload left them alone and sent HR to Increments, which is hidden): a new
   assignment from that date, the old one paying the months before, saved only
