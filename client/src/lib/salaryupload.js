@@ -115,8 +115,15 @@ const HEADS = [
 	["esi", (c) => /\besic?\b|state insurance/.test(c) && !/\bno\b|no\.|number|\bip\b|wage/.test(c)],
 	["insurance", (c) => /insurance|mediclaim/.test(c) && !/state insurance|\bno\b|no\.|number|policy/.test(c)],
 	["name", (c) => /name/.test(c)],
-	["salary", (c) => /actual|salary|gross|monthly|base|wages?\b|pay/.test(c) && !/net|bank|cash|\bpf\b|\besic?\b/.test(c)],
+	["salary", (c) => /actual|salary|gross|monthly|base|wages?\b|pay/.test(c) && !/net|bank|cash|\bpf\b|\besic?\b|\bdays?\b/.test(c)],
 ];
+
+/** The payroll Excel (the 5-tab) rather than the list to fill in. It names
+    everybody and has "salary" in a dozen headings, the first of them "No. of
+    Days Eligible for Salary" — read as the salary, that is ₹31 a month, and only
+    the "Yes" under EPF Membership stopped it (1 January 2027). */
+export const isPayrollWorkbook = (table) => table.slice(0, 15).some((row) => (row || []).some(
+	(c) => /wages? register|^epf member ?ship$|days eligible for salary/.test(norm(plain(c)))));
 
 /** Where the columns are: the first of the top rows with a code and a salary. */
 export function findUploadColumns(table) {
@@ -357,6 +364,7 @@ export function planUpload(table, ctx) {
 	const method = ctx.method || fixed || "full";
 	if (!methodOf(method)) return { ok: false, error: `"${method}" is not an EPF calculation.` };
 	if (fixed && fixed !== method) return { ok: false, error: `${company} already works EPF out by ${methodOf(fixed).label.split(" — ")[0]}. A company keeps one calculation throughout.` };
+	if (isPayrollWorkbook(table)) return { ok: false, error: "This is the payroll Excel for a month, not the salary list. Press Download the list to fill in, type the salaries in that file and upload it." };
 	const cols = findUploadColumns(table);
 	if (!cols) return { ok: false, error: "The sheet needs a heading for the employee code and one for the actual salary." };
 	if (cols.at.pf === undefined || cols.at.esi === undefined) {

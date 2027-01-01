@@ -60,6 +60,17 @@ describe("reading the sheet", () => {
 		expect(p.error).toContain("PF % column and an ESI % column");
 	});
 
+	it("refuses the month's payroll Excel, whose days worked would read as the salary", () => {
+		const r = planUpload([
+			["", "Employee Salary / Wages Register"],
+			["Srl#", "Employee Code", "Employee Name", "No. of Days Eligible for Salary/Wage", "EPF Membership", "ESI Member ship"],
+			[1, "MR001", "Anand", 31, "Yes", "Yes"],
+		], { company: CO, people: PEOPLE });
+		expect(r.ok).toBe(false);
+		expect(r.error).toContain("not the salary list");
+		expect(findUploadColumns([["Emp Code", "Salary Days", "Actual Salary"]]).heads.salary).toBe("Actual Salary");
+	});
+
 	it("needs a company, since a structure belongs to one", () => {
 		expect(plan([], { company: "" }).error).toContain("Pick a company");
 	});
