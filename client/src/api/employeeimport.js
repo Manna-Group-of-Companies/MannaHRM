@@ -13,17 +13,36 @@ import {
    signed-in person's own roles, with the site's validation behind each.
    --------------------------------------------------------------------------- */
 
-/** Everybody, with every importable field — the list the page loads holds
-    only some, and comparing against a field it never read would call every
-    filled cell a change. A site missing one of our custom fields refuses the
-    whole read, so it falls back to the standard ones. */
-export async function loadFullEmployees() {
-	try {
-		return await listAll("Employee", IMPORT_READ, null, 500);
-	} catch {
-		return listAll("Employee", IMPORT_READ.filter((f) => !f.startsWith("custom_")), null, 500);
+/* Frappe refuses the whole read for one field it does not have, and names that
+   field and no other. The exact sentence, because "status code 500" would
+   otherwise read as a site with no `status`. */
+const LACKS = /not permitted in query:\s*`?([a-z0-9_]+)/i;
+
+/** People with every importable field the site has, and which it has not.
+
+    **Only the field it names is dropped.** Until 2 January 2027 one missing
+    field dropped every custom one: the Head Office tag went out with the
+    dashboard before the site had it, and ten people saved correctly were
+    reported as holding no Aadhaar, PAN or father's name.
+    @returns {Promise<{rows: object[], missing: Set<string>}>} */
+async function readEmployees(filters = null) {
+	const missing = new Set();
+	for (;;) {
+		try {
+			const rows = await listAll("Employee", IMPORT_READ.filter((f) => !missing.has(f)), filters, 500);
+			return { rows, missing };
+		} catch (e) {
+			const field = LACKS.exec(String(e?.message || ""))?.[1];
+			if (!IMPORT_READ.includes(field) || missing.has(field)) throw e;
+			missing.add(field);
+		}
 	}
 }
+
+/** Everybody, with every importable field — the list the page loads holds
+    only some, and comparing against a field it never read would call every
+    filled cell a change. */
+export const loadFullEmployees = async () => (await readEmployees()).rows;
 
 /** Download the sheet: headers only, or everybody in `people` to correct. */
 export async function downloadSheet(people, everybody, company) {
@@ -55,9 +74,9 @@ export async function readSheet(file, s, access) {
 	const { map, unknown } = mapHeaders(Object.keys(rows[0]));
 	const bad = sheetProblem(map);
 	if (bad) throw new Error(bad);
-	const full = await loadFullEmployees().catch(() => null);
-	const employees = full || s.employees;
-	return { unknown, lines: planImport(rows, map, { ...s, employees }, access) };
+	const full = await readEmployees().catch(() => null);
+	const employees = full?.rows || s.employees;
+	return { unknown, lines: planImport(rows, map, { ...s, employees }, { ...access, missing: full?.missing }) };
 }
 
 /** Write every new and changed row, one at a time and each on its own.
@@ -91,13 +110,7 @@ export async function verifySaved(done) {
 	const out = new Map();
 	if (!done.length) return out;
 	const codes = done.map((l) => String(l.code));
-	let rows = [];
-	try {
-		rows = await listAll("Employee", IMPORT_READ, [["employee_number", "in", codes]], 500);
-	} catch {
-		rows = await listAll("Employee", IMPORT_READ.filter((f) => !f.startsWith("custom_")),
-			[["employee_number", "in", codes]], 500).catch(() => []);
-	}
+	const { rows } = await readEmployees([["employee_number", "in", codes]]).catch(() => ({ rows: [] }));
 	const byCode = new Map(rows.map((r) => [String(r.employee_number).trim().toUpperCase(), r]));
 	for (const l of done) out.set(l.row, verifyRow(l, byCode.get(String(l.code).trim().toUpperCase()) || null));
 	return out;

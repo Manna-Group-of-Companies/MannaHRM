@@ -125,7 +125,8 @@ const NO = new Set(["0", "no", "n", "false", ""]);
  * @param {object[]} rows  the sheet, header-keyed
  * @param {object} map  mapHeaders' `map`
  * @param {object} s  the store: employees, companies, departments, designations, shiftTypes, holidayLists, workLocations
- * @param {{locked: Set<string>, lockedNew: Set<string>}} [access]  what Settings → Security keeps this login from setting
+ * @param {{locked: Set<string>, lockedNew: Set<string>, missing: Set<string>}} [access]  what Settings → Security keeps
+ *   this login from setting, and the fields the site does not have: it drops one without a word, so the row says it
  * @returns {object[]} `{row, code, employee, name, status: "new"|"update"|"same"|"problem", patch, why, notes}`
  */
 export function planImport(rows, map, s, access = {}) {
@@ -157,6 +158,10 @@ export function planImport(rows, map, s, access = {}) {
 			if (!h) continue;
 			const raw = r[h];
 			if (raw == null || String(raw).trim() === "") continue;
+			if (access.missing?.has(f.field)) {
+				line.notes.push(`${f.label} left out — the site does not have this field yet`);
+				continue;
+			}
 			let v;
 			if (f.type === "date") {
 				v = cellDate(raw);

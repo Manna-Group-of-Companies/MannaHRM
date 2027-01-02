@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
 
 import { IMPORT_COLUMNS, IMPORT_FIELDS, mapHeaders, planImport, sheetProblem, sheetRow, tally, verifyRow } from "@/lib/employeeimport";
@@ -140,16 +140,32 @@ describe("the download", () => {
 /* --------------------------------------------------------------- the writes */
 
 const calls = [];
+/* What the stub site holds and lacks. Like Frappe, it names one missing field
+   at a time and refuses the whole read for it. */
+const stub = { people: SITE.employees, lacks: [], down: false };
 vi.mock("@/api/client", async (importOriginal) => ({
 	...(await importOriginal()),
-	listAll: () => Promise.resolve(SITE.employees),
+	listAll: (label, fields) => {
+		if (stub.down) return Promise.reject(new Error("Request failed with status code 500"));
+		const field = stub.lacks.find((f) => fields.includes(f));
+		if (field) return Promise.reject(new Error(`Field not permitted in query: ${field}`));
+		return Promise.resolve(stub.people.map((e) => Object.fromEntries(Object.entries(e).filter(([k]) => fields.includes(k)))));
+	},
 	apiCreate: (label, doc) => { calls.push(["create", label, doc.employee_number]); return Promise.resolve({ name: "HR-EMP-00999" }); },
 	apiWrite: (label, name, patch) => {
 		calls.push(["write", label, name, patch]);
 		return Promise.resolve(name === "HR-EMP-00125" ? { ok: false, error: "Not permitted" } : { ok: true });
 	},
 }));
-const { applyImport, readSheet, verifySaved } = await import("@/api/employeeimport");
+const { applyImport, loadFullEmployees, readSheet, verifySaved } = await import("@/api/employeeimport");
+
+const sheetFile = async (...rows) => {
+	const wb = new ExcelJS.Workbook();
+	const ws = wb.addWorksheet("Employees");
+	for (const r of rows) ws.addRow(r);
+	const buf = await wb.xlsx.writeBuffer();
+	return { name: "new.xlsx", arrayBuffer: async () => buf };
+};
 
 describe("uploading and applying", () => {
 	beforeEach(() => { calls.length = 0; });
@@ -180,5 +196,38 @@ describe("uploading and applying", () => {
 		const checked = await verifySaved([l]);
 		// The stub site still says Production Manager: the change did not stick.
 		expect(checked.get(2)).toMatchObject({ way: "differs", employee: "HR-EMP-00067" });
+	});
+});
+
+describe("a site that does not have one of the fields yet", () => {
+	const SAJI = { ...SITE.employees[0], custom_aadhaar_number: "123412341234", custom_father_name: "MATHAI" };
+	beforeEach(() => Object.assign(stub, { people: [SAJI], lacks: ["custom_is_office", "custom_is_head_office"], down: false }));
+	afterEach(() => Object.assign(stub, { people: SITE.employees, lacks: [], down: false }));
+
+	it("leaves_out_only_those_fields_and_still_reads_the_other_custom_ones", async () => {
+		expect((await loadFullEmployees())[0]).toMatchObject({ custom_aadhaar_number: "123412341234", custom_father_name: "MATHAI" });
+	});
+
+	it("does_not_call_a_person_saved_correctly_different_from_the_sheet", async () => {
+		const line = { row: 2, code: "MRP-004", status: "new", patch: { custom_aadhaar_number: "123412341234", custom_father_name: "MATHAI" } };
+		expect((await verifySaved([line])).get(2)).toEqual({ way: "added", employee: "HR-EMP-00067" });
+	});
+
+	it("still_names_a_custom_field_that_really_did_not_save", async () => {
+		const line = { row: 2, code: "MRP-004", status: "update", patch: { custom_father_name: "THOMAS" } };
+		expect((await verifySaved([line])).get(2)).toMatchObject({ way: "differs", differs: [{ sent: "THOMAS", got: "MATHAI" }] });
+	});
+
+	it("says_on_the_row_that_its_cell_was_left_out_instead_of_sending_it_to_be_dropped", async () => {
+		const file = await sheetFile(["Emp Code", "Father's Name", "Head Office"], ["MRP-004", "THOMAS", "Yes"]);
+		const [l] = (await readSheet(file, SITE, {})).lines;
+		expect(l).toMatchObject({ status: "update", patch: { custom_father_name: "THOMAS" } });
+		expect(l.patch).not.toHaveProperty("custom_is_head_office");
+		expect(l.notes).toEqual(["Head Office left out — the site does not have this field yet"]);
+	});
+
+	it("does_not_take_a_failed_read_for_a_missing_field", async () => {
+		stub.down = true;
+		await expect(loadFullEmployees()).rejects.toThrow("status code 500");
 	});
 });
