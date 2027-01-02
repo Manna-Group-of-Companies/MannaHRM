@@ -27,8 +27,15 @@ export function designCompanies(companies, picked) {
 	return all.filter((c) => c.name === picked);
 }
 
+/** Who Soorya Rubbers pays while their record is on Manna Rubber's books (HR, 2
+    January 2027): SUNNY M J, and nobody else. By code, because nothing on the
+    record says it, and moving him to another company there would take his leave
+    and attendance with him. Anybody whose record does name Soorya is on the tab
+    without being listed. */
+const SOORYA_CODES = new Set(["MRP-151"]);
+
 function sooryaRow(r) {
-	return isSoorya(r.company) || isSoorya(r.branch) || isSoorya(r._co);
+	return SOORYA_CODES.has(String(r.code || "").trim().toUpperCase()) || isSoorya(r.company) || isSoorya(r.branch) || isSoorya(r._co);
 }
 
 /** BMS's workers (HR, 29 October 2026): Factor HR wrote "(BMS)" after their
@@ -168,7 +175,8 @@ export function payrollDesignParts(registers, { bankCap = 20000, pfShare } = {})
 	if (group.length) {
 		const rows = group.flatMap((p) => (p.rows || []).map(tag(p)));
 		const mrppl = rows.filter((r) => !sooryaRow(r) && !labourRow(r));
-		const soorya = rows.filter((r) => sooryaRow(r) && !labourRow(r));
+		/* Numbered from 1, as on HR's sheet, not by their place among MRPPL's. */
+		const soorya = rows.filter((r) => sooryaRow(r) && !labourRow(r)).map((r, i) => ({ ...r, srl: i + 1 }));
 		const labour = rows.filter(labourRow);
 		parts.push(
 			...payTabs(mrppl, { prefix: "MRPPL", company: "Manna Rubber Products Pvt.Ltd", bankCap, allPreview }),

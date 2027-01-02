@@ -262,6 +262,25 @@ describe("every company's file has the MRPPL file's tabs, less Soorya Rubbers (H
 	});
 });
 
+describe("SUNNY M J is paid by Soorya Rubbers, though his record is on Manna Rubber (HR, 2 January 2027)", () => {
+	const MR = "Manna Rubber Products Private Limited";
+	const where = (parts, code) => parts.filter((p) => p.rows.some((r) => r.code === code)).map((p) => p.sheet);
+
+	it("puts him on the Soorya Rubbers tab alone, and leaves everybody else where they were", () => {
+		const parts = payrollDesignParts([{ company: MR, abbr: "MRPPL", rows: [
+			slip("MRP-150", 15000), slip("MRP-151", 30000, { srl: 21, bankPercent: 50 }), slip("MRP-1510", 15000),
+		] }]);
+		expect(where(parts, "MRP-151")).toEqual(["Soorya Rubbers"]);
+		expect(parts.find((p) => p.sheet === "Soorya Rubbers").rows.map((r) => [r.srl, r.code])).toEqual([[1, "MRP-151"]]);
+		expect(parts.find((p) => p.sheet === "MRPPL Salary-1").rows.map((r) => r.code)).toEqual(["MRP-150", "MRP-1510"]);
+	});
+
+	it("does so before he has a salary structure too, by his attendance", () => {
+		const parts = payrollDesignParts([{ company: MR, abbr: "MRPPL", rows: [{ employee: "E1", code: "MRP-151", days, attendanceOnly: true }] }]);
+		expect(where(parts, "MRP-151")).toEqual(["Soorya Rubbers"]);
+	});
+});
+
 describe("only Active people in the 5-tab Excel", () => {
 	it("leaves out anybody whose record is not Active, and names them", () => {
 		const { registers, out } = activeOnly([{ company: "MRPPL", title: "Manna Rubber Products Pvt.Ltd", rows: [
