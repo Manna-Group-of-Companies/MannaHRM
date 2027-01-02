@@ -39,6 +39,18 @@ export function letter(i) {
 }
 const number = (s) => [...s].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0);
 
+/** The 5-tab file's three columns after Loss Of Pay Days, in Daily Detail's old
+    headings (HR, 2 January 2027). The company's own register has not got them.
+    **Personal Break Duration has nothing behind it**: no machine here records a
+    break, and a middle punch may as well be a second press, so the column is
+    there to be typed in and is never filled by a guess. */
+const LATE_AFTER = "AU";
+const LATE_COLS = [
+	{ w: 9.43, h: 0, st: [25, 0, 26, 35, 36, 42], head: "Personal Break Duration" },
+	{ w: 8, h: 0, st: [25, 0, 26, 35, 36, 42], head: "Late Coming By", of: "lateMin" },
+	{ w: 8, h: 0, st: [25, 0, 26, 35, 36, 42], head: "Early Going By", of: "earlyMin" },
+];
+
 const argb = (hex) => "FF" + hex;
 
 /** Put one of the layout's styles on a cell. */
@@ -140,11 +152,14 @@ export function addRegisterSheet(wb, rows, opts) {
 	const shift = days - ORIGINAL_DAYS;
 
 	/* Where a column of the original layout is now. */
-	const at = (id) => (number(id) < FIRST_DAY_COL ? number(id) : number(id) + shift);
+	const late = opts.lateCols ? LATE_COLS : [];
+	const at = (id) => (number(id) < FIRST_DAY_COL ? number(id) : number(id) + shift + (number(id) > number(LATE_AFTER) ? late.length : 0));
 	const L = (id) => letter(at(id));
 
 	const dayCols = Array.from({ length: days }, (_, i) => DAYS[Math.min(i, DAYS.length - 1)]);
-	const cols = [...LEFT, ...dayCols, ...RIGHT];
+	const split = RIGHT.findIndex((c) => c.id === LATE_AFTER) + 1;
+	const cols = [...LEFT, ...dayCols, ...RIGHT.slice(0, split), ...late, ...RIGHT.slice(split)];
+	const attendanceEnd = letter(at(LATE_AFTER) + late.length);
 	const firstDay = letter(FIRST_DAY_COL);
 	const lastDay = letter(FIRST_DAY_COL + days - 1);
 
@@ -185,7 +200,7 @@ export function addRegisterSheet(wb, rows, opts) {
 	ws.getCell("F4").value = "Days in the Month";
 	ws.getCell(`${firstDay}4`).value = days;
 	const bands = [
-		["AL", "AU", "ATTENDANCE DETAILS"], ["AV", "BB", "OT & BATA DATA"], ["BC", "BP", "SALARY / WAGES"],
+		["AV", "BB", "OT & BATA DATA"], ["BC", "BP", "SALARY / WAGES"],
 		["BQ", "BY", "PF / ESI - CONTRIBUTION"], ["CA", "CH", "CASH ADVANCE & LOAN DEDUCTION"],
 		["CM", "CR", "NET PAYABLE AMOUNT AFTER FINAL DEDUCTION"],
 	];
@@ -193,8 +208,10 @@ export function addRegisterSheet(wb, rows, opts) {
 		ws.mergeCells(`${L(a)}4:${L(b)}4`);
 		ws.getCell(`${L(a)}4`).value = text;
 	}
+	ws.mergeCells(`${L("AL")}4:${attendanceEnd}4`);
+	ws.getCell(`${L("AL")}4`).value = "ATTENDANCE DETAILS";
 	ws.getCell(`${L("CI")}4`).value = "Mess";
-	ws.mergeCells(`${letter(FIRST_DAY_COL + 1)}3:${L("AU")}3`);
+	ws.mergeCells(`${letter(FIRST_DAY_COL + 1)}3:${attendanceEnd}3`);
 	ws.mergeCells(`${L("BC")}3:${L("BZ")}3`);
 
 	/* The column headings. */
@@ -204,6 +221,7 @@ export function addRegisterSheet(wb, rows, opts) {
 		if (v === null || v === undefined) continue;
 		ws.getCell(5, at(c.id)).value = v;
 	}
+	late.forEach((c, k) => { ws.getCell(5, at(LATE_AFTER) + 1 + k).value = c.head; });
 	let splitCols = null;
 	if (opts.paymentSplit) {
 		const firstSplit = lastCol + 1;
@@ -474,6 +492,13 @@ export function addRegisterSheet(wb, rows, opts) {
 			cell.dataValidation = { type: "list", allowBlank: true, formulae: [`$B$${legendRow(0)}:$B$${legendRow(4)}`] };
 		});
 
+		/* A length of time, not its words, so Excel can add the column up. */
+		late.forEach((c, k) => {
+			const cell = ws.getCell(r, at(LATE_AFTER) + 1 + k);
+			cell.numFmt = "[h]:mm";
+			if (c.of && Number.isFinite(p[c.of])) cell.value = p[c.of] / 1440;
+		});
+
 		const range = `${firstDay}${r}:${lastDay}${r}`;
 		/* No salary structure yet: the attendance block and nothing after it.
 		   Every pay cell is empty rather than 0 — a 0 reads as somebody paid
@@ -623,7 +648,7 @@ export async function registerBook(parts, { ym, address = "", bankCap = 20000 })
 	const wb = await newBook();
 	for (const p of parts) addRegisterSheet(wb, p.rows, {
 		ym, company: p.company, address, preview: p.preview, sheet: p.sheet || p.company,
-		paymentSplit: p.paymentSplit, cashTab: p.cashTab, bankCap: p.bankCap ?? bankCap,
+		paymentSplit: p.paymentSplit, cashTab: p.cashTab, bankCap: p.bankCap ?? bankCap, lateCols: p.lateCols,
 	});
 	return wb;
 }

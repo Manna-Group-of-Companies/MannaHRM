@@ -470,7 +470,12 @@ existing `Attendance Log` history should be migrated is still open.
   Active, and pay only for people with a salary structure assigned** by the
   month's end (HR, 1 January 2027; they were left out before): the rest are on
   Salary-1 with their attendance and no money, and on neither cash tab
-  (`withAttendanceOnly`). **Somebody who already has a salary
+  (`withAttendanceOnly`). **After Loss Of Pay Days it has Personal Break
+  Duration, Late Coming By and Early Going By** (HR, 2 January 2027): the month's
+  time per person, by the Late Coming and Early Going Report's own rule
+  (`features/attendance/latemonth.js`), and no pay reads them. Empty means
+  nobody can say, 0:00 means never; Personal Break is always empty, because no
+  machine here records a break. **Somebody who already has a salary
   is changed from the date on the page** (HR, 1 January 2027; until then the
   upload left them alone and sent HR to Increments, which is hidden): a new
   assignment from that date, the old one paying the months before, saved only

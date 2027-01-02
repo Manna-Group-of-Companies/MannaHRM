@@ -15,12 +15,13 @@ import { loadActualSalaries, loadPreviewReads, loadRegisterReads } from "@/api/r
 import { registerChecks, registerRows } from "@/lib/register";
 import { previewRows, previewSummary } from "@/lib/registerpreview";
 import { registerBookXlsx, registerDesignBookXlsx, registerXlsx } from "@/lib/registerxlsx";
-import { activeOnly, bmsRow, designCompanies, isMrppl, payrollDesignParts, withActualSalary, withAttendanceOnly, withLabourPreview } from "@/lib/payrolldesign";
+import { activeOnly, bmsRow, designCompanies, isMrppl, payrollDesignParts, withActualSalary, withAttendanceOnly, withLabourPreview, withLateMinutes } from "@/lib/payrolldesign";
 import { EPF_METHODS, companyMethod, methodOf } from "@/lib/salaryupload";
 
 /** What goes to the bank on Diff Cash for anybody without a share of their own. */
 const DIFF_CASH_CAP = 20000;
 import { MONTHS, thisMonth } from "@/lib/format";
+import { loadLateMinutes } from "@/features/attendance/latemonth";
 import { payRows } from "@/features/payroll/shared";
 import SheetTable, { money } from "@/features/payroll/SheetTable";
 import { Note, Panel, Scroll, Tile, Tiles } from "@/components/ui";
@@ -439,11 +440,15 @@ export default function PayrollRun() {
 			}
 			/* Active people only — the file pays them (lib/payrolldesign.js activeOnly). */
 			const { registers: active } = activeOnly(registers);
-			const parts = payrollDesignParts(active, { bankCap: cap, pfShare });
+			/* Beside the pay, never in it: a site that will not answer for these
+			   leaves two empty columns, not no file. */
+			const late = await loadLateMinutes(start, end).catch(() => null);
+			const parts = payrollDesignParts(active.map((p) => ({ ...p, rows: withLateMinutes(p.rows, late) })), { bankCap: cap, pfShare });
 			await registerDesignBookXlsx(parts, { ym, address, bankCap: cap });
 			/* One line (HR, 30 October 2026): the notes on Salary Mode, punches,
 			   empty tabs and EPF that used to follow read as errors to HR. */
-			say("ok", `5-tab Excel for ${label} downloaded.`);
+			if (late) say("ok", `5-tab Excel for ${label} downloaded.`);
+			else say("warn", `5-tab Excel for ${label} downloaded. Late Coming By and Early Going By could not be read, so they are empty.`);
 		} catch (e) {
 			say("warn", "The five-tab Excel workbook could not be made: " + (e.message || e));
 		}

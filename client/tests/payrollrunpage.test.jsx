@@ -53,11 +53,12 @@ vi.mock("@/lib/registerxlsx", async (importOriginal) => {
 
 import { pageFor } from "@/routes/registry";
 import PayrollRun from "@/features/payroll/PayrollRun";
+import { lateRowsFrom } from "@/features/attendance/LateEarly";
 import { payKey } from "@/api/payroll";
 import { periodOf } from "@/lib/payroll";
 import { lastMonth } from "@/lib/payrollrun";
 import { periodLabel } from "@/lib/salarysheet";
-import { store, set, resetStore } from "@/store";
+import { getState, store, set, resetStore } from "@/store";
 import { loadedState } from "./fixture";
 
 /* **Thirty seconds a case, and five for the sheet to be built.** These cases
@@ -397,6 +398,51 @@ describe("step 4 — the sheet", () => {
 		expect(codes).toContain("MR001");
 		expect(codes).not.toContain("MR002");
 		expect(v.container.textContent).not.toContain("Left out because");
+	});
+
+	/* Two working days, never a Sunday. */
+	const workdays = ["03", "04", "05"].map((d) => `${YM}-${d}`).filter((d) => new Date(`${d}T00:00:00`).getDay() !== 0);
+	const late = () => {
+		const mine = (name, code, more) => ({ name, employee_name: name, employee_number: code, status: "Active", company: "Manna Rubber", default_shift: "Day", ...more });
+		const list = [mine("HR-EMP-00001", "MR001"), mine("HR-EMP-00002", "MR002"), mine("HR-EMP-00003", "MR003", { default_shift: "" })];
+		site.employees = list;
+		site.shifts = [{ name: "Day", start_time: "8:30:00", end_time: "17:00:00" }];
+		const day = (employee, d, a, b) => ({ employee, attendance_date: d, status: "Present", docstatus: 1, shift: employee.endsWith("3") ? "" : "Day", in_time: `${d} ${a}:00`, out_time: `${d} ${b}:00` });
+		site.attendance = [
+			day("HR-EMP-00001", workdays[0], "08:50", "17:00"), day("HR-EMP-00001", workdays[1], "09:00", "16:15"),
+			day("HR-EMP-00002", workdays[0], "08:20", "17:05"), day("HR-EMP-00003", workdays[0], "11:00", "15:00"),
+		];
+		act(() => set({ employees: list, byName: Object.fromEntries(list.map((e) => [e.name, e])), shiftWindows: {}, shiftWindowState: "" }));
+	};
+	const fiveTab = async (v) => {
+		await click(button(v, "Download 5-tab Excel"));
+		await act(async () => { fireEvent.click(v.container.querySelector("input[name='pr-epf']")); });
+		await click(button(v, "Download"));
+		await made1();
+		await act(async () => {});
+	};
+
+	it("puts each person's late coming and early going in the 5-tab Excel, as the Late and Early report has them", async () => {
+		late();
+		const v = await draw();
+		await fiveTab(v);
+		const on = Object.fromEntries(made[0].parts[0].rows.map((r) => [r.code, [r.lateMin, r.earlyMin]]));
+		expect(on).toMatchObject({ MR001: [50, 45], MR002: [0, 0], MR003: [undefined, undefined] });
+		const report = lateRowsFrom(getState(), START, END);
+		expect(report.ready).toBe(true);
+		expect(report.people.map((p) => [p.emp.employee_number, p.lateBy, p.earlyBy])).toEqual([["MR001", 50, 45]]);
+		expect(v.container.textContent).toContain(`5-tab Excel for ${periodLabel(YM)} downloaded.`);
+		expect(v.container.textContent).not.toContain("could not be read");
+		expect(calls).toEqual([]);
+	});
+
+	it("still makes the 5-tab Excel, and says so, when the site will not answer for the shift hours", async () => {
+		late();
+		act(() => set({ shiftWindowState: "none" }));
+		const v = await draw();
+		await fiveTab(v);
+		expect(made[0].parts[0].rows.every((r) => r.lateMin === undefined && r.earlyMin === undefined)).toBe(true);
+		expect(v.container.textContent).toContain("Late Coming By and Early Going By could not be read, so they are empty.");
 	});
 
 	it("asks for the EPF calculation before the 5-tab Excel, and makes nothing until one is chosen", async () => {

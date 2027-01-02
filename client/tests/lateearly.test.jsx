@@ -35,6 +35,21 @@ const run = (attendance, extra = {}) => lateEarlyDays({
 });
 const days = (...a) => run(...a).days.map((r) => [r.date, r.lateBy, r.earlyBy]);
 
+describe("who could be measured at all", () => {
+	const who = (attendance, extra) => { const { judged } = run(attendance, extra); return [[...judged.late], [...judged.early]]; };
+	it("is_somebody_on_time_every_day_too_so_never_late_is_not_taken_for_nobody_can_say", () => {
+		expect(who([A("A", "2026-09-01", "08:30", "17:00")])).toEqual([["A"], ["A"]]);
+	});
+	it("is_not_somebody_with_no_shift_time_no_punch_or_only_a_Sunday", () => {
+		expect(who([A("A", "2026-09-01", "08:30", "17:00", { shift: "" })], { people: [E("A", { default_shift: "" })] })).toEqual([[], []]);
+		expect(who([])).toEqual([[], []]);
+		expect(who([A("A", "2026-09-06", "10:00", "15:00")])).toEqual([[], []]);
+	});
+	it("is_for_late_alone_when_every_day_has_only_an_in", () => {
+		expect(who([A("A", "2026-09-01", "08:50", "")])).toEqual([["A"], []]);
+	});
+});
+
 describe("a day somebody was late or left early", () => {
 	it("is_measured_from_the_shifts_start_and_to_its_end", () => {
 		expect(days([A("A", "2026-09-01", "08:50", "17:00"), A("A", "2026-09-02", "08:30", "16:15"), A("A", "2026-09-03", "09:30", "16:00")]))

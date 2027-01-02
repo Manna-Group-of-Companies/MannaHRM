@@ -129,6 +129,18 @@ export function withActualSalary(rows, actuals, end) {
 	return (rows || []).map((r) => (latest.has(r.employee) ? { ...r, actualSalary: Number(latest.get(r.employee).actual_salary) } : r));
 }
 
+/** Each row with the person's late coming and early going over the month, in
+    minutes (HR, 2 January 2027) — shown on every tab, and no pay is worked out
+    from it. `late` is features/attendance/latemonth.js's map, or null when the
+    site would not answer; a side it has nothing for stays off the row, and its
+    cell empty, because 0 would say the person was never late. */
+export function withLateMinutes(rows, late) {
+	return (rows || []).map((r) => {
+		const m = late && late.get(r.employee);
+		return m ? { ...r, lateMin: m.late, earlyMin: m.early } : r;
+	});
+}
+
 /** A short name for a company's tabs: its abbreviation, else its initials. */
 const shortOf = (p) => String(p.abbr || "").trim()
 	|| String(p.title || p.company || "").split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0].toUpperCase()).join("").slice(0, 8)
@@ -207,7 +219,7 @@ export function payrollDesignParts(registers, { bankCap = 20000, pfShare } = {})
 			{ sheet: alone ? "Labour supply" : `${prefix} Labour supply`, company: title, rows: labour, preview: allPreview(labour) },
 		);
 	}
-	return parts.map((p) => ({ ...p, count: p.rows.length }));
+	return parts.map((p) => ({ ...p, lateCols: true, count: p.rows.length }));
 }
 
 /** The 5-tab Excel is the month's payment file, so it carries Active people

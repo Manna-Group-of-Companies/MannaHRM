@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bankShareOf } from "@/lib/register";
 import { registerBook, registerWorkbook } from "@/lib/registerxlsx";
-import { activeOnly, designCompanies, payrollDesignParts, paysCash, withActualSalary, withAttendanceOnly, withLabourPreview } from "@/lib/payrolldesign";
+import { activeOnly, designCompanies, payrollDesignParts, paysCash, withActualSalary, withAttendanceOnly, withLabourPreview, withLateMinutes } from "@/lib/payrolldesign";
 
 /* ---------------------------------------------------------------------------
    How a person's net pay is handed over — part to their bank account, the rest
@@ -426,5 +426,80 @@ describe("the Labour supply tab holds only BMS codes (HR, 14 November 2026)", ()
 			{ employee: "E2", code: "MRP-300", department: "Labour supply", kind: "Salary" },
 		]);
 		expect(rows.map((r) => [r.code, Boolean(r.kind)])).toEqual([["MRP-300", false], ["MRP-251(BMS)", true]]);
+	});
+});
+
+describe("Personal Break, Late Coming and Early Going on the 5-tab (HR, 2 January 2027)", () => {
+	const HEADS = ["Loss Of Pay Days", "Personal Break Duration", "Late Coming By", "Early Going By", "Total OT worked Hrs."];
+	const MRPPL = "Manna Rubber Products Pvt.Ltd";
+	const late = new Map([["A", { late: 95, early: 30 }], ["B", { late: 0 }], ["N", { late: 1500, early: 0 }]]);
+	const people = () => [
+		slip("A", 30000, { employee: "A", base: 30000, due: 30000, agreed: 30000, bankPercent: 50 }),
+		slip("B", 15000, { employee: "B", srl: 2 }),
+		slip("C", 15000, { employee: "C", srl: 3 }),
+		{ srl: 4, employee: "N", code: "N", name: "None yet", days, attendanceOnly: true, company: MRPPL },
+		{ srl: 5, employee: "W", code: "MRP-251 (BMS)", name: "Worker", days, company: MRPPL },
+	];
+	const book = async (rows, ym = "2026-09") => registerBook(payrollDesignParts([{ company: MRPPL, rows }], { pfShare: 100 }), { ym });
+	/* Every cell by its heading, so a moved column is a moved column. */
+	const heads = (ws) => { const out = []; ws.getRow(5).eachCell({ includeEmpty: true }, (c, n) => { out[n] = c.value; }); return out; };
+	const colOf = (ws, head) => heads(ws).indexOf(head);
+	const answer = (v) => (v && typeof v === "object" && "formula" in v ? v.result : v);
+
+	it("stand after Loss Of Pay Days on every tab, in a month of 30 days and one of 31", async () => {
+		for (const ym of ["2026-09", "2026-12"]) {
+			const wb = await book(withLateMinutes(people(), late), ym);
+			expect(wb.worksheets.map((w) => w.name)).toEqual(["MRPPL Salary-1", "MRPPL Cash-1", "MRPPL Diff Cash", "Soorya Rubbers", "Labour supply"]);
+			for (const ws of wb.worksheets) {
+				const at = colOf(ws, HEADS[0]);
+				expect(heads(ws).slice(at, at + 5), `${ws.name} ${ym}`).toEqual(HEADS);
+				expect(ws.getRow(4).getCell(at + 3).master.value, ws.name).toBe("ATTENDANCE DETAILS");
+				expect(ws.getRow(4).getCell(at + 4).value, ws.name).toBe("OT & BATA DATA");
+			}
+		}
+	});
+
+	it("give each person's time as a length Excel can add up, and show hours past a day", async () => {
+		const ws = (await book(withLateMinutes(people(), late))).getWorksheet("MRPPL Salary-1");
+		const [l, e] = [colOf(ws, "Late Coming By"), colOf(ws, "Early Going By")];
+		const row = (r) => [ws.getCell(r, l).value, ws.getCell(r, e).value];
+		expect(row(6)).toEqual([95 / 1440, 30 / 1440]);
+		expect(row(9)).toEqual([1500 / 1440, 0]);
+		expect([ws.getCell(6, l).numFmt, ws.getCell(6, e).numFmt]).toEqual(["[h]:mm", "[h]:mm"]);
+	});
+
+	it("leave empty what nobody can say, never 0 — and Personal Break for everybody", async () => {
+		const ws = (await book(withLateMinutes(people(), late))).getWorksheet("MRPPL Salary-1");
+		const [b, l, e] = HEADS.slice(1, 4).map((h) => colOf(ws, h));
+		expect([ws.getCell(7, l).value, ws.getCell(7, e).value]).toEqual([0, null]);
+		expect([ws.getCell(8, l).value, ws.getCell(8, e).value]).toEqual([null, null]);
+		expect([6, 7, 8, 9].map((r) => ws.getCell(r, b).value)).toEqual([null, null, null, null]);
+	});
+
+	it("leave both empty when the site would not answer", () => {
+		expect(withLateMinutes(people(), null)).toEqual(people());
+	});
+
+	it("change no other figure on any tab: every other column reads as it did without them", async () => {
+		const rows = people();
+		const parts = (r) => payrollDesignParts([{ company: MRPPL, rows: r }], { pfShare: 100 });
+		const was = await registerBook(parts(rows).map((p) => ({ ...p, lateCols: false })), { ym: "2026-12" });
+		const now = await registerBook(parts(withLateMinutes(rows, late)), { ym: "2026-12" });
+		for (const a of was.worksheets) {
+			const b = now.getWorksheet(a.name);
+			const k = colOf(a, "Loss Of Pay Days");
+			for (let r = 1; r <= a.rowCount; r++) {
+				for (let c = 1; c <= a.columnCount; c++) {
+					const moved = b.getCell(r, c > k ? c + 3 : c);
+					expect(answer(moved.value) ?? null, `${a.name} row ${r} column ${c}`).toEqual(answer(a.getCell(r, c).value) ?? null);
+				}
+			}
+		}
+	});
+
+	it("are not on the company's own wages register", async () => {
+		const ws = (await registerWorkbook(people().slice(0, 1), { ym: "2026-09", company: "C" })).getWorksheet("Wages Register");
+		expect(colOf(ws, "Late Coming By")).toBe(-1);
+		expect(ws.getCell("AV5").value).toBe("Total OT worked Hrs.");
 	});
 });

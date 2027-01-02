@@ -49,10 +49,13 @@ function shiftTimes(r) {
  * @param {object[]} a.assignments  Shift Assignment rows, for the days the site
  *   has not written a shift on yet
  * @param {string} a.now  `YYYY-MM-DD HH:MM`
- * @returns {{days: object[], noShift: number}}  `days` are Daily Detail's rows
+ * @returns {{days: object[], noShift: number, judged: {late: Set<string>, early: Set<string>}}}
+ *   `days` are Daily Detail's rows
  *   with `lateBy` and `earlyBy` in minutes. `noShift` is how many people
  *   punched with no shift hours to measure them against — they are never in
- *   `days`, and an empty list must not read as nobody being late.
+ *   `days`, and an empty list must not read as nobody being late. `judged` is
+ *   who had at least one day to measure, so "never late" and "nobody can say"
+ *   are told apart.
  */
 export function lateEarlyDays({ assignments, now, ...a }) {
 	const dated = new Map();
@@ -65,6 +68,7 @@ export function lateEarlyDays({ assignments, now, ...a }) {
 	const { rows } = dailyRows({ ...a, limit: 100000,
 		shiftOn: (e, iso) => (assignmentOn(iso, dated.get(e.name)) || {}).shift_type });
 	const none = new Set();
+	const judged = { late: new Set(), early: new Set() };
 	const days = [];
 	for (const r of rows) {
 		if (r.weekOff || !(r.in || r.out) || onLeave(r)) continue;
@@ -76,9 +80,11 @@ export function lateEarlyDays({ assignments, now, ...a }) {
 		const lateBy = r.lateMin || (r.judged ? 0 : measured(late, paired ? early : NaN));
 		const ended = !w || w.to <= stamp(now);
 		const earlyBy = paired && ended ? r.earlyMin || (r.judged ? 0 : measured(early, late)) : 0;
+		if (r.in) judged.late.add(r.emp.name);
+		if (paired && ended) judged.early.add(r.emp.name);
 		if (lateBy || earlyBy) days.push({ ...r, lateBy, earlyBy });
 	}
-	return { days, noShift: none.size };
+	return { days, noShift: none.size, judged };
 }
 
 /** One line per person: how many days, and how long in all. */
