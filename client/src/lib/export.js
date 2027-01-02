@@ -254,7 +254,7 @@ export async function sheetsPdf(sheets, name) {
 		autoTable(doc, {
 			startY: y + 6,
 			margin: { left: M, right: M, bottom: M + 10 },
-			head: [sh.head.map(pdfText)],
+			head: [(sh.pdfHead || sh.head).map(pdfText)],
 			/* A band row (lib/fhreport.js) is one line across the table. */
 			body: sh.rows.length ? sh.rows.map((r) => (r.band
 				? [{ content: pdfText(r.band.map((b) => b[1]).join("  ")), colSpan: sh.head.length, styles: { fontStyle: r.band.some((b) => b[2]) ? "bold" : "normal" } }]

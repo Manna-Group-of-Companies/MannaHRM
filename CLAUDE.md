@@ -475,7 +475,8 @@ existing `Attendance Log` history should be migrated is still open.
   time per person, by the Late Coming and Early Going Report's own rule
   (`features/attendance/latemonth.js`), and no pay reads them. Empty means
   nobody can say, 0:00 means never; Personal Break is always empty, because no
-  machine here records a break. **Somebody who already has a salary
+  machine here records a break. Daily Attendance Detail's Excel and PDF have the
+  same three a day (`lateEarlyOn` in `lib/lateearly.js`), and they add up to it. **Somebody who already has a salary
   is changed from the date on the page** (HR, 1 January 2027; until then the
   upload left them alone and sent HR to Increments, which is hidden): a new
   assignment from that date, the old one paying the months before, saved only

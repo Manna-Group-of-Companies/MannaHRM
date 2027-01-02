@@ -244,6 +244,20 @@ describe("the page", () => {
 		expect(document.body.textContent).not.toContain("Nobody late");
 	});
 
+	it("is_in_Daily_Details_own_file_too_with_the_same_minutes", async () => {
+		read(anand);
+		const file = vi.spyOn(exporter, "sheetsXlsx").mockResolvedValue();
+		await runReport("late", "Excel", { from: FROM, to: TO });
+		const [month] = file.mock.calls[0][0];
+		await runReport("daily", "Excel", { from: FROM, to: TO });
+		const [[sh]] = file.mock.calls.at(-1);
+		const mins = (t) => (t ? Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]) : 0);
+		const sum = (rows, head, name) => rows.filter((r) => !r.band).reduce((n, r) => n + mins(r[head.indexOf(name)]), 0);
+		const was = [sum(month.rows, month.head, "Late Time"), sum(month.rows, month.head, "Early Time")];
+		expect(was.every((n) => n > 0)).toBe(true);
+		expect([sum(sh.rows, sh.head, "Late Coming By"), sum(sh.rows, sh.head, "Early Going By")]).toEqual(was);
+	});
+
 	it("comes_from_the_Download_report_dialog_by_dates_with_both_tabs", async () => {
 		expect(ATT_REPORTS.find((r) => r[0] === "late")[2]).toBe("range");
 		read(anand);

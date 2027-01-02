@@ -15,6 +15,7 @@
    --------------------------------------------------------------------------- */
 
 import { dayTotals } from "./dailydetail.js";
+import { lateEarlyOn } from "./lateearly.js";
 import { assignmentOn } from "./roster.js";
 import { coordOf, coordText, mapLink, placeText } from "./punchplace.js";
 
@@ -275,8 +276,15 @@ function totalsLine(rows, otRead) {
  * Shift, Shift Begin Time, Shift End Time, Time In, Time Out, Total Duration,
  * Over Time, Day Status. (That morning it was Factor HR's own layout: a
  * two-row heading, a line of their own over each person, an Out Date and
- * Remarks. HR had those taken out, as the break, late and early columns were
- * before them.)
+ * Remarks. HR had those taken out.)
+ *
+ * **Personal Break Duration, Late Coming By and Early Going By** went that same
+ * day and came back on 2 January 2027, with the 5-tab Excel's. Late and early
+ * are judged as they are there and on the Late Coming and Early Going Report
+ * (`lateEarlyOn`), so a person's days here add up to their month there: a Sunday
+ * worked or a day of approved leave has neither, where the screen's own table
+ * still measures it against the shift. Personal Break is always empty —
+ * nothing here records a break.
  *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
@@ -292,9 +300,11 @@ function totalsLine(rows, otRead) {
  * Under each person's days is their total (`totalsLine`), where Factor HR has
  * it. The line over them stays out: the name is on every row.
  *
- * @param {{rows: object[], from: string, to: string, company: string, punchType?: string, otRead?: boolean}} a
+ * @param {{rows: object[], from: string, to: string, company: string, punchType?: string, otRead?: boolean,
+ *          leave?: object[], now: string}} a  `leave` and `now` as `lateEarlyOn` takes them
  */
-export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = true }) {
+export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = true, leave = [], now }) {
+	const measure = lateEarlyOn({ leave, now });
 	const code = (r) => String(r.emp.employee_number || r.emp.name || "");
 	/* By the record too, so two people on one code are two blocks and two totals. */
 	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b))
@@ -302,6 +312,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 	const dayRow = (r) => {
 		const [begin, end] = String(r.shiftWindow || "").split("-");
 		const status = r.statusText || r.status || "";
+		const gap = measure(r) || {};
 		return [
 			weekDate(r.date),
 			code(r),
@@ -312,6 +323,9 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 			fhClock(r.inStamp || r.in),
 			fhClock(r.outStamp || r.out),
 			fhSpan(clockMinutes(r)),
+			"",
+			fhSpan(gap.lateBy),
+			fhSpan(gap.earlyBy),
 			fhSpan(r.otMin),
 			otRead ? fhSpan(r.otPendingMin) : "",
 			status === "—" ? "" : FH_STATUS[status] || status,
@@ -332,14 +346,18 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 		{ text: "" },
 		{ text: `Punch Type: ${punchType || "All"}` },
 	];
+	const head = ["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
+		"Total Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time", "OT Pending", "Day Status"];
 	return {
 		factohr: true,
 		title: "Daily Attendance Detail",
 		lines,
 		borders: true,
 		sub: `${lines[2].text} · ${lines[4].text}`,
-		head: ["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
-			"Total Duration", "Over Time", "OT Pending", "Day Status"],
+		head,
+		/* A word a line, or fifteen headings take the page and every day's own
+		   times fold onto a second line. */
+		pdfHead: head.map((h) => h.replace(/ /g, "\n")),
 		rows: out,
 	};
 }

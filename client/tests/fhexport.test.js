@@ -5,11 +5,14 @@ const saved = [];
 vi.mock("../src/lib/csv.js", async (orig) => ({ ...(await orig()), save: (name, buf) => saved.push({ name, buf }) }));
 
 import ExcelJS from "exceljs";
-import { sheetsXlsx } from "../src/lib/export.js";
-import { dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
+import { sheetsPdf, sheetsXlsx } from "../src/lib/export.js";
+import { dailyDetailSheet as detailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
+import { lateEarlyDays, lateEarlyPeople } from "../src/lib/lateearly.js";
 import { dailyRows } from "../src/lib/dailydetail.js";
 import { monthlySummaryRows } from "../src/lib/monthlysummary.js";
 
+/* Every shift in these ranges is over unless a case says otherwise. */
+const dailyDetailSheet = (a) => detailSheet({ now: "2027-01-02 12:00", ...a });
 /* The day rows, and the total under each person's. */
 const daysOf = (sh) => sh.rows.filter((r) => !r.band);
 const totalsOf = (sh) => sh.rows.filter((r) => r.band).map((r) => r.band[0][1]);
@@ -135,7 +138,7 @@ describe("a Factor HR style sheet in Excel", () => {
 	it("Daily Attendance Detail: one line a day in the columns HR asked for, a person's days together, by Emp Code", () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		expect(sh.head).toEqual(["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
-			"Total Duration", "Over Time", "OT Pending", "Day Status"]);
+			"Total Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time", "OT Pending", "Day Status"]);
 		expect(sh.headTop).toBeUndefined();
 		/* Nothing over a person's days; their total is the one line under them. */
 		expect(sh.rows.map((r) => (r.band ? "total" : r[1]))).toEqual(
@@ -143,14 +146,14 @@ describe("a Factor HR style sheet in Excel", () => {
 		/* A processed day: the site's times and hours, the shift's own window,
 		   approved overtime, Factor HR's Full Day. */
 		expect(sh.rows[0]).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Day", "08:30 AM", "04:30 PM",
-			"08:27 AM", "07:40 PM", "11:13", "03:00", "", "Full Day"]);
+			"08:27 AM", "07:40 PM", "11:13", "", "", "", "03:00", "", "Full Day"]);
 	});
 
 	it("Daily Attendance Detail: a night's leaving is the next morning's clock, a Sunday worked reads OT, an absence has no times", () => {
 		const rows = daysOf(dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" }));
 		expect(rows[3].slice(6, 8)).toEqual(["08:05 PM", "08:02 AM"]);
-		expect([rows[1][0], rows[1][6], rows[1][7], rows[1][11]]).toEqual(["Sun 06-Dec-26", "08:40 AM", "04:35 PM", "OT"]);
-		expect([rows[2][6], rows[2][7], rows[2][11]]).toEqual(["", "", "Absent"]);
+		expect([rows[1][0], rows[1][6], rows[1][7], rows[1][14]]).toEqual(["Sun 06-Dec-26", "08:40 AM", "04:35 PM", "OT"]);
+		expect([rows[2][6], rows[2][7], rows[2][14]]).toEqual(["", "", "Absent"]);
 	});
 
 	it("Daily Attendance Detail: Total Duration is Time Out minus Time In as printed, seconds left out, over midnight too", () => {
@@ -167,19 +170,70 @@ describe("a Factor HR style sheet in Excel", () => {
 	});
 
 	it("Daily Attendance Detail: OT waiting for approval is in OT Pending and never in Over Time", () => {
-		const one = (overtime, otRead) => dailyDetailSheet({ from: "2026-12-01", to: "2026-12-01", company: "C", otRead, rows: dailyRows({
+		const at = (r) => [r[8], r[12], r[13]];
+		const one = (overtime, otRead) => at(dailyDetailSheet({ from: "2026-12-01", to: "2026-12-01", company: "C", otRead, rows: dailyRows({
 			people: [{ name: "E1", employee_number: "HPT-001", employee_name: "CHARLEYS JOSEPH", default_shift: "Day" }],
 			from: "2026-12-01", to: "2026-12-01", today: "2026-12-08",
 			windows: { Day: { start_time: "8:30:00", end_time: "17:00:00" } },
 			attendance: [{ employee: "E1", attendance_date: "2026-12-01", docstatus: 1, status: "Present", shift: "Day",
 				in_time: "2026-12-01 08:28:00", out_time: "2026-12-01 20:40:00", working_hours: 12.2 }],
 			punches: [], leave: [], holidaysOf: () => [], overtime,
-		}).rows }).rows[0].slice(8, 11);
+		}).rows }).rows[0]);
 		const row = (status) => [{ employee: "E1", ot_date: "2026-12-01", hours: 3, status }];
 		expect(one([])).toEqual(["12:12", "", "03:30"]);
 		expect(one(row("Approved"))).toEqual(["12:12", "03:00", ""]);
 		expect(one(row("Rejected"))).toEqual(["12:12", "", ""]);
 		expect(one([], false)).toEqual(["12:12", "", ""]);
+	});
+
+	/* Late coming and early going (HR, 2 January 2027), 1 to 8 December 2026:
+	   late, early, both, on time, a day of leave, a Sunday worked, an in with no
+	   out, and today with the shift still on. */
+	const gaps = () => {
+		const on = (d, i, o, more) => ({ employee: "E1", attendance_date: `2026-12-0${d}`, docstatus: 1, status: "Present", shift: "Day",
+			in_time: `2026-12-0${d} ${i}:00`, out_time: o ? `2026-12-0${d} ${o}:00` : null, ...more });
+		return {
+			people: [{ name: "E1", employee_number: "HPT-001", employee_name: "CHARLEYS JOSEPH", default_shift: "Day" }],
+			from: "2026-12-01", to: "2026-12-08", today: "2026-12-08",
+			windows: { Day: { start_time: "8:30:00", end_time: "17:00:00" } },
+			attendance: [on(1, "08:50", "17:00"), on(2, "08:20", "15:45"), on(3, "09:30", "16:30"), on(4, "08:30", "17:10"),
+				on(5, "10:00", "14:00", { status: "Half Day" }), on(6, "10:00", "14:00"), on(7, "08:31", ""), on(8, "08:35", "13:00")],
+			punches: [], overtime: [], holidaysOf: () => [],
+			leave: [{ employee: "E1", leave_type: "Casual Leave", status: "Approved", from_date: "2026-12-05", to_date: "2026-12-05", half_day: 1, half_day_date: "2026-12-05" }],
+		};
+	};
+	const NOW = "2026-12-08 13:30";
+	const gapCols = (a) => daysOf(dailyDetailSheet({ from: a.from, to: a.to, company: "C", leave: a.leave, now: NOW, rows: dailyRows(a).rows })).map((r) => r.slice(9, 12));
+
+	it("Daily Attendance Detail: late coming and early going on the days somebody was, and Personal Break always empty", () => {
+		expect(gapCols(gaps())).toEqual([
+			["", "00:20", ""], ["", "", "01:15"], ["", "01:00", "00:30"], ["", "", ""],
+			["", "", ""], ["", "", ""], ["", "00:01", ""], ["", "00:05", ""],
+		]);
+	});
+
+	it("Daily Attendance Detail: a person's late and early days add up to the Late and Early report's, which the 5-tab Excel has", () => {
+		const a = gaps();
+		const mins = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : 0);
+		const sum = gapCols(a).reduce((n, r) => [n[0] + mins(r[1]), n[1] + mins(r[2])], [0, 0]);
+		const [p] = lateEarlyPeople(lateEarlyDays({ ...a, assignments: [], now: NOW }).days);
+		expect(sum).toEqual([p.lateBy, p.earlyBy]);
+		expect(sum).toEqual([86, 105]);
+	});
+
+	it("Daily Attendance Detail in PDF: a month is a line a day on one page, the longest shift name here and every column on it", async () => {
+		const day = (d) => `2026-12-${String(d).padStart(2, "0")}`;
+		const Shift = "Hi-Tech Rubber Industries-Production shift1";
+		const { rows } = dailyRows({
+			people: [{ name: "E1", employee_number: "HRI-003", employee_name: "SACHIN THITHIO", default_shift: Shift }],
+			from: day(1), to: day(31), today: "2027-01-02", windows: { [Shift]: { start_time: "8:30:00", end_time: "17:00:00" } },
+			attendance: Array.from({ length: 31 }, (_, i) => ({ employee: "E1", attendance_date: day(i + 1), docstatus: 1, status: "Present",
+				shift: Shift, in_time: `${day(i + 1)} 08:50:00`, out_time: `${day(i + 1)} 16:40:00` })),
+			punches: [], leave: [], overtime: [], holidaysOf: () => [],
+		});
+		await sheetsPdf([dailyDetailSheet({ rows, from: day(1), to: day(31), company: "C" })], "dd.pdf");
+		const pages = new TextDecoder("latin1").decode(saved.at(-1).buf).match(/\/Type \/Page\b/g);
+		expect(pages).toHaveLength(1);
 	});
 
 	/* One person, a day each of everything a day can be: 1–9 December 2026, read
@@ -260,13 +314,13 @@ describe("a Factor HR style sheet in Excel", () => {
 		const at = ws.views[0].ySplit + 4;
 		const c = ws.getCell(at, 1);
 		expect(c.value).toMatch(/^Total Duration: 19:08 hours/);
-		expect(ws.getCell(at, 12).master.address).toBe(c.address);
+		expect(ws.getCell(at, 15).master.address).toBe(c.address);
 		expect(c.alignment.wrapText).toBe(true);
 		expect(ws.getRow(at).height).toBeGreaterThanOrEqual(30);
 		expect(ws.getCell(at + 1, 2).value).toBe("HPT-002");
 	});
 
-	it("Daily Attendance Detail in Excel: one heading row frozen over bordered rows, twelve columns", async () => {
+	it("Daily Attendance Detail in Excel: one heading row frozen over bordered rows, fifteen columns", async () => {
 		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
 		await sheetsXlsx([sh], "dd.xlsx");
 		const wb = new ExcelJS.Workbook();
@@ -274,9 +328,9 @@ describe("a Factor HR style sheet in Excel", () => {
 		const ws = wb.worksheets[0];
 		expect(ws.getCell(1, 1).value).toBe("HI-TECH PRETREADS");
 		const top = ws.views[0].ySplit;
-		expect([1, 2, 3, 8, 11, 12, 13].map((c) => ws.getCell(top, c).value)).toEqual(["Date", "Emp Code", "Name", "Time Out", "OT Pending", "Day Status", null]);
+		expect([1, 2, 3, 8, 14, 15, 16].map((c) => ws.getCell(top, c).value)).toEqual(["Date", "Emp Code", "Name", "Time Out", "OT Pending", "Day Status", null]);
 		expect(ws.getCell(top, 1).isMerged).toBe(false);
-		expect([1, 2, 3, 12].map((c) => ws.getCell(top + 1, c).value)).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Full Day"]);
-		expect(ws.getCell(top + 1, 12).border.left.style).toBe("thin");
+		expect([1, 2, 3, 15].map((c) => ws.getCell(top + 1, c).value)).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Full Day"]);
+		expect(ws.getCell(top + 1, 15).border.left.style).toBe("thin");
 	});
 });

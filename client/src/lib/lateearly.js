@@ -43,6 +43,36 @@ function shiftTimes(r) {
 }
 
 /**
+ * One day's late coming and early going, for a row off `dailyRows`.
+ *
+ * @param {{leave?: object[], now: string}} a  the Leave Application rows, and
+ *   `YYYY-MM-DD HH:MM`
+ * @returns {(r: object) => ({lateBy: number, earlyBy: number, late: boolean, early: boolean, noShift?: boolean} | null)}
+ *   minutes, and whether each side could be judged at all. null is a day
+ *   nobody is late for; `noShift` a day punched with no shift hours.
+ */
+export function lateEarlyOn({ leave, now }) {
+	const away = new Map();
+	for (const l of leave || []) if (l.status === "Approved") away.set(l.employee, (away.get(l.employee) || []).concat(l));
+	const onLeave = (r) => r.status === "On Leave" || (away.get(r.emp.name) || [])
+		.some((l) => String(l.from_date) <= r.date && r.date <= String(l.to_date));
+	return (r) => {
+		if (r.weekOff || !(r.in || r.out) || onLeave(r)) return null;
+		const w = shiftTimes(r);
+		if (!w && !r.lateMin && !r.earlyMin) return { lateBy: 0, earlyBy: 0, late: false, early: false, noShift: true };
+		const paired = Boolean(r.in && r.out) && !r.crossed;
+		const late = w && r.in ? minutesFrom(w.from, stamp(r.inStamp)) : 0;
+		const early = w && r.out ? minutesFrom(stamp(r.outStamp), w.to) : 0;
+		const ended = !w || w.to <= stamp(now);
+		return {
+			lateBy: r.lateMin || (r.judged ? 0 : measured(late, paired ? early : NaN)),
+			earlyBy: paired && ended ? r.earlyMin || (r.judged ? 0 : measured(early, late)) : 0,
+			late: Boolean(r.in), early: paired && ended,
+		};
+	};
+}
+
+/**
  * Every day somebody came late or left early.
  *
  * @param {object} a  everything `dailyRows` takes, and:
@@ -60,28 +90,19 @@ function shiftTimes(r) {
 export function lateEarlyDays({ assignments, now, ...a }) {
 	const dated = new Map();
 	for (const r of assignments || []) dated.set(r.employee, (dated.get(r.employee) || []).concat(r));
-	const away = new Map();
-	for (const l of a.leave || []) if (l.status === "Approved") away.set(l.employee, (away.get(l.employee) || []).concat(l));
-	const onLeave = (r) => r.status === "On Leave" || (away.get(r.emp.name) || [])
-		.some((l) => String(l.from_date) <= r.date && r.date <= String(l.to_date));
-
+	const measure = lateEarlyOn({ leave: a.leave, now });
 	const { rows } = dailyRows({ ...a, limit: 100000,
 		shiftOn: (e, iso) => (assignmentOn(iso, dated.get(e.name)) || {}).shift_type });
 	const none = new Set();
 	const judged = { late: new Set(), early: new Set() };
 	const days = [];
 	for (const r of rows) {
-		if (r.weekOff || !(r.in || r.out) || onLeave(r)) continue;
-		const w = shiftTimes(r);
-		if (!w && !r.lateMin && !r.earlyMin) { none.add(r.emp.name); continue; }
-		const paired = Boolean(r.in && r.out) && !r.crossed;
-		const late = w && r.in ? minutesFrom(w.from, stamp(r.inStamp)) : 0;
-		const early = w && r.out ? minutesFrom(stamp(r.outStamp), w.to) : 0;
-		const lateBy = r.lateMin || (r.judged ? 0 : measured(late, paired ? early : NaN));
-		const ended = !w || w.to <= stamp(now);
-		const earlyBy = paired && ended ? r.earlyMin || (r.judged ? 0 : measured(early, late)) : 0;
-		if (r.in) judged.late.add(r.emp.name);
-		if (paired && ended) judged.early.add(r.emp.name);
+		const m = measure(r);
+		if (!m) continue;
+		if (m.noShift) { none.add(r.emp.name); continue; }
+		const { lateBy, earlyBy } = m;
+		if (m.late) judged.late.add(r.emp.name);
+		if (m.early) judged.early.add(r.emp.name);
 		if (lateBy || earlyBy) days.push({ ...r, lateBy, earlyBy });
 	}
 	return { days, noShift: none.size, judged };
