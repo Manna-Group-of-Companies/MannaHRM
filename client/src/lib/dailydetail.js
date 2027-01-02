@@ -21,7 +21,7 @@
 
 import { getAttendanceRatio, isAutoPunch, ratioFromTimes } from "./attendanceratio.js";
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
-import { OT_DAY, isWeekOff, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
+import { OT_DAY, halfDayOn, isWeekOff, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
@@ -76,6 +76,10 @@ function leaveOn(iso, rows) {
 	const on = (rows || []).filter((r) => String(r.from_date) <= iso && iso <= String(r.to_date));
 	return on.find((r) => r.status === "Approved") || on.find((r) => r.status === "Open") || on[0] || null;
 }
+
+/** A day with one side of a pair only: a missed punch, the MSP Report's.
+    Somebody in today and not out yet is still at work, not missing one. */
+export const missedPunchOn = (r, today) => Boolean(r.in) !== Boolean(r.out) && !(r.date === today && r.in);
 
 const byEmp = (rows) => {
 	const m = new Map();
@@ -245,9 +249,17 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 			const offWorked = workedOffDay(iso, h,
 				a ? status === "Present" || status === "Work From Home" : Boolean(inAt && outAt) && !crossed);
 
+			/* How much of the day leave covers: all of it, or the half somebody
+			   was not here for. A leave day with no application read is a whole one. */
+			const lvOn = leaveOn(iso, lv.get(e.name));
+			const leaveDays = status === "Half Day" ? (lvOn && lvOn.status === "Approved" ? 0.5 : 0)
+				: status === "On Leave" || status === STATUS_WORD[LEAVE_PENDING] ? (halfDayOn(lvOn, iso) ? 0.5 : 1)
+					: 0;
+
 			rows.push({
 				emp: e,
 				date: iso,
+				leaveDays,
 				shift: shiftName,
 				shiftWindow: startM != null && endM != null ? `${clockOf(w.start_time)}-${clockOf(w.end_time)}` : "",
 				in: inAt ? String(inAt).slice(11, 16) : "",
@@ -299,6 +311,7 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				exceptions: judged ? a.custom_exceptions || "" : "",
 				policyNote: judged ? a.custom_policy_note || "" : "",
 				missedPunch: judged ? Number(a.custom_missed_punch) === 1 : false,
+				msp: missedPunchOn({ date: iso, in: inAt, out: outAt }, today),
 			});
 		}
 	}
@@ -337,6 +350,39 @@ export function monthRollup(rows) {
 		ot: hm(g.otMin),
 		otPending: hm(g.otPendingMin),
 	}));
+}
+
+/**
+ * What one person's days come to, for the line under them in the Excel
+ * (lib/fhreport.js `dailyDetailSheet`).
+ *
+ * Every day goes in once, in Monthly Summary's order — the status the site
+ * wrote first, then the week off or the festival — so the two cannot pay one
+ * Sunday twice. A half day is ½ here and ½ in leave or absent, as Factor HR
+ * counts it: the six figures always add up to the days. A day not over, or
+ * not reached yet, is in none of them. Leave applied for is leave, as the tiles
+ * over this report count it. `msp` is how many days miss a punch, and is beside
+ * the others, not one of them: those days are already in the rest.
+ */
+export function dayTotals(rows) {
+	const n = { present: 0, half: 0, leave: 0, off: 0, holiday: 0, absent: 0, msp: 0, otMin: 0 };
+	for (const r of rows) {
+		if (r.status === "Present" || r.status === "Work From Home") n.present++;
+		else if (r.status === "Half Day") {
+			n.half += 0.5;
+			n.leave += r.leaveDays || 0;
+			n.absent += 0.5 - (r.leaveDays || 0);
+		} else if (r.status === "Absent" || r.status === "Out Only") n.absent++;
+		else if (r.dayType === "weekoff") n.off++;
+		else if (r.dayType === "holiday") n.holiday++;
+		else if (r.status === "On Leave" || r.status === "Leave Applied") {
+			n.leave += r.leaveDays;
+			n.absent += 1 - r.leaveDays;
+		}
+		if (r.msp) n.msp++;
+		n.otMin += r.otMin || 0;
+	}
+	return n;
 }
 
 /** The figures over Daily Detail: what the days came to. A day with one punch

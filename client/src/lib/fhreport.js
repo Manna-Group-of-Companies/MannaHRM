@@ -14,6 +14,7 @@
    that shape instead of its own. Pure: no store, no site.
    --------------------------------------------------------------------------- */
 
+import { dayTotals } from "./dailydetail.js";
 import { assignmentOn } from "./roster.js";
 import { coordOf, coordText, mapLink, placeText } from "./punchplace.js";
 
@@ -242,6 +243,32 @@ const clockMinutes = (r) => {
    word the screen prints, a Sunday worked reading OT among them. */
 const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
 
+/** Minutes as Factor HR's Calculated Days: `9 Days 8 Hrs 5 Mins`, a day being
+    24 hours. A part that is nought is left out, and only the minute has a
+    singular, as in their file. */
+const calculatedDays = (mins) => [[Math.floor(mins / 1440), "Days"], [Math.floor((mins % 1440) / 60), "Hrs"],
+	[mins % 60, mins % 60 === 1 ? "Min" : "Mins"]].filter(([n]) => n).map((p) => p.join(" ")).join(" ");
+
+/** The line under one person's days, in Factor HR's own words and order (asked
+    for 2 January 2027, off their own report). Total Duration and OverTime
+    are the sums of the two columns over it. */
+function totalsLine(rows, otRead) {
+	const mins = rows.reduce((n, r) => n + Math.max(0, clockMinutes(r)), 0);
+	const t = dayTotals(rows);
+	return [
+		`Total Duration: ${fhSpan(mins) || "00:00"} hours`,
+		`(Calculated Days: ${calculatedDays(mins)})`,
+		`PresentDays = ${t.present.toFixed(2)}`,
+		`HalfDays = ${t.half.toFixed(2)}`,
+		`Leaves = ${t.leave.toFixed(2)}`,
+		`Week Off = ${t.off.toFixed(1)}`,
+		`Holiday = ${t.holiday.toFixed(1)}`,
+		`Absent + MSP (Deductible) = ${t.absent.toFixed(2)}`,
+		`MSP = ${t.msp}`,
+		`Total OverTime Duration : ${otRead ? `${fhSpan(t.otMin) || "00:00"} hours` : "—"}`,
+	].join(", ");
+}
+
 /**
  * Daily Attendance Detail Report: one line a day, a person's days together,
  * in the columns HR asked for on 8 December 2026 — Date, Emp Code, Name,
@@ -262,12 +289,17 @@ const FH_STATUS = { Present: "Full Day", "Work From Home": "Full Day" };
  * A night's Time Out is the next morning's clock, and
  * with no Out Date the sheet does not say so.
  *
+ * Under each person's days is their total (`totalsLine`), where Factor HR has
+ * it. The line over them stays out: the name is on every row.
+ *
  * @param {{rows: object[], from: string, to: string, company: string, punchType?: string, otRead?: boolean}} a
  */
 export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = true }) {
 	const code = (r) => String(r.emp.employee_number || r.emp.name || "");
-	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b)) || String(a.date).localeCompare(String(b.date)));
-	const out = list.map((r) => {
+	/* By the record too, so two people on one code are two blocks and two totals. */
+	const list = (rows || []).slice().sort((a, b) => code(a).localeCompare(code(b))
+		|| String(a.emp.name || "").localeCompare(String(b.emp.name || "")) || String(a.date).localeCompare(String(b.date)));
+	const dayRow = (r) => {
 		const [begin, end] = String(r.shiftWindow || "").split("-");
 		const status = r.statusText || r.status || "";
 		return [
@@ -284,7 +316,15 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 			otRead ? fhSpan(r.otPendingMin) : "",
 			status === "—" ? "" : FH_STATUS[status] || status,
 		];
-	});
+	};
+	const out = [];
+	for (let i = 0; i < list.length;) {
+		let end = i;
+		while (end < list.length && list[end].emp.name === list[i].emp.name) end++;
+		const theirs = list.slice(i, end);
+		out.push(...theirs.map(dayRow), { band: [[1, totalsLine(theirs, otRead)]], across: true });
+		i = end;
+	}
 	const lines = [
 		{ text: String(company || "Manna Group").toUpperCase(), bold: true },
 		{ text: "Daily Attendance Detail Report" },

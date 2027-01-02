@@ -8,6 +8,11 @@ import ExcelJS from "exceljs";
 import { sheetsXlsx } from "../src/lib/export.js";
 import { dailyDetailSheet, fhClock, inOutSheet, shiftReportSheet } from "../src/lib/fhreport.js";
 import { dailyRows } from "../src/lib/dailydetail.js";
+import { monthlySummaryRows } from "../src/lib/monthlysummary.js";
+
+/* The day rows, and the total under each person's. */
+const daysOf = (sh) => sh.rows.filter((r) => !r.band);
+const totalsOf = (sh) => sh.rows.filter((r) => r.band).map((r) => r.band[0][1]);
 
 /* Two people over Saturday 5 to Monday 7 December 2026, as the site would hand
    them over: HPT-001 on a day shift, HPT-002 on nights. */
@@ -122,8 +127,8 @@ describe("a Factor HR style sheet in Excel", () => {
 	it("Daily Attendance Detail: a past day with one punch has that punch and no duration", () => {
 		const at = (date, status, i, o) => ({ emp: { name: "E1", employee_number: "HPT-001" }, date, status, in: i, out: o,
 			inStamp: i ? `${date} ${i}:00` : "", outStamp: o ? `${date} ${o}:00` : "", ms: 0 });
-		const { rows } = dailyDetailSheet({ from: "2026-12-05", to: "2026-12-06", company: "C", rows: [
-			at("2026-12-05", "Present", "08:44", ""), at("2026-12-06", "Weekly Off", "", "08:26")] });
+		const rows = daysOf(dailyDetailSheet({ from: "2026-12-05", to: "2026-12-06", company: "C", rows: [
+			at("2026-12-05", "Present", "08:44", ""), at("2026-12-06", "Weekly Off", "", "08:26")] }));
 		expect(rows.map((r) => [r[6], r[7], r[8]])).toEqual([["08:44 AM", "", ""], ["", "08:26 AM", ""]]);
 	});
 
@@ -132,8 +137,9 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(sh.head).toEqual(["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
 			"Total Duration", "Over Time", "OT Pending", "Day Status"]);
 		expect(sh.headTop).toBeUndefined();
-		expect(sh.rows.some((r) => r.band)).toBe(false);
-		expect(sh.rows.map((r) => r[1])).toEqual(["HPT-001", "HPT-001", "HPT-001", "HPT-002", "HPT-002", "HPT-002"]);
+		/* Nothing over a person's days; their total is the one line under them. */
+		expect(sh.rows.map((r) => (r.band ? "total" : r[1]))).toEqual(
+			["HPT-001", "HPT-001", "HPT-001", "total", "HPT-002", "HPT-002", "HPT-002", "total"]);
 		/* A processed day: the site's times and hours, the shift's own window,
 		   approved overtime, Factor HR's Full Day. */
 		expect(sh.rows[0]).toEqual(["Sat 05-Dec-26", "HPT-001", "CHARLEYS JOSEPH", "Day", "08:30 AM", "04:30 PM",
@@ -141,7 +147,7 @@ describe("a Factor HR style sheet in Excel", () => {
 	});
 
 	it("Daily Attendance Detail: a night's leaving is the next morning's clock, a Sunday worked reads OT, an absence has no times", () => {
-		const { rows } = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
+		const rows = daysOf(dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" }));
 		expect(rows[3].slice(6, 8)).toEqual(["08:05 PM", "08:02 AM"]);
 		expect([rows[1][0], rows[1][6], rows[1][7], rows[1][11]]).toEqual(["Sun 06-Dec-26", "08:40 AM", "04:35 PM", "OT"]);
 		expect([rows[2][6], rows[2][7], rows[2][11]]).toEqual(["", "", "Absent"]);
@@ -149,7 +155,7 @@ describe("a Factor HR style sheet in Excel", () => {
 
 	it("Daily Attendance Detail: Total Duration is Time Out minus Time In as printed, seconds left out, over midnight too", () => {
 		const day = (i, o, ms, more) => ({ emp: { name: "E1", employee_number: "HPT-001" }, date: "2026-12-02", status: "Present", inStamp: i, outStamp: o, ms, ...more });
-		const spans = (rows) => dailyDetailSheet({ from: "2026-12-02", to: "2026-12-02", company: "C", rows }).rows.map((r) => r[8]);
+		const spans = (rows) => daysOf(dailyDetailSheet({ from: "2026-12-02", to: "2026-12-02", company: "C", rows })).map((r) => r[8]);
 		expect(spans([
 			day("2026-12-02 07:58:02", "2026-12-02 17:01:55", 544 * 60000),
 			day("2026-12-02 07:58:50", "2026-12-02 18:01:05.482913", 602 * 60000),
@@ -174,6 +180,90 @@ describe("a Factor HR style sheet in Excel", () => {
 		expect(one(row("Approved"))).toEqual(["12:12", "03:00", ""]);
 		expect(one(row("Rejected"))).toEqual(["12:12", "", ""]);
 		expect(one([], false)).toEqual(["12:12", "", ""]);
+	});
+
+	/* One person, a day each of everything a day can be: 1–9 December 2026, read
+	   on the 9th while they are still in. */
+	const mixed = () => ({
+		people: [{ name: "E1", employee_number: "HPT-001", employee_name: "CHARLEYS JOSEPH", default_shift: "Day" }],
+		from: "2026-12-01", to: "2026-12-10", today: "2026-12-09",
+		windows: { Day: { start_time: "8:30:00", end_time: "17:00:00" } },
+		attendance: [
+			{ employee: "E1", attendance_date: "2026-12-01", docstatus: 1, status: "Present", shift: "Day",
+				in_time: "2026-12-01 08:28:47", out_time: "2026-12-01 20:40:21", working_hours: 12.2 },
+			{ employee: "E1", attendance_date: "2026-12-02", docstatus: 1, status: "Half Day", shift: "Day",
+				in_time: "2026-12-02 08:30:00", out_time: "2026-12-02 12:31:00", working_hours: 4.02 },
+			{ employee: "E1", attendance_date: "2026-12-03", docstatus: 1, status: "Half Day", shift: "Day",
+				in_time: "2026-12-03 08:30:00", out_time: "2026-12-03 12:30:00", working_hours: 4 },
+			{ employee: "E1", attendance_date: "2026-12-04", docstatus: 1, status: "Absent" },
+			{ employee: "E1", attendance_date: "2026-12-05", docstatus: 1, status: "On Leave" },
+		],
+		/* Monday the 7th came in and never punched out; the 9th is today. */
+		punches: [{ employee: "E1", time: "2026-12-07 08:30:00" }, { employee: "E1", time: "2026-12-09 08:30:00" }],
+		leave: [
+			{ employee: "E1", leave_type: "Casual Leave", status: "Approved", from_date: "2026-12-03", to_date: "2026-12-03", half_day: 1, half_day_date: "2026-12-03" },
+			{ employee: "E1", leave_type: "Casual Leave", status: "Approved", from_date: "2026-12-05", to_date: "2026-12-05" },
+		],
+		holidaysOf: () => [{ holiday_date: "2026-12-08", description: "Feast" }],
+		overtime: [{ employee: "E1", ot_date: "2026-12-01", hours: 3, status: "Approved" }],
+	});
+	const totalOf = (a, more) => totalsOf(dailyDetailSheet({ from: a.from, to: a.to, company: "C", rows: dailyRows(a).rows, ...more }));
+	const figure = (line, name) => Number(new RegExp(`${name.replace(/[()+]/g, "\\$&")} = ([\\d.]+)`).exec(line)[1]);
+
+	it("Daily Attendance Detail: under each person is their total, in Factor HR's own words", () => {
+		expect(totalOf(mixed())).toEqual(["Total Duration: 20:13 hours, (Calculated Days: 20 Hrs 13 Mins), PresentDays = 1.00, "
+			+ "HalfDays = 1.00, Leaves = 1.50, Week Off = 1.0, Holiday = 1.0, Absent + MSP (Deductible) = 2.50, MSP = 1, "
+			+ "Total OverTime Duration : 03:00 hours"]);
+	});
+
+	it("Daily Attendance Detail: every finished day is in the total once, and today's and tomorrow's in none of it", () => {
+		const [line] = totalOf(mixed());
+		const sum = ["PresentDays", "HalfDays", "Leaves", "Week Off", "Holiday", "Absent + MSP (Deductible)"]
+			.reduce((n, k) => n + figure(line, k), 0);
+		expect(sum).toBe(8);
+	});
+
+	it("Daily Attendance Detail: the total counts the days as Monthly Summary does", () => {
+		const sunday = { employee: "E1", attendance_date: "2026-12-06", docstatus: 1, status: "Present", shift: "Day",
+			in_time: "2026-12-06 08:30:00", out_time: "2026-12-06 17:00:00", working_hours: 8.5 };
+		for (const a of [mixed(), { ...mixed(), attendance: mixed().attendance.concat([sunday]) }]) {
+			const [line] = totalOf(a);
+			const [m] = monthlySummaryRows(a);
+			expect([figure(line, "PresentDays"), figure(line, "HalfDays") * 2, figure(line, "Week Off"), figure(line, "Holiday"), figure(line, "Leaves")])
+				.toEqual([m.P, m.HD, m.WH, m.HO, m.CL]);
+		}
+	});
+
+	it("Daily Attendance Detail: Calculated Days leaves out a nought and says 1 Min, and a person with no hours has none", () => {
+		const day = (o, date = "2026-12-02") => ({ emp: { name: "E1", employee_number: "HPT-001" }, date: "2026-12-02", status: "Present",
+			inStamp: "2026-12-02 00:00:00", outStamp: o && `${date} ${o}:00`, ms: 0 });
+		const said = (...rows) => /^Total Duration: (.*?) hours, \(Calculated Days: (.*?)\)/.exec(
+			totalsOf(dailyDetailSheet({ from: "2026-12-02", to: "2026-12-02", company: "C", rows }))[0]).slice(1);
+		expect(said(day("00:34", "2026-12-05"))).toEqual(["72:34", "3 Days 34 Mins"]);
+		expect(said(day("00:01", "2026-12-05"))).toEqual(["72:01", "3 Days 1 Min"]);
+		expect(said(day("22:07"), day("00:00", "2026-12-03"))).toEqual(["46:07", "1 Days 22 Hrs 7 Mins"]);
+		expect(said(day("02:31"))).toEqual(["02:31", "2 Hrs 31 Mins"]);
+		expect(said(day("08:05", "2026-12-11"))).toEqual(["224:05", "9 Days 8 Hrs 5 Mins"]);
+		expect(said(day(""))).toEqual(["00:00", ""]);
+	});
+
+	it("Daily Attendance Detail: overtime that could not be read is not a total of 00:00", () => {
+		expect(totalOf(mixed(), { otRead: false })[0]).toMatch(/Total OverTime Duration : —$/);
+	});
+
+	it("Daily Attendance Detail in Excel: the total is one cell across the table, wrapped and tall enough to read", async () => {
+		const sh = dailyDetailSheet({ rows: DETAIL(), from: "2026-12-05", to: "2026-12-07", company: "Hi-Tech Pretreads" });
+		await sheetsXlsx([sh], "tot.xlsx");
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(saved.at(-1).buf);
+		const ws = wb.worksheets[0];
+		const at = ws.views[0].ySplit + 4;
+		const c = ws.getCell(at, 1);
+		expect(c.value).toMatch(/^Total Duration: 19:08 hours/);
+		expect(ws.getCell(at, 12).master.address).toBe(c.address);
+		expect(c.alignment.wrapText).toBe(true);
+		expect(ws.getRow(at).height).toBeGreaterThanOrEqual(30);
+		expect(ws.getCell(at + 1, 2).value).toBe("HPT-002");
 	});
 
 	it("Daily Attendance Detail in Excel: one heading row frozen over bordered rows, twelve columns", async () => {

@@ -19,7 +19,7 @@ import { DeptInline, useDept } from "@/components/DeptPick";
 import { useApp } from "@/store";
 import { loadDda, loadShiftWindows } from "@/api/attendance";
 import { active, onBooksDuring, scoped } from "@/lib/scope";
-import { dailyRows, hm } from "@/lib/dailydetail";
+import { dailyRows, hm, missedPunchOn } from "@/lib/dailydetail";
 import { monthlySummaryRows } from "@/lib/monthlysummary";
 import { DAY, dmy, fmt, isoAgo, lastOfMonth, monthStart, tidyDept, todayIso, ymd } from "@/lib/format";
 import { download, toCsv } from "@/lib/csv";
@@ -472,10 +472,9 @@ const MSP_COLS = [["Date", (r) => dmy(r.date), "mono"]].concat(WHO, [
 	["Status", (r) => r.statusText || r.status],
 ]);
 
-/** The days with one side of a pair only, newest first. Somebody in today and
-    not out yet is still at work, not missing a punch. */
+/** The days with one side of a pair only, newest first. */
 export const missedDays = (rows, today = todayIso()) => rows
-	.filter((r) => Boolean(r.in) !== Boolean(r.out) && !(r.date === today && r.in))
+	.filter((r) => missedPunchOn(r, today))
 	.sort((a, b) => b.date.localeCompare(a.date) || (a.emp.employee_name || "").localeCompare(b.emp.employee_name || ""));
 
 /** The MSP Report's file. */

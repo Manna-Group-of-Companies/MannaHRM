@@ -64,8 +64,9 @@ const CALIBRI = { name: "Calibri", size: 11 };
    `{text, hyperlink}` cell is a link. `headTop` is `[{text, from, to}]`, a
    heading over columns `from`..`to` (0-based): the heading is then two rows,
    and every other column's spans both. A row that is `{band: [[col, text,
-   bold], ...]}` is a line across the table — Daily Attendance Detail's
-   "Employee Code: … Name: …" over each person's days. */
+   bold], ...]}` is a line across the table, and with `across` it is one cell
+   over every column, wrapped — Daily Attendance Detail's total under each
+   person's days. */
 /* Excel has no time zone: ExcelJS writes a Date's UTC clock, so local midnight
    on 1 November, written in India, was 31 October 18:30 in the file — a day
    heading one day early and a punch five and a half hours early. A Date goes
@@ -111,6 +112,7 @@ function factohrSheet(ws, sh) {
 		}
 	}
 	ws.views = [{ state: "frozen", ySplit: head.number }];
+	const across = [];
 	for (const cells of sh.rows) {
 		if (cells.band) {
 			const r = ws.addRow([]);
@@ -122,6 +124,11 @@ function factohrSheet(ws, sh) {
 				for (let i = 1; i <= sh.head.length; i++) {
 					r.getCell(i).border = { top: edge, bottom: edge, ...(i === 1 ? { left: edge } : {}), ...(i === sh.head.length ? { right: edge } : {}) };
 				}
+			}
+			if (cells.across) {
+				ws.mergeCells(r.number, 1, r.number, sh.head.length);
+				r.getCell(1).alignment = { wrapText: true, vertical: "top" };
+				across.push(r);
 			}
 			continue;
 		}
@@ -139,6 +146,10 @@ function factohrSheet(ws, sh) {
 		for (const r of sh.rows) if (!r.band) w = Math.max(w, len(r[i]));
 		ws.getColumn(i + 1).width = Math.min(Math.max(w + 2, 9), 50);
 	});
+	/* Excel does not grow a merged row to its text, so it is given the lines it
+	   needs at these widths. */
+	const wide = sh.head.reduce((n, h, i) => n + ws.getColumn(i + 1).width, 0);
+	for (const r of across) r.height = 15 * Math.ceil(String(r.getCell(1).value).length / wide);
 }
 
 /** One workbook, one worksheet per sheet. */
@@ -244,9 +255,9 @@ export async function sheetsPdf(sheets, name) {
 			startY: y + 6,
 			margin: { left: M, right: M, bottom: M + 10 },
 			head: [sh.head.map(pdfText)],
-			/* A band row (lib/fhreport.js) is one bold line across the table. */
+			/* A band row (lib/fhreport.js) is one line across the table. */
 			body: sh.rows.length ? sh.rows.map((r) => (r.band
-				? [{ content: pdfText(r.band.map((b) => b[1]).join("  ")), colSpan: sh.head.length, styles: { fontStyle: "bold" } }]
+				? [{ content: pdfText(r.band.map((b) => b[1]).join("  ")), colSpan: sh.head.length, styles: { fontStyle: r.band.some((b) => b[2]) ? "bold" : "normal" } }]
 				: r.map(pdfText))) : [[{ content: "No rows.", colSpan: Math.max(sh.head.length, 1) }]],
 			styles: { fontSize: sh.head.length > 10 ? 6.5 : 8, cellPadding: 3, overflow: "linebreak" },
 			headStyles: { fillColor: sh.color || rgbOf(sh.headFill) || [47, 84, 150], textColor: 255 },
