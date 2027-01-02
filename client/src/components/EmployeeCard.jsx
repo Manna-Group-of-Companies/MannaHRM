@@ -2,6 +2,7 @@ import Avatar from "@/components/Avatar";
 import { EICON } from "@/data/employees";
 import { tidyDept } from "@/lib/format";
 import { isTaggedHeadOffice } from "@/lib/headoffice";
+import { managerTag } from "@/lib/managertag";
 import { isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails } from "@/lib/scope";
 
@@ -59,7 +60,7 @@ export default function EmployeeCard({ e, onOpen, boss = null }) {
 					{e.status || "—"}
 					{on && isManager && (
 							<span className="emgr" title="Tagged as a Manager: offered as Reporting Manager to new people in the same company.">
-								★ Manager
+								★ {managerTag(e)}
 							</span>
 						)}
 						{on && isTaggedOffice(e) && <span className="k-office" title="Tagged as an office employee">Office</span>}

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
+import { Provider } from "react-redux";
 
 import EmployeeCard from "@/components/EmployeeCard";
+import EmployeeMaster from "@/features/employees/EmployeeMaster";
+import EmployeeProfile from "@/features/employees/EmployeeProfile";
+import { store, set, resetStore } from "@/store";
+import { loadedState } from "./fixture";
 
 /* Employee Master's cards show the Manager tag and who a person reports to
    (asked for by HR, 18 November 2026). */
@@ -17,6 +22,20 @@ describe("a card on Employee Master", () => {
 		const v = render(<EmployeeCard e={person({ custom_is_manager: 1 })} onOpen={() => {}} />);
 		expect(v.container.querySelector(".emgr").textContent).toBe("★ Manager");
 		expect(v.container.querySelector(".ecard").classList.contains("ecard-mgr")).toBe(true);
+	});
+
+	it("says Sales Manager for a sales manager, and Manager for every other manager", () => {
+		const tag = (designation, over = { custom_is_manager: 1 }) => {
+			const v = render(<EmployeeCard e={person({ designation, ...over })} onOpen={() => {}} />);
+			const said = v.container.querySelector(".emgr")?.textContent ?? null;
+			v.unmount();
+			return said;
+		};
+		expect(tag("Sales Manager")).toBe("★ Sales Manager");
+		expect(tag("SALES MANAGER ")).toBe("★ Sales Manager");
+		for (const d of ["Production Manager", "Territory Manager", "Sales Officer", "", null]) expect(tag(d)).toBe("★ Manager");
+		// The designation alone is not the tick.
+		expect(tag("Sales Manager", { custom_is_manager: 0 })).toBeNull();
 	});
 
 	it("has no tag for everybody else, whether the field is 0, empty or absent on the site", () => {
@@ -65,5 +84,34 @@ describe("a card on Employee Master", () => {
 		expect(v.container.querySelector(".emgr")).toBeNull();
 		expect(v.container.querySelector(".ecard-mgr")).toBeNull();
 		expect(v.container.textContent).not.toContain("Reports to");
+	});
+});
+
+/* Asked for 2 January 2027: a sales manager's gold tag says so, everywhere it
+   is drawn. */
+describe("a sales manager's tag off the card", () => {
+	const seat = () => {
+		resetStore();
+		const st = loadedState();
+		const employees = st.employees.map((e, i) => (i < 2 ? { ...e, status: "Active", custom_is_manager: 1, designation: i ? "Production Manager" : "Sales Manager" } : e));
+		set({ ...st, employees, byName: Object.fromEntries(employees.map((e) => [e.name, e])) });
+		return employees;
+	};
+
+	it("says Sales Manager on their row of Employee Master, and Manager on the next one's", async () => {
+		const [sales, other] = seat();
+		const v = render(<Provider store={store}><EmployeeMaster /></Provider>);
+		await act(async () => {});
+		const tag = (e) => v.container.querySelector(`tbody [data-emp="${e.name}"] .k-mgr`).textContent;
+		expect([tag(sales), tag(other)]).toEqual(["★ Sales Manager", "★ Manager"]);
+	});
+
+	it("says Sales Manager at the head of their profile, and Manager on anybody else's", () => {
+		for (const [e, said] of seat().slice(0, 2).map((p, i) => [p, i ? "★ Manager" : "★ Sales Manager"])) {
+			set({ empSel: e.name, empDoc: { [e.name]: { ...e, doctype: "Employee", docstatus: 0 } }, proftab: "about" });
+			const v = render(<Provider store={store}><EmployeeProfile /></Provider>);
+			expect(v.container.querySelector(".prohead .k-mgr").textContent).toBe(said);
+			v.unmount();
+		}
 	});
 });

@@ -5,6 +5,7 @@ import { go } from "@/routes/router";
 import { loadEmployeeFiles, loadOnBoard } from "@/api/load";
 import { loadProfileLeave } from "@/api/profileleave";
 import { isTaggedHeadOffice } from "@/lib/headoffice";
+import { managerTag } from "@/lib/managertag";
 import { isTaggedOffice, leavePlans } from "@/lib/monthlyleave";
 import { apiCall, apiDeleteFile, apiUpload } from "@/api/client";
 import { forgetEmployeeDoc, useEmployeeDoc } from "@/features/employees/useEmployeeDoc";
@@ -1065,7 +1066,7 @@ function Header({ doc, onRefresh, deskHref, editing, edit, onEdit, pic, onPhoto,
 					<small className="prosub">{[doc.employee_number, doc.designation].filter(Boolean).join(" · ") || "—"}</small>
 					<span className={`k-pill ${on ? "k-p-green" : "k-p-grey"}`}>{doc.status || "—"}</span>
 					{on && Number(doc.custom_is_manager) === 1 ? (
-						<span className="k-mgr" title="Tagged as a Manager: offered as Reporting Manager to new people in the same company.">★ Manager</span>
+						<span className="k-mgr" title="Tagged as a Manager: offered as Reporting Manager to new people in the same company.">★ {managerTag(doc)}</span>
 					) : null}
 					{on && isTaggedOffice(doc) ? <span className="k-office" title="Tagged as an office employee">Office</span> : null}
 					{on && isTaggedHeadOffice(doc) ? <span className="k-office k-head-office" title="Tagged as working at the head office">Head Office</span> : null}

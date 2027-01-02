@@ -6,6 +6,7 @@ import { saveEmployee } from "@/api/employee";
 import { forgetEmployeeDoc } from "@/features/employees/useEmployeeDoc";
 import { accessFor } from "@/lib/fieldaccess";
 import { HEAD_OFFICE_FIELD, isTaggedHeadOffice } from "@/lib/headoffice";
+import { managerTag } from "@/lib/managertag";
 import { OFFICE_FIELD, isTaggedOffice } from "@/lib/monthlyleave";
 import { isOn, needsDetails, scoped, uniq } from "@/lib/scope";
 import { fmt, tidyDept, todayIso } from "@/lib/format";
@@ -607,7 +608,7 @@ export default function EmployeeMaster() {
 											<td className="k-title-cell"><Who name={e.employee_name || e.name} sub={on ? mailOf(e) : ""}
 												tag={on ? (
 													<>
-														{Number(e.custom_is_manager) === 1 ? <span className="k-mgr" title="Tagged as a Manager">★ Manager</span> : null}
+														{Number(e.custom_is_manager) === 1 ? <span className="k-mgr" title="Tagged as a Manager">★ {managerTag(e)}</span> : null}
 														{isTaggedOffice(e) ? <span className="k-office" title="Tagged as an office employee">Office</span> : null}
 														{isTaggedHeadOffice(e) ? <span className="k-office k-head-office" title="Tagged as working at the head office">Head Office</span> : null}
 													</>
