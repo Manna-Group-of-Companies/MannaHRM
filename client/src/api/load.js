@@ -11,7 +11,7 @@ import { lastOfMonth, todayIso } from "@/lib/format";
 import { LEAVE_TYPE_NAME } from "@/lib/monthlyleave";
 import { credited } from "@/lib/sundayleave";
 import { byMachine } from "@/lib/direction";
-import { isDemoCompany } from "@/data/companies";
+import { isHiddenCompany } from "@/data/companies";
 import { readCorrectionScope } from "@/api/correctionscope";
 import { decidable, needsOfficeApproval, queueScope, splitLeave } from "@/lib/correctionscope";
 
@@ -265,8 +265,8 @@ export async function load() {
 			listAll("Work Location", ["name", "location_name", "is_active"]).catch(() => []),
 		]);
 
-		// The demo company is never offered — see isDemoCompany.
-		const realCompanies = (companies || []).filter((c) => !isDemoCompany(c.name));
+		// The demo company and Manna Tyre UAE are never offered — see isHiddenCompany.
+		const realCompanies = (companies || []).filter((c) => !isHiddenCompany(c.name));
 		set({
 			employees: emps,
 			byName: Object.fromEntries(emps.map((e) => [e.name, e])),

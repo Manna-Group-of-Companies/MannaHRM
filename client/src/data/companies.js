@@ -61,3 +61,13 @@ export const companyForSlug = (slug) =>
     dashboard stops offering it. Matched on the word, so a real name that
     merely contains the letters is not caught. */
 export const isDemoCompany = (name) => /\bdemo\b/i.test(String(name || ""));
+
+/** Real companies kept off every company list as well. Manna Tyre UAE (asked
+    for 2 January 2027): nobody is on its books, so it drew empty pages. The
+    record stays on the site. Before anybody is employed there, take it out of
+    this set — nobody can be added to a company that is not offered. */
+const HIDDEN = new Set(["manna tyre uae"]);
+
+/** Whether a company is left out of every company list in this dashboard. */
+export const isHiddenCompany = (name) =>
+	isDemoCompany(name) || HIDDEN.has(String(name || "").trim().toLowerCase());
