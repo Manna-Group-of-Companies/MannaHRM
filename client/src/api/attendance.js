@@ -331,7 +331,7 @@ export async function loadDda(from, to, emp, force) {
 			.catch(() => listAll(dt, short, filters, 1000))
 			.catch(() => null);
 
-	const [attendance, punches, leave, overtime] = await Promise.all([
+	const [attendance, punches, leave, overtime, corrections] = await Promise.all([
 		listAll("Attendance", DDA_ATT_POLICY,
 			who.concat([["attendance_date", ">=", from], ["attendance_date", "<=", to], ["docstatus", "=", 1]]), 1000)
 			.catch(() => read("Attendance", DDA_ATT_FIELDS, DDA_ATT_MIN,
@@ -342,6 +342,11 @@ export async function loadDda(from, to, emp, force) {
 			who.concat([["from_date", "<=", to], ["to_date", ">=", from]])),
 		read("Employee Overtime", OT_FIELDS, OT_FIELDS_MIN,
 			who.concat([["ot_date", ">=", from], ["ot_date", "<=", to]])),
+		/* The corrections that were made, for the Regularized column. Refused, it
+		   is not in `err`, which stops a report: the corrections' own punches
+		   still mark the days. */
+		read(getState().regDoctype || "Employee Attendance Regularization", AR_FIELDS, AR_MIN,
+			who.concat([["attendance_date", ">=", from], ["attendance_date", "<=", to], ["status", "in", ["Approved", "Completed"]]])),
 	]);
 
 	if (getState().ddaData.key !== key) return;
@@ -353,6 +358,7 @@ export async function loadDda(from, to, emp, force) {
 			err: refused.length ? `The site would not answer for ${refused.join(", ")}.` : "",
 			attendance: attendance || [], punches: punches || [], leave: leave || [],
 			overtime: overtime || [], otRead: overtime !== null,
+			corrections: corrections || [],
 		},
 	});
 }

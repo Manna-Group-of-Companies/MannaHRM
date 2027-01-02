@@ -476,7 +476,10 @@ existing `Attendance Log` history should be migrated is still open.
   (`features/attendance/latemonth.js`), and no pay reads them. Empty means
   nobody can say, 0:00 means never; Personal Break is always empty, because no
   machine here records a break. Daily Attendance Detail's Excel and PDF have the
-  same three a day (`lateEarlyOn` in `lib/lateearly.js`), and they add up to it. **Somebody who already has a salary
+  same three a day (`lateEarlyOn` in `lib/lateearly.js`), and they add up to it. Its last column,
+  **Regularized** (HR, the same day), says In, Out or In & Out for a time a
+  correction put there, and Yes for a corrected day whose time is not the one
+  shown; a side HR cleared leaves no correction, so it is not marked. **Somebody who already has a salary
   is changed from the date on the page** (HR, 1 January 2027; until then the
   upload left them alone and sent HR to Increments, which is hidden): a new
   assignment from that date, the old one paying the months before, saved only

@@ -318,7 +318,7 @@ const initial = {
 	/** Shift Assignments touching a range, for the days with no shift written yet. */
 	datedShifts: { key: "", state: "", err: "", rows: [] },
 	/** Daily Detail's range, as read on Generate — see api/attendance.js loadDda. */
-	ddaData: { key: "", state: "", err: "", attendance: [], punches: [], leave: [], overtime: [] },
+	ddaData: { key: "", state: "", err: "", attendance: [], punches: [], leave: [], overtime: [], corrections: [] },
 
 	/* Factor HR's Salary Master is one person at a time, like their
 	   regularization screen — who is picked is state, not a scroll position.

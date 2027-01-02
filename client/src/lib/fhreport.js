@@ -286,6 +286,9 @@ function totalsLine(rows, otRead) {
  * still measures it against the shift. Personal Break is always empty —
  * nothing here records a break.
  *
+ * **Regularized** is last (HR, 2 January 2027): In, Out or In & Out, for the
+ * times on the row a correction put there; empty on a day nobody corrected.
+ *
  * `rows` are lib/dailydetail.js `dailyRows`, so every figure is the screen's:
  * the site's Attendance where it wrote the day, the punches where it did not,
  * approved overtime only; Total Duration alone is Time Out minus Time In to
@@ -329,6 +332,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 			fhSpan(r.otMin),
 			otRead ? fhSpan(r.otPendingMin) : "",
 			status === "—" ? "" : FH_STATUS[status] || status,
+			r.regularized || "",
 		];
 	};
 	const out = [];
@@ -347,7 +351,7 @@ export function dailyDetailSheet({ rows, from, to, company, punchType, otRead = 
 		{ text: `Punch Type: ${punchType || "All"}` },
 	];
 	const head = ["Date", "Emp Code", "Name", "Shift", "Shift Begin Time", "Shift End Time", "Time In", "Time Out",
-		"Total Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time", "OT Pending", "Day Status"];
+		"Total Duration", "Personal Break Duration", "Late Coming By", "Early Going By", "Over Time", "OT Pending", "Day Status", "Regularized"];
 	return {
 		factohr: true,
 		title: "Daily Attendance Detail",

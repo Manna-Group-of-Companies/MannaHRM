@@ -76,7 +76,7 @@ function ddaRows(s) {
 	const people = ddaPeople(s);
 	const out = dailyRows({
 		people, from, to,
-		attendance: d.attendance, punches: d.punches, leave: d.leave, overtime: d.overtime,
+		attendance: d.attendance, punches: d.punches, leave: d.leave, overtime: d.overtime, corrections: d.corrections,
 		holidaysOf: (e) => {
 			const co = s.companies.find((c) => c.name === e.company);
 			return s.holidays[e.holiday_list || (co && co.default_holiday_list) || ""] || [];

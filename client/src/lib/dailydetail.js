@@ -23,6 +23,7 @@ import { getAttendanceRatio, isAutoPunch, ratioFromTimes } from "./attendancerat
 import { resolveDayStatus, ABSENT, HOLIDAY, LEAVE_PENDING, ON_FLOOR, ON_LEAVE, PRESENT, UNMARKED } from "./rules.js";
 import { OT_DAY, halfDayOn, isWeekOff, minutesText, placeOuts, workDateOf, workDayPunches, workedOffDay } from "./roster.js";
 import { periodOf } from "./format.js";
+import { CORRECTION_PREFIX } from "./punchplace.js";
 import { autoOtMinutes, otDay, shiftMinutes } from "./overtime.js";
 
 const two = (n) => String(n).padStart(2, "0");
@@ -109,6 +110,23 @@ export function punchesByWorkDay({ people, punches, attendance, windows, shiftOn
 	return byDay;
 }
 
+/** What was regularized on each day, as the Regularized column says it (HR, 2
+    January 2027): which of the times shown is a correction's, or Yes for a day
+    with a correction behind it whose time is not the one shown.
+
+    The side is read off the punch the correction wrote, not off the correction:
+    that carries both times as typed, the one nobody changed among them. A side
+    HR cleared left no correction and no punch, so it cannot be told here. */
+function regularizedOn(punches, corrections) {
+	const at = (who, t) => `${who}|${String(t || "").slice(0, 19)}`;
+	const wrote = new Set((punches || [])
+		.filter((c) => String(c.device_id || "").startsWith(CORRECTION_PREFIX) && !Number(c.skip_auto_attendance))
+		.map((c) => at(c.employee, c.time)));
+	const days = new Set((corrections || []).map((c) => c.employee + "|" + String(c.attendance_date).slice(0, 10)));
+	return (who, iso, inAt, outAt) => [inAt && wrote.has(at(who, inAt)) && "In", outAt && wrote.has(at(who, outAt)) && "Out"]
+		.filter(Boolean).join(" & ") || (days.has(who + "|" + iso) ? "Yes" : "");
+}
+
 /**
  * The report's rows.
  *
@@ -126,8 +144,10 @@ export function punchesByWorkDay({ people, punches, attendance, windows, shiftOn
  * @param {number} [a.limit]
  * @param {(e, iso) => string} [a.shiftOn]  the shift HR gave for a date, for a
  *   day the site has not written yet; without it that day is the default's
+ * @param {object[]} [a.corrections]  Employee Attendance Regularization rows that were approved
  */
-export function dailyRows({ people, from, to, attendance, punches, leave, holidaysOf, windows, today, dow = [], punch = "", limit = 1500, overtime, shiftOn }) {
+export function dailyRows({ people, from, to, attendance, punches, leave, holidaysOf, windows, today, dow = [], punch = "", limit = 1500, overtime, shiftOn, corrections }) {
+	const regularized = regularizedOn(punches, corrections);
 	/* Overtime (18 Nov 2026): the punches' OT is shown as pending, and only an
 	   approved Employee Overtime row is paid — see lib/overtime.js. */
 	const otRow = new Map((overtime || []).map((r) => [r.employee + "|" + String(r.ot_date).slice(0, 10), r]));
@@ -303,6 +323,7 @@ export function dailyRows({ people, from, to, attendance, punches, leave, holida
 				ratio: (byDay.get(e.name + "|" + iso) || []).some(isAutoPunch)
 					? getAttendanceRatio(byDay.get(e.name + "|" + iso))
 					: ratioFromTimes(inAt, outAt),
+				regularized: regularized(e.name, iso, inAt, outAt),
 				weekOff,
 				dayType: weekOff ? "weekoff" : h ? "holiday" : "",
 				source,
