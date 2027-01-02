@@ -171,6 +171,17 @@ export function columnsOf(row, dedKinds = {}) {
 	return { basic, da, hra, conveyance, other: rest, overtime, bata, food, due, pf, esi, ptax, lwf, insurance, advance: sum("advance"), loan: sum("loan"), unmapped };
 }
 
+/** "No. of Days Eligible" for somebody with a slip, out of the month's `days`.
+    A slip does not count the weekly offs and holidays at all — 26 of 26 is a full
+    December — while the register counts them as paid, so what the slip cut is the
+    working days it did not pay and never the month less its payment days. That
+    read as five days' loss of pay on a salary paid in full (HR, 2 January 2027).
+    A row that does not say its working days keeps its payment days as they are. */
+export function eligibleDays({ paymentDays, workingDays }, days) {
+	if (!(n(workingDays) > 0)) return paymentDays;
+	return cents(days - Math.max(0, n(workingDays) - n(paymentDays)));
+}
+
 /**
  * The register's rows for one company and month.
  *
@@ -226,6 +237,7 @@ export function registerRows({ sheet, ym, people = new Map(), attendance = new M
 			joined: who.date_of_joining || "",
 			days,
 			paymentDays: r.paymentDays,
+			workingDays: r.workingDays,
 			clBrought: carry ? Number(carry.brought.toFixed(2)) : "",
 			clEarned: carry ? Number(carry.earned.toFixed(2)) : "",
 			agreed: ssa ? n(ssa.base) : 0,

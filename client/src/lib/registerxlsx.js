@@ -22,7 +22,7 @@
    screens that never export do not download it. */
 
 import { DAYS, LEFT, RIGHT, ROW_HEIGHTS, STYLES } from "@/data/registerlayout";
-import { LEGEND, daysIn } from "@/lib/register";
+import { LEGEND, daysIn, eligibleDays } from "@/lib/register";
 import { MONTHS } from "@/lib/format";
 import { settleFormulas } from "@/lib/xlsxsettle";
 
@@ -501,8 +501,9 @@ export function addRegisterSheet(wb, rows, opts) {
 			calc("AR", `${ref("AP")}+${ref("AQ")}`, a.available);
 			calc("AS", `${ref("AR")}-${ref("AO")}`, a.balance);
 		}
-		put("AT", p.paymentDays);
-		calc("AU", `(${firstDay}$4)-${ref("AT")}`, round2(days - (Number(p.paymentDays) || 0)));
+		const eligible = eligibleDays(p, days);
+		put("AT", eligible);
+		calc("AU", `(${firstDay}$4)-${ref("AT")}`, round2(days - (Number(eligible) || 0)));
 
 		put("BA", money(p.overtime));
 		put("BB", money(p.bata));

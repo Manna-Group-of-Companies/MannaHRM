@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LEGEND, columnsOf, dayCell, daysIn, fillFromPunches, registerChecks, registerRows, weekday } from "@/lib/register";
+import { eligibleDays, LEGEND, columnsOf, dayCell, daysIn, fillFromPunches, registerChecks, registerRows, weekday } from "@/lib/register";
 import { letter, registerBook, registerWorkbook, sheetName } from "@/lib/registerxlsx";
 import { buildSheet } from "@/lib/salarysheet";
 
@@ -48,6 +48,34 @@ describe("the register's days", () => {
 		/* Somebody who came in on a Sunday is present, not off. */
 		expect(dayCell("Present", { sunday: true })).toBe(1);
 		expect(LEGEND).toEqual([1, 0.5, "L", "SNDY", "HOL"]);
+	});
+});
+
+describe("the days a slip paid, as the register counts them (HR, 2 January 2027)", () => {
+	/* December 2026: 31 days, four Sundays and Christmas, so a slip has 26 working days. */
+	const made = (working, paid) => buildSheet({
+		slips: [slip("E1", "Anand", 17100, 0, 17100, { total_working_days: working, payment_days: paid })],
+		details: [line("SAL-E1", "earnings", "Basic", 17100, 1)],
+	});
+	const cells = async (working, paid) => {
+		const ws = (await registerWorkbook(registerRows({ sheet: made(working, paid), ym: "2026-12", company: "C" }), { ym: "2026-12", company: "C" })).getWorksheet("Wages Register");
+		return { eligible: ws.getCell("AU6").value, lop: saved(ws.getCell("AV6")), paidDays: saved(ws.getCell("BV6")), due: ws.getCell("BM6").value, net: ws.getCell("CS6").value };
+	};
+
+	it("is no loss of pay when the slip paid every working day, Sundays and holidays and all", async () => {
+		expect(await cells(26, 26)).toEqual({ eligible: 31, lop: { formula: "(H$4)-AU6", result: 0 }, paidDays: { formula: "AU6", result: 31 }, due: 17100, net: 17100 });
+	});
+
+	it("is exactly the working days the slip did not pay, halves too", async () => {
+		expect(await cells(26, 25)).toMatchObject({ eligible: 30, lop: { result: 1 } });
+		expect(await cells(26, 24.5)).toMatchObject({ eligible: 29.5, lop: { result: 1.5 } });
+		expect(await cells(26, 0)).toMatchObject({ eligible: 5, lop: { result: 26 } });
+	});
+
+	it("is the same on a site whose slips do count the holidays, and as before on a slip that does not say", () => {
+		expect(eligibleDays({ workingDays: 31, paymentDays: 29 }, 31)).toBe(29);
+		expect(eligibleDays({ workingDays: 0, paymentDays: 30 }, 31)).toBe(30);
+		expect(eligibleDays({ paymentDays: 30 }, 30)).toBe(30);
 	});
 });
 
