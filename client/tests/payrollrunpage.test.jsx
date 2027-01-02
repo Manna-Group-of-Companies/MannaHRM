@@ -428,7 +428,7 @@ describe("step 4 — the sheet", () => {
 		expect(v.container.textContent).not.toContain("EPF wages by");
 		/* Manna Rubber is picked in the top bar, so the file is that company alone,
 		   on tabs under its own abbreviation. */
-		expect(parts.map((p) => p.sheet)).toEqual(["MR Salary-1", "MR Cash-1", "MR Diff Cash", "MR Labour supply"]);
+		expect(parts.map((p) => p.sheet)).toEqual(["MR Salary-1", "MR Cash-1", "MR Diff Cash", "Labour supply"]);
 		expect(v.container.textContent).toContain(`5-tab Excel for ${periodLabel(YM)} downloaded.`);
 	});
 

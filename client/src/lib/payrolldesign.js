@@ -4,7 +4,7 @@
 
    The five tabs are Manna Rubber Products' (MRPPL), and Soorya Rubbers is paid
    with it: picking MRPPL in the top bar brings Soorya in too. Every other
-   company gets the same tabs under its own abbreviation — never MRPPL's, which
+   company gets the same tabs but Soorya's, under its own abbreviation — never MRPPL's, which
    is where they landed while "Manna" in a name was enough to count as MRPPL
    (12 October 2026). */
 
@@ -148,7 +148,8 @@ function payTabs(rows, { prefix, company, bankCap, allPreview }) {
 }
 
 /** Split the full payroll-register rows into the reference workbook's tabs.
-    @param registers [{company, title?, abbr?, preview?, rows}] — one a company read */
+    @param registers [{company, title?, abbr?, preview?, rows}] — one a company
+    read, and one more for each other company BMS's workers were taken from */
 export function payrollDesignParts(registers, { bankCap = 20000, pfShare } = {}) {
 	/* `pfShare` is the EPF calculation HR chose for this file — 100 or 50, Basic
 	   + DA as a share of the pay due — and it decides EPF wages on every tab. */
@@ -175,14 +176,27 @@ export function payrollDesignParts(registers, { bankCap = 20000, pfShare } = {})
 			{ sheet: "Labour supply", company: "Manna Rubber Products Pvt.Ltd", rows: labour, preview: allPreview(labour) },
 		);
 	}
+	/* One set of tabs a company, however many registers came for it. The
+	   download adds BMS's workers from every other company as a register of their
+	   own, and each one made the whole set again — "HRI Salary-1 (2)", "(3)" —
+	   empty but for a worker or two (HR, 2 January 2027). */
+	const others = new Map();
 	for (const p of (registers || []).filter((x) => !inGroup(x))) {
-		const rows = (p.rows || []).map(tag(p));
-		const title = p.title || p.company;
-		const prefix = shortOf(p);
+		const key = p.company || p.title || "";
+		others.set(key, [...(others.get(key) || []), p]);
+	}
+	/* The names are MRPPL's own, so a company's file has a plain "Labour supply"
+	   too. A workbook cannot hold two of one name, so with several companies in
+	   it the tab says whose it is. */
+	const alone = !group.length && others.size === 1;
+	for (const own of others.values()) {
+		const rows = own.flatMap((p) => (p.rows || []).map(tag(p)));
+		const title = own[0].title || own[0].company;
+		const prefix = shortOf(own[0]);
 		const labour = rows.filter(labourRow);
 		parts.push(
 			...payTabs(rows.filter((r) => !labourRow(r)), { prefix, company: title, bankCap, allPreview }),
-			{ sheet: `${prefix} Labour supply`, company: title, rows: labour, preview: allPreview(labour) },
+			{ sheet: alone ? "Labour supply" : `${prefix} Labour supply`, company: title, rows: labour, preview: allPreview(labour) },
 		);
 	}
 	return parts.map((p) => ({ ...p, count: p.rows.length }));

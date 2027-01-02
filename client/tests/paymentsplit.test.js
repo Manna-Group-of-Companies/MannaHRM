@@ -231,6 +231,37 @@ describe("which companies the 5-tab Excel covers, by the company in the top bar"
 	});
 });
 
+describe("every company's file has the MRPPL file's tabs, less Soorya Rubbers (HR, 2 January 2027)", () => {
+	const HRI = { company: "Hi-Tech Rubber Industries", title: "Hi-Tech Rubber Industries", abbr: "HRI" };
+	const bms = (code, company) => ({ employee: code, code, company, kind: "Salary", days });
+	/* As PayrollRun sends it: the company, then BMS's workers off each of the others. */
+	const registers = [
+		{ ...HRI, rows: [slip("HRI-003", 15000), slip("HRI-006", 30000)] },
+		{ ...HRI, preview: true, rows: [bms("MRP-251(BMS)", "Manna Rubber Products Private Limited")] },
+		{ ...HRI, preview: true, rows: [bms("HPT-099(BMS)", "Manna Treads"), bms("HPT-120(BMS)", "Manna Treads")] },
+	];
+
+	it("makes each tab once, with BMS's workers from every company on the one Labour supply tab", async () => {
+		const parts = payrollDesignParts(registers);
+		const names = ["HRI Salary-1", "HRI Cash-1", "HRI Diff Cash", "Labour supply"];
+		expect(parts.map((p) => p.sheet)).toEqual(names);
+		expect(parts[3].rows.map((r) => r.code)).toEqual(["MRP-251(BMS)", "HPT-099(BMS)", "HPT-120(BMS)"]);
+		expect(parts[0].rows.map((r) => r.code)).toEqual(["HRI-003", "HRI-006"]);
+		/* Their attendance is a preview; the company's own slips are still not one. */
+		expect(parts.map((p) => p.preview)).toEqual([false, false, false, true]);
+		const wb = await registerBook(parts, { ym: "2026-12" });
+		expect(wb.worksheets.map((ws) => ws.name)).toEqual(names);
+	});
+
+	it("says whose Labour supply it is when the file holds several companies", () => {
+		const mt = { company: "Manna Treads", abbr: "MT", rows: [slip("T1", 15000)] };
+		expect(payrollDesignParts([...registers, mt]).map((p) => p.sheet)).toEqual([
+			"HRI Salary-1", "HRI Cash-1", "HRI Diff Cash", "HRI Labour supply",
+			"MT Salary-1", "MT Cash-1", "MT Diff Cash", "MT Labour supply",
+		]);
+	});
+});
+
 describe("only Active people in the 5-tab Excel", () => {
 	it("leaves out anybody whose record is not Active, and names them", () => {
 		const { registers, out } = activeOnly([{ company: "MRPPL", title: "Manna Rubber Products Pvt.Ltd", rows: [
